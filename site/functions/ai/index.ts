@@ -2071,6 +2071,9 @@ Deno.serve(async (req) => {
       // (ספרינט 20.12.2026: "למה מדליקים נר חנוכה משמאל הפתח?" ended in "לא מצאתי באוצריא ספר בשם ״שולחן ערוך״") the code of halacha named bare,
       // with no part and no place of the member's own, is a question of halacha: its own path finds the siman
       if (!talkFix && !noAnswer && !authorAsk && what === "otz" && !ownPlace && /^(?:שולחן\s+ערוך|שו["״]?ע|משנה\s+ברורה|טור|קיצור\s+שולחן\s+ערוך)$/.test(String(d?.otz?.book || d?.book || "").replace(/[֑-ׇ]/g, "").trim())) what = "halacha";
+      // (צוות המחשב, 20.12.2026: "אכלתי גבינה. מתי אפשר לאכול בשר?" was answered from memory, and as if meat came first) a question the approved
+      // table of halacha already places (routeHalacha) is never answered from memory or from the web: its own sif is read
+      if (!talkFix && !noAnswer && !srcAsk && !authorAsk && !ownPlace && ["strong", "answer", "reason", "web"].includes(what) && routeHalacha(mineText)) { console.log("halacha table: " + routeHalacha(mineText) + " instead of " + what); what = "halacha"; d = { ...d, halacha: { q: askSubject(mineText) } }; }
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (what === "otz") { const sp = splitBookPlace(String(d?.otz?.book ?? d?.book ?? ""), String(d?.otz?.place ?? d?.place ?? "")); d = { ...d, otz: { ...(d?.otz || {}), book: sp.book, place: sp.place } }; }
@@ -2168,12 +2171,32 @@ Deno.serve(async (req) => {
         // Nothing read: the router's own short answer, said plainly to be without a source; and the self check reads for it as for any answer
         dbgQ = String(d?.concept?.q || "").trim() || askSubject(mineText);
         // the central place first (מחשבה 1), and the search beside it, at once
-        const s2 = askSubject(mineText), none0 = { material: "", links: "" };
-        let [cc, cs, cs2] = await Promise.all([conceptCentral(admin, dbgQ + " " + mineText).catch(() => none0), conceptRead(auth, dbgQ).catch(() => none0),
-          s2 && s2 !== dbgQ ? conceptRead(auth, s2).catch(() => none0) : Promise.resolve(none0)]);
+        const s2 = askSubject(mineText), none0: Awaited<ReturnType<typeof conceptRead>> = { material: "", links: "" };
+        let [cc, cs, cs2] = await Promise.all([conceptCentral(admin, dbgQ + " " + mineText).catch(() => none0), conceptRead(auth, dbgQ, mineText).catch(() => none0),
+          s2 && s2 !== dbgQ ? conceptRead(auth, s2, mineText).catch(() => none0) : Promise.resolve(none0)]);
         // nothing found: once more, the member's own subject (ניתוב 4)
         if (!cc.material && !cs.material && cs2.material) { cs = cs2; dbgQ += " → " + s2; }
-        let cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, 2).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, 2).join("\n") : "") } : cs;
+        // (גמרא ומשנה, 20.12.2026) a dispute in the Gemara: the ראשונים and the אחרונים on it, in the order of the generations, in place of what the wide
+        // search brought by chance; and modern collections leave when the central place was read
+        const refsOf = (l: string) => [...l.matchAll(/\[ספריא: ([^\]]+)\]/g)].map((m) => m[1]);
+        const ccRefs = refsOf(cc.links), dispute = GEN_DISPUTE.test(mineText) || GEN_DISPUTE.test(dbgQ);
+        const page = [...ccRefs, ...(cs.refs || [])].find((x) => genOf(x).gen === "אמוראים") || "";
+        if (cc.material && cs.modern?.length) cs = none0;
+        if (dispute && (page || /(?:^|\s)[ובה]?(?:גמרא|תלמוד|ש״?ס|מסכת|סוגי[א-ת]+)(?=\s|[?.!,]|$)/.test(mineText))) {
+          const pg = (page.match(/^(.+?\s[א-ת״׳]+\s[אב])(?![א-ת])/) || [])[1] || page;
+          const sg = await Promise.race([genSugya(admin, s2 || dbgQ, pg), wait(9000).then(() => [])]).catch(() => []);
+          if (sg.length) {
+            // the Gemara's own place of the wide search stays first when no central place was read
+            const own = cc.material ? [] : (cs.refs || []).map((r, i) => genOf(r).gen === "אמוראים" ? i : -1).filter((i) => i >= 0).slice(0, 1);
+            const mats = cs.material.split("\n\n"), lks = cs.links.split("\n");
+            cs = { material: [...own.map((i) => mats[i]), ...sg.map((x) => "מקום: " + x.heRef + "\n" + x.text)].join("\n\n"), refs: [...own.map((i) => cs.refs![i]), ...sg.map((x) => x.heRef)],
+              links: [...own.map((i) => lks[i]), ...sg.map((x) => "• [ספריא: " + x.heRef.replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה"))].join("\n") };
+            console.log("generations: " + sg.map((x) => genBook(x.heRef)).join(", "));
+          }
+        }
+        const csN = dispute ? 4 : 2;
+        let cr = cc.material ? { material: cc.material + (cs.material ? "\n\n" + cs.material.split("\n\n").slice(0, csN).join("\n\n") : ""), links: cc.links + (cs.links ? "\n" + cs.links.split("\n").slice(0, csN).join("\n") : "") } : cs;
+        const onlyModern = dispute && !cc.material ? cs.modern || [] : [];
         // two sides ("מה ההבדל בין X ל-Y"): each side with its own place
         let twoNote = "";
         if (two && !quoteAsk) {
@@ -2185,10 +2208,12 @@ Deno.serve(async (req) => {
             const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״.\n" +
               "• מקום שאינו מדבר על השאלה עצמה, אל תביא אותו, גם אם מופיעה בו אותה מילה. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n" +
               "• כשהמקומות חלוקים, כתוב שורה לכל שיטה, ״• לפי [מקום]: ״[ציטוט קצר]״״, ואל תכריע. שיטה אחת לבדה אינה ״התשובה״.\n" +
-              "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות." + twoNote + "\n\n" + cr.material, false, { ...b, gate, writer: true });
+              "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות.\n" + (dispute ? genNote(refsOf(cr.links)) : "") + (twoNote ? twoNote.replace(/^\n/, "") + "\n" : "") + "\n" + cr.material, false, { ...b, gate, writer: true });
             const t = dropFalseFix(String(r.text || "").trim());
             a = { text: a?.text || "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout };
-            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
+            // only modern books were found for a dispute: what was read is said, and no שיטה is filled in from memory
+            const lead = onlyModern.length ? "בראשונים ובאחרונים לא מצאתי על זה. קראתי רק ב" + onlyModern.map((x) => "״" + x + "״").join(" וב") + ":\n" : "";
+            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: lead + t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
           } catch (e) { console.error("concept", (e as Error)?.message); }
         }
         // nothing read: the router's own words, without any place, book or quote in them (״מקורות״, 29.11.2026: "שבת קב עמוד א" from memory, wrong,
@@ -2372,6 +2397,11 @@ Deno.serve(async (req) => {
               if (t && !/^לא מצאתי/.test(t)) oa = { text: "באוצריא לא מצאתי את " + (ob + " " + op).trim() + ". בספריא קראתי:\n" + t + "\n\nמה שקראתי:\n" + cr.links, tin: oa.tin, tout: oa.tout, mat: cr.material };
             } catch (e) { console.error("otz sefaria", (e as Error)?.message); }
           }
+        }
+        // the side of the daf in the answer is the side that was read (amudFix, 20.12.2026)
+        if (oa.mat) {
+          const fm = oa.text.match(/\(מתוך ספריית אוצריא: ([^,)\n]+), ([^)\n]*)\)\s*$/), bv = fm && BAVLI_TR.includes(fm[1].replace(/^(?:רשי|תוספות) על /, "").trim());
+          if (bv) oa = { ...oa, text: amudFix(oa.text, oa.mat, /^\d{1,3}[ab]?$/.test(refKey) ? refKey : otzPlaceKey("תלמוד בבלי/", fm![2]) || "") };
         }
         // (גמרא ומשנה, 13.12.2026) on the Talmud and the Mishna, the guard against inventions, against what was read and its book
         const readTitle = (oa.text.match(/\(מתוך ספריית אוצריא: ([^,)]+)/) || [])[1]?.trim() || "";
@@ -4161,6 +4191,113 @@ function libIndexHit(text: string, tractate = ""): { book: string; place: string
   }
   return best ? { book: best.e.book, place: best.e.place, he: LIBRARY.books[best.e.book]?.he || "" } : null;
 }
+// ---------- the generations (גמרא ומשנה, 20.12.2026: "מחלוקת אביי ורבא ביאוש" brought ״רשימות שיעורים״ as one of the שיטות) ----------
+// A book's generation comes only from what was read: the approved table (LIBRARY.books), the atlas (a person's תקופה; with none, his years against
+// the atlas's own line on ראשונים and אחרונים; and his books), and Sefaria's own division of the commentaries (its table of contents, read 20.12.2026).
+// Not in any of them: "", and the answer does not call it a שיטה. Tests: site/tools/staging/generations-test.js
+// GEN_BEGIN
+const GEN_ORDER = ["זוגות", "תנאים", "אמוראים", "סבוראים", "גאונים", "ראשונים", "אחרונים"];
+// the number is the year Sefaria gives the book's writing (comp_date, read 20.12.2026): it only orders the books inside one generation
+const GEN_SEFARIA: Record<string, string> = {
+  ראשונים: "רבינו גרשום 980|רב ניסים גאון 995|רב נסים גאון 995|רבינו חננאל 1005|כתב יד רש״י 1060|רש״י 1065|רי״ף 1085|ר״י מיגאש 1100|רשב״ם 1120|תוספות ר״י הזקן 1130|המאור הקטן 1130|המאור הגדול 1130|רבינו יהונתן מלוניל 1145|תוספות 1150|תוספות ישנים 1200|תוספות רי״ד 1200|יד רמה 1204|מלחמת השם 1212|רמב״ן 1220|רבינו יונה 1220|רא״ה 1235|פסקי תוספות 1250|תוספות הרא״ש 1250|רשב״א 1270|רא״ש 1275|פירוש הרא״ש 1275|מאירי 1280|ריטב״א 1280|ר״ן 1315|נימוקי יוסף 1330|תוספות חד מקמאי|תוספות שאנץ|מפרש|מרדכי|ברטנורא|ר״ש משאנץ",
+  אחרונים: "ים של שלמה 1510|חכמת שלמה 1530|שיטה מקובצת 1545|חידושי אגדות 1580|חידושי הלכות 1580|מהר״ם 1585|הגהות הב״ח 1585|מעדני יום טוב 1590|פלפולא חריפתא 1600|דברי חמודות 1602|מהר״ם שיף 1627|גבורת ארי 1695|פני יהושע 1702|ציון לנפש חיה 1713|הגהות יעב״ץ 1725|קרבן נתנאל 1745|פתח עינים 1750|הפלאה 1755|מראית העין 1768|חידושי רבי עקיבא איגר 1785|חידושי חתם סופר 1785|גליון הש״ס 1798|ערוך לנר 1798|חידושי הרי״מ 1816|רש״ש 1830|בניהו 1855|דור רביעי 1856|שערי תורת בבל 1858|בן יהוידע 1860|באר שבע|עין אי״ה|יכין|בועז|עיקר תוספות יום טוב|לחם שמים|מלאכת שלמה|תוספות רבי עקיבא איגר|תוספות יום טוב",
+  // "Modern Commentary" on the Talmud and the Mishna, and "Encyclopedic Works": lectures, explanations and collections, never a שיטה of their own
+  חדש: "רשימות שיעורים|ביאור שטיינזלץ|ביאור ראובן|דף שבועי|קהתי|משנת ארץ ישראל|קובץ יסודות וחקירות",
+};
+let GEN_NAMES: { n: string; gen: string; year: number; place: boolean }[] | null = null;
+// "תקופה: ראשונים — …" as it is; else the Gregorian years: all of them in 1000–1500 is ראשונים, all from 1500 on is אחרונים (the atlas: "בין המאה
+// ה-11 והמאה ה-15", "מן המאה ה-16 ואילך"); a life on both sides of the line stays unknown
+function genPerson(p: { lines: string[] }): { gen: string; year: number } {
+  const head = (k: string) => (p.lines.find((l) => l.startsWith(k + ": ")) || "").slice(k.length + 2).split(" — ");
+  const years = (head("שנים").join(" ").match(/(?<!\d)1\d{3}(?!\d)/g) || []).map(Number), year = years.length ? Math.min(...years) : 0;
+  const era = (head("תקופה")[0] || "").trim();
+  if (GEN_ORDER.includes(era)) return { gen: era, year };
+  if (!years.length) return { gen: "", year: 0 };
+  return { gen: year >= 1000 && Math.max(...years) < 1500 ? "ראשונים" : year >= 1500 ? "אחרונים" : "", year };
+}
+const genTitle = (s: string) => atlasN(String(s || "").replace(/,/g, " על ")).replace(/(^|\s)חדושי(?=\s)/g, "$1חידושי");
+function genNames(): { n: string; gen: string; year: number; place: boolean }[] {
+  if (GEN_NAMES) return GEN_NAMES;
+  const out = new Map<string, { n: string; gen: string; year: number; place: boolean }>(), A = LIBRARY.atlas;
+  const amb = new Set(A.ambiguous.map(atlasN)), people = new Map<string, { gen: string; year: number }>();
+  for (const [a, who] of Object.entries(A.alias)) if (A.people[who] && !amb.has(atlasN(a))) people.set(atlasN(a), genPerson(A.people[who]));
+  const sefY = new Map(Object.values(GEN_SEFARIA).flatMap((x) => x.split("|")).map((x) => [genTitle(x.replace(/ \d+$/, "")), Number((x.match(/ (\d+)$/) || [])[1] || 0)] as [string, number]));
+  const bare = (n: string) => n.replace(/^(?:חידושי|פירוש|פסקי)\s+/, ""), yearOf = (n: string) => (people.get(n) || people.get(bare(n)) || people.get(bare(n).replace(/^ה/, "")))?.year || 0;
+  const add = (name: string, gen: string, year = 0, place = false) => { const n = genTitle(name); if (gen && n.length >= 2 && !out.has(n)) out.set(n, { n, gen, year: sefY.get(n) || year || yearOf(n), place }); };
+  // the approved table first, then Sefaria's division, then the atlas: the first that knows a name wins
+  for (const b of Object.values(LIBRARY.books)) for (const n of [b.he, ...(b.aliases || [])]) add(n, b.era, 0, b.era === "תנאים" || b.era === "אמוראים");
+  for (const [gen, names] of Object.entries(GEN_SEFARIA)) for (const n of names.split("|")) add(n.replace(/ \d+$/, ""), gen);
+  for (const [n, p] of people) add(n, p.gen, p.year);
+  // a person's books by the atlas ("ספריו: קצות החושן — ״…״; …"); a name of one word, or a name two people wrote, is left out
+  const books = new Map<string, { gen: string; year: number } | null>();
+  for (const p of Object.values(A.people)) {
+    const l = p.lines.find((x) => x.startsWith("ספריו: ")); if (!l) continue;
+    const g = genPerson(p);
+    for (const m of l.slice(7).matchAll(/(?:^|״; )([^—]{4,40}?) — ״/g)) { const n = genTitle(m[1]); if (n.includes(" ")) books.set(n, books.has(n) && books.get(n)?.gen !== g.gen ? null : g); }
+  }
+  for (const [n, g] of books) if (g) add(n, g.gen, g.year);
+  return GEN_NAMES = [...out.values()].sort((a, b) => b.n.length - a.n.length);
+}
+// the generation of a place by its Hebrew title ("רשב״א על בבא מציעא כ״א א:ב׳", "רי״ף בבא מציעא י״ב א", "בבא מציעא כ״א ב"): the longest known name
+// at its start, and after it "על", a comma, a tractate, or (a tractate, or a book) only a place's letters. "שבת הארץ" is not the tractate שבת
+function genOf(heRef: string): { gen: string; year: number; name: string } {
+  const t = genTitle(heRef);
+  for (const v of [t, t.replace(/^(?:חידושי|פירוש|פסקי)\s+/, ""), t.replace(/^(?:חידושי|פירוש|פסקי)\s+ה?/, ""), t.replace(/^ה/, "")]) {
+    for (const x of genNames()) {
+      if (v !== x.n && !v.startsWith(x.n + " ")) continue;
+      const rest = v.slice(x.n.length).trim();
+      if (!rest || /^(?:[א-ת]{1,3}|\d+)(?:\s(?:[א-ת]{1,3}|\d+))*$/.test(rest.replace(/^(?:סימן|פרק|דף)\s/, "")) && !/^על(?:\s|$)/.test(rest) || !x.place && (/^על\s/.test(rest) || BAVLI_TR.some((b) => rest.startsWith(b + " ") || rest.startsWith("משנה " + b)))) return { gen: x.gen, year: x.year, name: x.n };
+    }
+  }
+  return { gen: "", year: 0, name: "" };
+}
+// the book's own title, without its place ("רשימות שיעורים על בבא מציעא כ״א ב:ג׳" → "רשימות שיעורים")
+const genBook = (heRef: string) => String(heRef || "").split(/\s+על\s+|,/)[0].trim();
+const GEN_DISPUTE = /מחלוק|נחלק|חולק|(?:^|[^א-ת])[בהלו]?(?:שיטה|שיטות|שיטת|ראשונים|אחרונים)(?![א-ת])/;
+// the places to read: a modern collection leaves when anything else was found, unless the member asked for it by name. In a dispute, the generations
+// in their order (the years inside one generation; no year: last in it), then what is not known. "modern": nothing but modern books was found
+function genPick<T extends { heRef: string }>(hits: T[], ask: string, max: number, dispute = GEN_DISPUTE.test(ask)): { hits: T[]; modern: string[] } {
+  const a = " " + genTitle(ask) + " ";
+  const rows = hits.map((h, i) => ({ h, i, g: genOf(h.heRef) })).map((x) => ({ ...x, asked: !!x.g.name && x.g.gen === "חדש" && new RegExp(" [ובהלמש]{0,2}" + x.g.name + " ").test(a) }));
+  let keep = rows.filter((x) => x.g.gen !== "חדש" || x.asked);
+  const modern = !keep.length && rows.length ? [...new Set(rows.map((x) => genBook(x.h.heRef)))] : [];
+  if (!keep.length) keep = rows;
+  const rank = (x: typeof rows[0]) => { const k = GEN_ORDER.indexOf(x.g.gen); return x.asked ? -1 : k < 0 ? GEN_ORDER.length : k; };
+  if (dispute) keep = keep.map((x) => x).sort((x, y) => (rank(x) === GEN_ORDER.length ? 1 : 0) - (rank(y) === GEN_ORDER.length ? 1 : 0) || x.i - y.i);
+  keep = keep.slice(0, max);
+  if (dispute) keep.sort((x, y) => rank(x) - rank(y) || (x.g.year || 9999) - (y.g.year || 9999) || x.i - y.i);
+  return { hits: keep.map((x) => x.h), modern };
+}
+// what the writer is told on the generations of the places before him, in a dispute only
+function genNote(heRefs: string[]): string {
+  const by: Record<string, string[]> = {};
+  for (const r of heRefs) { const g = genOf(r).gen, k = g === "חדש" ? "ספר בן זמננו" : g || "לא ידוע"; const b = genBook(r); if (!(by[k] = by[k] || []).includes(b)) by[k].push(b); }
+  const known = GEN_ORDER.filter((g) => by[g]).map((g) => g + ": " + by[g].join(", "));
+  const other = [...(by["ספר בן זמננו"] || []), ...(by["לא ידוע"] || [])];
+  return (known.length ? "• הבא את השיטות לפי סדר הדורות: " + known.join("; ") + ".\n" : "") +
+    (other.length ? "• " + other.join(", ") + ": מותר להביא בשם הספר, אבל אל תקרא לו ״שיטה״, ואל תכתוב מאיזה דור הוא.\n" : "") +
+    "• שם של ראשון או אחרון שאינו במקומות שלפניך, אל תזכיר.\n";
+}
+// ---------- the side of the daf ("כא." and "כא:", בודק א 13.12.2026, גמרא 9: the words of כא: under the label ״כא.״) ----------
+// The label is written from the side that was read (key: "21b", or "21" for both sides), never from the router's words; both sides read: the side
+// whose words hold the quotes. A line whose quotes all stand on one side, and that names the other side of the same daf, is corrected
+function amudFix(text: string, mat: string, key: string): string {
+  const k = String(key || "").match(/^(\d{1,3})([ab]?)$/), foot = text.match(/\(מתוך ספריית אוצריא: ([^,)\n]+), ([^)\n]*)\)\s*$/);
+  if (!k || !foot) return text;
+  const plain = (s: string) => atlasN(s).replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
+  const cut = mat.indexOf("[עמוד ב]"), two = cut >= 0 && mat.includes("[עמוד א]");
+  const A = two ? plain(mat.slice(mat.indexOf("[עמוד א]"), cut)) : k[2] === "a" ? plain(mat) : "", B = two ? plain(mat.slice(cut)) : k[2] === "b" ? plain(mat) : "";
+  const sides = (s: string) => { const o = new Set<string>(); for (const m of s.matchAll(/(?<![א-ת])[״"]([^״"\n]{8,}?)[״"](?![א-ת])/g)) for (const part of m[1].split(/…|\.\.\./)) { const q = plain(part); if (q.length < 8) continue; const a = A.includes(q), b = B.includes(q); if (a !== b) o.add(a ? "a" : "b"); } return o; };
+  const he = heNum(+k[1]).replace(/[״׳]/g, ""), L = [...he].join("[״\"׳']?"), body0 = text.slice(0, foot.index), all = sides(body0);
+  const label = (s: string) => "דף " + he + (s === "a" ? "." : s === "b" ? ":" : ""), side = two ? (all.size === 1 ? [...all][0] : "") : k[2];
+  const name = new RegExp("((?:דף|" + foot[1].replace(/[^א-ת ]/g, ".") + ",?)\\s+" + L + "[׳']?)(?:([.:])|(,?\\s*)(עמוד\\s+|ע[״\"]?)([אב])(?![א-ת]))", "g");
+  const body = body0.split("\n").map((l) => {
+    const s = sides(l), one = s.size === 1 ? [...s][0] : s.size ? "" : side;
+    return !one ? l : l.replace(name, (w, pre, dot, sp, word) => dot ? (dot === (one === "a" ? "." : ":") ? w : s.size ? pre + (one === "a" ? "." : ":") : w) : pre + sp + word + (one === "a" ? "א" : "ב"));
+  }).join("\n");
+  return body + "(מתוך ספריית אוצריא: " + foot[1] + ", " + label(side) + (foot[2].match(/,?\s+ד["״]?ה\s.*$/) || [""])[0] + ")";
+}
+// GEN_END
 // ---------- the holy names in the answer (לשון ורוח, 13.12.2026; שמות-קודש.js, 15/15; Moshe's rule in the base instructions, 985fedb) ----------
 // יהוה → ה׳, אלהים → א-לוהים, אדני → ה׳, in a quote too. Only these names: no filter of words (Moshe, 13.12). holyNorm: the same, without vowels,
 // for comparing a quote with what was read, so a quote written with ה׳ is not wrong against a verse with the Name
@@ -4368,8 +4505,27 @@ async function shasFind(auth: string, q: string): Promise<{ book: string; place:
   }
   return null;
 }
-async function conceptRead(auth: string, q0: string): Promise<{ material: string; links: string }> {
+// a dispute in the Gemara: what the ראשונים and then the אחרונים wrote on it, searched in their books only, one place of each commentator, those on
+// the same page of the Gemara first. "page": the central place ("בבא מציעא כ״א ב"). The words must stand in what was read; nothing: []
+async function genSugya(admin: any, q0: string, page: string): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  // the disputants themselves leave ("אביי ורבא", "רבי יוחנן וריש לקיש"): רש״י on the place does not name them. "ביאוש" and "יאוש" are both searched
+  let t0 = " " + genTitle(String(q0 || "").split("\n")[0]) + " ";
+  for (const a of Object.keys(LIBRARY.atlas.alias).map(atlasN).filter((x) => x.length > 1).sort((x, y) => y.length - x.length)) t0 = t0.replace(new RegExp(" [ושלבה]{0,2}" + a + "(?= )", "g"), "");
+  const t = t0.trim().split(" ").filter((w) => w.length > 1 && !CONCEPT_ASKW.test(w) && !GEN_DISPUTE.test(w) && !/^(?:אם|במה|באיזה|מי|ב?גמרא|ה?גמרא|ב?סוגי[א-ת]+|ה?סוגי[א-ת]+|מסכת|רבי|רב)$/.test(w));
+  const sp = (w: string) => w.replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");   // the books' spelling: מצות, not מצוות
+  const q1 = t.slice(0, 5).join(" "), q2 = t.slice(0, 5).map((w) => sp(w.replace(/^[בלו](?=[א-ת]{4,})/, ""))).join(" ");
+  if (t.length < 2) return [];
+  const R = "Talmud Commentary/Rishonim on Talmud", H = "Talmud Commentary/Acharonim on Talmud";
+  const got = await Promise.all([[q2, R], [q2, H], ...(q1 !== q2 ? [[q1, R]] : [])].map(([q, p]) => sefariaSearch(admin, q, 10, p).catch(() => [])));
+  const need = q2.split(" ").filter((w) => w.length > 2), pg = genTitle(page), seen = new Set<string>();
+  const ok = got.flat().filter((x) => { const t = sp(atlasN(x.text)); return need.filter((w) => t.includes(w)).length >= Math.min(3, need.length); });
+  const near = (x: { heRef: string }) => !!pg && genTitle(x.heRef).includes(pg + " ");
+  const list = [...ok.filter(near), ...ok.filter((x) => !near(x))].filter((x) => { const g = genOf(x.heRef); if (g.gen !== "ראשונים" && !(g.gen === "אחרונים" && (near(x) || !pg)) || seen.has(g.name)) return false; seen.add(g.name); return true; });
+  return genPick(list, q0, 4, true).hits;
+}
+async function conceptRead(auth: string, q0: string, ask0 = ""): Promise<{ material: string; links: string; refs?: string[]; modern?: string[] }> {
   const empty = { material: "", links: "" };
+  const ask = q0 + " " + ask0;   // a modern book is kept when it is named in either (genPick)
   const plain = (s: string) => s.replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
   const words = String(q0 || "").split("\n")[0].replace(/[?!.,:;()]/g, " ").split(/\s+/)
     .map((w) => w.replace(/^ו(?=[א-ת]{3,})/, "")).filter((w) => w.length > 1 && !CONCEPT_ASKW.test(w.replace(/^ה(?=[א-ת]{2,})/, "")) && !CONCEPT_ASKW.test(w));
@@ -4380,7 +4536,7 @@ async function conceptRead(auth: string, q0: string): Promise<{ material: string
   const search = async (q: string, phrase: boolean) => {
     const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
       headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "search", q, size: 8, phrase }) });
+      body: JSON.stringify({ action: "search", q, size: 10, phrase }) });
     const j = await r.json().catch(() => ({}));
     return Array.isArray(j?.results) ? j.results : [];
   };
@@ -4397,13 +4553,15 @@ async function conceptRead(auth: string, q0: string): Promise<{ material: string
     if (!results) { n++; continue; }
     const need = Math.min(2, need0.length);
     // a source of the subject's own topic page (chosen by Sefaria for that subject) is kept as it is: "כי משי ידיה" holds no word of the question
-    kept = results.filter((x: any) => { if (x?.topic === true) return core.some((w) => plain(String(x?.text || "")).includes(w.slice(0, 4))); const t = plain(String(x?.text || "")); return need0.filter((w) => t.includes(w)).length >= need; }).slice(0, 5);
+    kept = results.filter((x: any) => { if (x?.topic === true) return core.some((w) => plain(String(x?.text || "")).includes(w.slice(0, 4))); const t = plain(String(x?.text || "")); return need0.filter((w) => t.includes(w)).length >= need; });
     console.log("concept " + (n + 1) + ": " + results.length + " found, " + kept.length + " kept");
     n++;
     if (kept.length) break;
   }
   if (!kept.length) return empty;
+  const gp = genPick(kept, ask, 5); kept = gp.hits;   // the generations: modern collections leave, a dispute is in their order
   return {
+    refs: kept.map((x) => String(x.heRef)), modern: gp.modern,
     material: kept.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"),
     links: kept.map((x) => "• [ספריא: " + String(x.heRef).replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n"),
   };
