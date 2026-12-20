@@ -9,7 +9,7 @@ const ss = src.slice(src.indexOf("async function sefariaSearch("), src.indexOf("
 const onorm = src.split("\n").find((l) => l.startsWith("const otzNorm = "));
 const pre = onorm + "\nconst sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
 const tmp = path.join(os.tmpdir(), "place-from-quote-" + process.pid + ".mts");
-fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
+fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { sefCommentRead, otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
 
 const CASES = [
@@ -54,7 +54,12 @@ const SHAS = [
   const CL = [["משנה תורה, הלכות תשובה", "פרק הלכות תשובה פרק ב", "פרק ב"], ["משנה תורה, הלכות תשובה פרק", "הלכות תשובה פרק ב", "פרק ב"], ["רמבם", "פרק ב", "פרק ב"], ["שולחן ערוך", "סימן שח", "סימן שח"]];
   const clBad = CL.filter(([b, p, w]) => m.otzCleanPlace(b, p).place !== w);
   for (const [name, ok] of [["verse+commentator → " + (c1 ? c1.book + " " + c1.place : "null"), ok1], ["both commentators named → also=" + (c1 ? JSON.stringify(c1.also) : "null"), alsoOk], ["one commentator → also empty", !!c3 && c3.also.length === 0 && c3.book.replace(/["״]/g, "") === "רשי על ויקרא"], ["three commentators → 2 also", !!c4 && c4.also.length === 2], ["verse not found → null", c2 === null], ["otzCleanPlace " + CL.length + " cases", !clBad.length]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
+  // round 3: the commentators from Sefaria itself, when Otzaria does not hold them
+  const sc = await m.sefCommentRead(["רש״י", "רמב״ן"], c1 ? c1.ref : "Leviticus 19:18");
+  const sc0 = await m.sefCommentRead(["רש״י"], "Leviticus 99:99");
+  const sc1 = await m.sefCommentRead(["רש״י", "מי שלא קיים"], "Leviticus 19:18");
+  for (const [name, ok] of [["sefCommentRead Rashi+Ramban on 19:18 → " + sc.map((c) => c.ref + " (" + c.text.length + ")").join(", "), sc.length === 2 && sc.every((c) => /אהבת|רע/.test(c.text.replace(/[\u0591-\u05C7]/g, "")))], ["a verse that does not exist → none", sc0.length === 0], ["an unknown commentator is not written", sc1.length === 1 && sc1[0].name === "רש״י"]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 6) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 9) + " passed");
   process.exit(bad ? 1 : 0);
 })();
