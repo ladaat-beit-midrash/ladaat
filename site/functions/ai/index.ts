@@ -749,7 +749,7 @@ function dropFalseFix(t: string): string {
 // (שלמות והוראות, 20.12.2026) a question in several parts ("מי כתב ומתי", "באיזה דף…, ומה היה שם אשתו?", "כמה פעמים ולמה"): the parts, at most 3
 const PART_STOP = new Set(["היה", "היתה", "הייתה", "היו", "שם", "של", "את", "על", "עם", "הוא", "היא", "זה", "זאת", "אשר", "כמו", "גם", "רק", "כל", "רבי", "רב", "מה", "מי", "איך", "מתי", "איפה", "היכן", "כמה", "למה", "מדוע", "באיזה", "באיזו", "איזה", "איזו", "כתוב", "כתב", "אמר", "פעמים", "אומר", "נאמר", "הדין", "דין", "הלכה", "ההלכה", "ההבדל", "לפי"]);
 function askParts(q: string): string[] {
-  const parts = String(q || "").replace(/\s+/g, " ").trim().split(/\s*[,?]?\s*ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|מדוע|באיזה|באיזו|איזה|איזו|מאיפה|מאין|היכן)(?=[\s?.!,]|$))/);
+  const parts = String(q || "").replace(/\s+/g, " ").trim().split(/\s*[,?]?\s*(?<![א-ת])ו(?=(?:מה|מי|איך|מתי|איפה|היכן|כמה|למה|מדוע|באיזה|באיזו|איזה|איזו|מאיפה|מאין|היכן)(?=[\s?.!,]|$))/);
   return parts.length >= 2 && parts.length <= 3 && parts[0].length > 8 ? parts.map((x) => x.replace(/^[\s,]+/, "").trim()) : [];
 }
 // the parts whose own words (3 letters or more, not a question word) are not in the answer; a part of a bare question word ("ולמה") cannot be told apart, so it is left
