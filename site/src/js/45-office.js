@@ -88,7 +88,7 @@
   function officeHealthFetch(c) {
     Promise.all([
       c.from("settings").select("value").eq("key", "office_health").maybeSingle(),
-      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString())
+      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%")
     ]).then(function (r) {
       OFFICE.health = { daily: r[0].error ? null : (r[0].data && r[0].data.value) || null, errors: r[1].error ? null : r[1].count || 0 };
       var el = document.querySelector(".ofm-health"); if (el) el.replaceWith(officeHealthLine());

@@ -23,8 +23,12 @@ var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 self.addEventListener("install", function (e) {
   // each file on its own: one that a filter blocks does not stop the rest
   e.waitUntil(caches.open(SHELL).then(function (c) {
-    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "reload" })).catch(function () {}); }).concat(APP.map(function (u) {
-      return fetch(new Request(u, { cache: "reload" })).then(function (r) { if (ownApp(r, u)) return c.put(new URL(u, location.href).href, r); }).catch(function () {});
+    // ביצועים (20.12.2026, מהירות אצל מי שמשתמש בסינון): the page has just loaded these same files, so the browser's own copy is used and nothing
+    // is downloaded twice (first visit before: ~745KB again, each scanned a second time by a filter). The app files are named by their content, so
+    // the copy is always the right one (ownApp still checks it is the site's own answer); the page, db.js and config.js ask the server
+    // "did this change?" (no-cache: a small answer when not, the whole file when yes) instead of always downloading again (was "reload")
+    return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "no-cache" })).catch(function () {}); }).concat(APP.map(function (u) {
+      return fetch(new Request(u)).then(function (r) { if (ownApp(r, u)) return c.put(new URL(u, location.href).href, r); }).catch(function () {});
     })));
   }).then(function () {
     // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
