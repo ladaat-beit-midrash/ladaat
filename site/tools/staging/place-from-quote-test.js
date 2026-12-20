@@ -28,7 +28,7 @@ const SHAS = [
   ["איפה בגמרא כתוב ״אלפים דובדבנים מרקדים בחצות״?", null, null],
 ];
 (async () => {
-  const m = await import(tmp);
+  const m = await import(require("url").pathToFileURL(tmp).href);
   let bad = 0;
   for (const [q, title, want] of CASES) {
     const quote = m.otzQuoteOf(q, title);
