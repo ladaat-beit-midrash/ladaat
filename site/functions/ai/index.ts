@@ -4900,7 +4900,7 @@ const heNum = (n: number): string => { let o = ""; for (const [v, ch] of [[400, 
 function otherCaseWord(opening0, askedF, qq, FAMILIES) {
   const pl = (x) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
   const wordIn = (str, w) => new RegExp("(?:^|\\s)[ובלהמש]{0,2}" + pl(w) + "(?=\\s|$)").test(str);
-  let op = opening0.replace(/^.*?ובו\s+\S{1,3}\s+סעיפים/, " ").replace(/(?:^|\s)בין\s+\S+\s+בין\s+\S+/g, " ")
+  let op = opening0.replace(/^.*?ובו\s+\S{1,3}\s+סעיפים/, " ").replace(/(?:^|\s)ו?בין\s+\S+\s+ו?בין\s+\S+/g, " ")
     .replace(/(?:^|\s)(?:ב|ו)?(?:יום|לילה|ביום|בלילה)\s+ו(?:ב)?(?:יום|לילה|ביום|בלילה)(?=\s|$)/g, " ");
   for (const fam of FAMILIES) {
     const one = fam.flat().filter((w) => !/\s/.test(w)).map(pl).join("|");
