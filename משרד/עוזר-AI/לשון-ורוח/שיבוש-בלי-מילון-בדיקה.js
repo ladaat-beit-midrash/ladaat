@@ -1,7 +1,7 @@
 // בדיקת יחידה ל-fixBrokenWords (site/functions/ai/index.ts, הצעות ט.1): הגהה בלי מילון. node משרד/עוזר-AI/לשון-ורוח/שיבוש-בלי-מילון-בדיקה.js
 const fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "site", "functions", "ai", "index.ts"), "utf8").replace(/\r/g, "");
-const code = src.slice(src.indexOf("const FINAL_OF"), src.indexOf("function applyProof"))
+const code = src.slice(src.indexOf("const FINAL_OF"), src.indexOf("// a word broken between two true neighbours"))
   .replace(/: Record<string, string>/, "").replace(/\(text: string, mat: string\): string/, "(text, mat)").replace(/\(l: string\)/g, "(l)").replace(/\(j: string\): string/, "(j)").replace(/\(p: string\): string/, "(p)").replace(/\(s\) =>/g, "(s) =>").replace(/\(s: string\)/g, "(s)").replace(/\(m, a, b\)/, "(m, a, b)").replace(/\(m, w\)/, "(m, w)");
 const fixBrokenWords = eval("(()=>{" + code + ";return fixBrokenWords})()");
 const MAT = "ארבעה אבות נזיקין: השור והבור והמבעה וההבער. מאימתי קוראין את שמע בערבית. עד סוף האשמורה הראשונה.";
