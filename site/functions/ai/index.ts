@@ -795,6 +795,7 @@ const ASK_FORMS: [RegExp, string][] = [
   [ASKR.table, "כתוב טבלת Markdown, עם שורת כותרות, ובלי פסקה לפניה."],
   [ASKR.only_sources, "כתוב רק מראי מקום, אחד בשורה. בלי הסבר ובלי ציטוט."],
   [ASKR.only_names, "כתוב רק את השמות, מופרדים בפסיקים. בלי שום מילה נוספת."],
+  [ASKR.short, "החבר ביקש בקצרה: עד ארבעה משפטים, רק העיקר, בלי רשימת מקורות ארוכה."],
   [ASKR.no_preface, "המילים הראשונות הן התשובה עצמה."],
   [ASKR.yes_no, "המילה הראשונה היא ״כן״ או ״לא״."],
   [ASKR.child, "כתוב לילד: מילים פשוטות, משפטים קצרים, דוגמה אחת מהחיים. בלי מונחים."],
@@ -817,6 +818,8 @@ function instructionCheck(text: string, ask: string): string | null {
   if (ASKR.three_lines.test(ask) && lines !== 3) return "בדיוק שלוש שורות.";
   if (ASKR.long.test(ask) && words < 90 && !/לא מצאתי/.test(body)) return "בהרחבה: כמה פסקאות, מכל מה שנקרא.";
   if (/^בקצרה/.test(body) && ASKR.long.test(ask)) return "בלי ״בקצרה״: החבר ביקש בהרחבה.";
+  if (ASKR.short.test(ask) && !ASKR.long.test(ask) && !ASKR.points.test(ask) && !ASKR.list.test(ask) && !ASKR.table.test(ask) && (sents > 5 || words > 90)) return "בקצרה: עד ארבעה משפטים, רק העיקר.";
+  if (ASKR.no_preface.test(ask) && /^(?:שאלה\s+(?:יפה|טובה|מעולה)|בוודאי|כמובן|בשמחה|אשמח|הנה|ראשית|לפני\s+שנתחיל|תשובה:)/.test(body)) return "בלי הקדמה: המילים הראשונות הן התשובה עצמה.";
   if (ASKR.table.test(ask) && !/^\s*\|.*\|\s*$/m.test(body)) return "טבלה.";
   if (ASKR.yes_no.test(ask) && !/^(?:כן|לא)(?=\s|[.,!]|$)/.test(body)) return "המילה הראשונה ״כן״ או ״לא״.";
   const pts = ASKR.points.test(ask) ? (ask.match(/ב-?(שתי|שלוש|ארבע|חמש|[2-5])\s+נקודות/) || [])[1] : "";
