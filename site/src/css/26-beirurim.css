@@ -1,0 +1,75 @@
+/* "ספריית הבירורים" (Moshe 20.12.2026; update-287; code in js/50-beirurim.js). Quiet, on the page itself: no frame, no filled card; one thin gold line
+   for each part (rules 4, 5 and 10 of כללי-העיצוב). The choices are the site's own (16א): quiet, and the chosen one bold and blue with a blue line */
+.bei-kicker { display: block; font-size: .78rem; letter-spacing: .04em; color: var(--muted); margin: 0 0 3px; }
+.bei-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; transition: text-decoration-color .2s ease; }
+.bei-link:hover, .bei-link:focus-visible { text-decoration-color: var(--accent); }
+
+/* inside the discussion: the offer, the draft and its editor stand on the page with one gold line at their start; and the quiet line where a summary exists */
+.bei-box { margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
+.bei-q { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.55; color: var(--ink); }
+.bei-note { margin: 5px 0 0; font-size: .86rem; line-height: 1.6; color: var(--muted); max-width: 62ch; }
+.bei-warn { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--ink); }
+.bei-act { gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
+.bei-line { margin: 4px 0 10px; font-size: .86rem; color: var(--muted); }
+.bei-edit { max-width: 70ch; }
+.bei-field { display: block; margin: 12px 0 0; }
+.bei-lbl { display: block; font-size: .82rem; color: var(--muted); margin: 0 0 4px; }
+.bei-in { display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; line-height: 1.6; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: var(--r-s); resize: vertical; outline: none; transition: border-color .2s ease; }
+.bei-in:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); outline: none; }
+.bei-meth { margin: 0 0 10px; display: grid; gap: 5px; }
+.bei-meth .bei-nm { font-weight: 600; }
+.bei-meth .act { justify-self: start; }
+
+/* the choice of a domain: quiet on a very light sky, the chosen one bold and blue with a blue line, never filled */
+.bei-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.bei-pick button { border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: 999px; padding: 4px 14px; font: inherit; font-size: .86rem; color: var(--ink); cursor: pointer; transition: border-color .2s ease, background-color .2s ease; }
+.bei-pick button:hover, .bei-pick button:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.bei-pick button[aria-pressed="true"] { border-color: var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
+
+/* the shelf */
+.bei-page { max-width: 1040px; }
+.bei-intro { max-width: 64ch; line-height: 1.7; margin: 2px 0 6px; }
+.bei-pend { margin: 8px 0 0; font-size: .88rem; color: var(--muted); }
+.bei-none { margin: 26px 0 0; }
+.bei-none > p:first-child { font-family: var(--f-display); font-size: 1.15rem; margin: 0 0 4px; }
+.bei-shelf { margin-top: 22px; }
+.bei-dom { margin: 0 0 30px; min-width: 0; }
+.bei-dh { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 7px; font-family: var(--f-display); font-size: 1.3rem; font-weight: 600; color: var(--accent); position: relative; }
+.bei-dh::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; width: 34px; height: 1px; background: var(--gilt); }
+.bei-dc { font-family: var(--f-body); font-size: .82rem; font-weight: 400; color: var(--muted); }
+.bei-dn { margin: 7px 0 4px; font-size: .84rem; color: var(--muted); }
+.bei-dom.bare .bei-dn { margin-top: 14px; }
+.bei-list { list-style: none; margin: 0; padding: 0; }
+.bei-row { display: block; width: 100%; text-align: start; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); cursor: pointer; transition: color .2s ease; }
+.bei-row:hover .bei-rq, .bei-row:focus-visible .bei-rq { color: var(--accent); }
+.bei-rq { display: block; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.5; transition: color .2s ease; }
+.bei-rm { display: block; margin-top: 2px; font-size: .8rem; color: var(--muted); }
+.bei-empty { margin: 8px 0 0; font-size: .9rem; color: var(--muted); }
+.bei-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 34px; }
+.bei-tabs { margin-top: 20px; }
+
+/* a summary */
+.bei-entry { max-width: 720px; }
+.bei-title { margin: 2px 0 4px; font-family: var(--f-display); font-size: 1.55rem; line-height: 1.4; color: var(--ink); }
+.bei-from { margin: 0 0 18px; font-size: .86rem; color: var(--muted); }
+.bei-h { margin: 22px 0 6px; font-size: .86rem; font-weight: 600; letter-spacing: .03em; color: var(--accent); }
+.bei-meths { list-style: none; margin: 0; padding: 0; counter-reset: bei; }
+.bei-meths li { counter-increment: bei; position: relative; padding-inline-start: 30px; margin: 0 0 12px; }
+.bei-meths li::before { content: counter(bei); position: absolute; inset-inline-start: 0; top: 0; font-family: var(--f-display); font-size: 1.05rem; color: var(--gilt); }
+.bei-meths li p { margin: 2px 0 0; line-height: 1.75; }
+.bei-src { margin: 0; padding-inline-start: 18px; line-height: 1.8; }
+.bei-reached { margin: 0; line-height: 1.8; }
+.bei-foot { margin-top: 22px; gap: 14px; flex-wrap: wrap; align-items: center; }
+.bei-dom-pick { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bei-dom-pick .bei-dn { margin: 0; }
+.bei-ai { margin-top: 18px; }
+.nav-bei .ic { flex: none; }
+
+@media (max-width: 760px) {
+  .bei-cols { grid-template-columns: minmax(0, 1fr); }
+  .bei-title { font-size: 1.3rem; }
+  .bei-act .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bei-link, .bei-in, .bei-pick button, .bei-row, .bei-rq { transition: none; }
+}

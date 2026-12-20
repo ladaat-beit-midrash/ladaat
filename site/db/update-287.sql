@@ -14,6 +14,8 @@
 --   beirur_draft_claim / beirur_draft_save / beirur_draft_release   the server only (service_role: the function "ai", after it checked the member's own token)
 --   beirur_edit / beirur_approve / beirur_withdraw / beirur_decline / beirur_domain   the opener or the management, on a place that passes the rule
 -- Off with settings.ai.features.beirur.on = false (or the whole AI off). Revert: update-287-revert.sql
+-- privacy: ההצעה נשלחת רק לפותח הדיון (או לחשבון של משה); הדיון נבחר רק אם beirur_place_ok (פורום פתוח, לא נשואים, תגית סגורה, חוג, מוצמד או נמחק), והמדף נקרא רק כשהכלל הזה מתקיים גם ברגע הקריאה (עוד member_sees_space ו-thread_open_to אינם נחוצים: אין כאן מקום פרטי כלל)
+-- privacy-test: site/tools/tests/privacy-leaks.js, beirurim() (הצעה ומדף ממקומות סגורים, טיוטה של אחר, אורח), ובדיקות SQL 287 ב-site/tools/staging/sql-tests.js
 -- privacy-review: נכתב בענף claude/beirurim-library-1 (20.12); נבדק ב-sql-tests 287 וב-privacy-leaks.js (beirurim); ממתין לסקירת אבטחה ופרטיות לפני החי
 
 create table if not exists public.beirur_owners (
@@ -52,6 +54,9 @@ create index if not exists beirur_library_offered_to on public.beirur_library (o
 alter table public.beirur_library enable row level security;
 revoke all on public.beirur_library from anon, authenticated;
 grant select on public.beirur_library to authenticated;
+-- a member who is view-only (update-275) writes nothing here either (the functions below write for him, and are refused at once)
+drop trigger if exists a_guard_read_only on public.beirur_library;
+create trigger a_guard_read_only before insert or update or delete on public.beirur_library for each statement execute function public.guard_read_only();
 
 -- the place rule, in one place: used by the offer, by every write, and by the reading rule below (a discussion that later gets a closed or
 -- married tag, or moves to a closed place, drops out of the shelf at once)

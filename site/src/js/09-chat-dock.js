@@ -262,6 +262,7 @@
     if (ui.space === "__chavruta") { main.replaceChildren(renderChavruta()); return; }
     if (ui.space === "lobby") { ui.space = "__home"; ui.dockOpen = true; main.replaceChildren(renderHome()); return; }
     if (ui.space === "__topics") { main.replaceChildren(renderTopic()); return; }
+    if (ui.space === "__beirurim") { main.replaceChildren(renderBeirurim()); return; }   // "ספריית הבירורים" (50, update-287)
     if (ui.space === "__mod") {
       if (isAdmin()) { main.replaceChildren(renderMod()); return; }
       ui.space = "__home"; main.replaceChildren(renderHome()); return;

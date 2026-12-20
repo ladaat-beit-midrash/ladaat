@@ -359,7 +359,7 @@
       // ONE_NAV (a trial): the top bar's places live here instead, so the site has one place for navigation
       [item("__articles", icon("textlines"), W("מאמרים ודיונים", "מאמרים וחידושים")), item("__events", icon("cal"), S("סיומים"))].map(function (li) { li.classList.add("one-nav-only"); return li; }));
     var light = tagLightList();
-    var tagList = h("ul", { class: "navlist" }, oqSideItem(), topicsForYou().filter(function (c) { return c !== OQ_NAME; }).map(function (c) {
+    var tagList = h("ul", { class: "navlist" }, oqSideItem(), beiSideItem("topics"), topicsForYou().filter(function (c) { return c !== OQ_NAME; }).map(function (c) {
       // how many discussions the topic holds, always (Moshe 19.11.2026); the ones with new messages make it blue, and the title says how many.
       // The count takes in the topic's older discussions too, which the sign-in does not read (tagLightList)
       var mine = visibleThreads().filter(function (t) { return (t.tags || []).indexOf(c) !== -1; }), n = mine.filter(function (t) { return threadNew(t) > 0; }).length;
@@ -425,6 +425,7 @@
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,
+          beiSideItem("tools"),   // "ספריית הבירורים" (50, update-287): only when there is something on the shelf, or for the management
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },

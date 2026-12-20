@@ -239,6 +239,51 @@ async function unanswered() {
   return Object.keys(C).length;
 }
 
+// ---------- 1c-3. "ספריית הבירורים" (update-287; Moshe 20.12.2026) ----------
+// The offer and the shelf are only for discussions of an open forum. The married member's discussion stands in each closed place (and one open
+// control), with three writers and six messages, quiet for six days: only the open one may be OFFERED. Then a summary is planted as APPROVED in all
+// of them, and a draft in an open discussion of another member: the single member (in none of the closed places, and not the opener) may read only
+// the open approved one; an outside visitor reads nothing. The control must come back, or the check is blind
+async function beirurim() {
+  const P = {}; for (const r of ["admin", "married", "single"]) P[r] = (await L.session(r)).id;
+  const six = "now() - interval '6 days'";
+  const C = { open: [1100, GEN, "{}"], married: [1102, GEN, "{לנשואים}"], closedTag: [1104, GEN, "{רקחות וטבחות}"], closedForum: [1106, F.forum, "{}"],
+    marriedSpace: [1108, F.marriedSpace, "{}"], circle: [1110, F.circle, "{}"], aiForum: [1112, F.aiForum, "{}"], openDraft: [1114, GEN, "{}"] };
+  const ids = Object.values(C).map(([n]) => `'${ID(n)}'`).join(", ");
+  const ins = Object.values(C).map(([n, sp, tags]) =>
+    `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(n)}', '${sp}', 'thread', 'בירור ${n}', '${P.married}', '${tags}'); ` +
+    `insert into posts (space_id, thread_id, author, text, created_at) select '${sp}', '${ID(n)}', (array['${P.admin}'::uuid, '${P.married}'::uuid, '${P.single}'::uuid])[1 + (g % 3)], 'הודעה ' || g, ${six} - ((6 - g) || ' minutes')::interval from generate_series(1, 6) g;`).join(" ");
+  const data = (n) => `'{"title":"בירור ${n}","question":"PRIVLEAK-BEIRUR ${n}","methods":[{"name":"שיטה","text":"PRIVLEAK-BEIRUR"}],"sources":[],"reached":"PRIVLEAK-BEIRUR"}'::jsonb`;
+  const plant = Object.entries(C).map(([k, [n, sp]]) =>
+    `insert into beirur_library (thread_id, space_id, state, offered_to, domain, data, approved_at) values ('${ID(n)}', '${sp}', '${k === "openDraft" ? "draft" : "approved"}', '${P.married}', 'machshava', ${data(n)}, ${k === "openDraft" ? "null" : "now()"});`).join(" ");
+  const body = "do $$ declare a jsonb; b jsonb; an text; begin " +
+    "insert into beirur_library (thread_id, space_id, state) select id, space_id, 'declined' from threads on conflict do nothing; " + ins + " " +
+    "insert into member_days (member_id, day, n) values ('" + P.married + "', (now() at time zone 'Asia/Jerusalem')::date, 1) on conflict do nothing; " +
+    "perform public.beirur_offer_run(20); " +
+    `a := (select coalesce(jsonb_agg(thread_id::text), '[]') from beirur_library where state = 'offered' and thread_id in (${ids})); ` +
+    `delete from beirur_library where thread_id in (${ids}); ` + plant + " " +
+    `perform set_config('request.jwt.claims', '{"sub":"${P.single}","role":"authenticated"}', true); set local role authenticated; ` +
+    `b := (select coalesce(jsonb_agg(thread_id::text), '[]') from beirur_library where thread_id in (${ids})); reset role; ` +
+    "begin set local role anon; perform 1 from beirur_library limit 1; an := 'read'; exception when insufficient_privilege then an := 'denied'; end; reset role; " +
+    "raise exception 'RESULT=%', jsonb_build_object('offered', a, 'single', b, 'anon', an); end $$;";
+  let got;
+  try { await sql(STAGING, body); leak("staging", "ספריית בירורים", "העסקה נשמרה?!"); return 0; }
+  catch (e) {
+    const m = String(e).match(/RESULT=(\{.*\})/);
+    if (!m) { leak("staging", "ספריית בירורים", "לא רצה: " + String(e).slice(0, 160)); return 0; }
+    got = JSON.parse(m[1].replace(/\\"/g, "\""));
+  }
+  for (const [k, [n]] of Object.entries(C)) {
+    const offered = got.offered.includes(ID(n)), seen = got.single.includes(ID(n));
+    if (k === "open" && !offered) leak("staging", "ספריית בירורים · ביקורת", "הדיון הפתוח לא הוצע. הבדיקה עיוורת");
+    if (k === "open" && !seen) leak("staging", "ספריית בירורים · ביקורת", "הסיכום המאושר של הדיון הפתוח לא נקרא לחבר. הבדיקה עיוורת");
+    if (k !== "open" && offered) leak("single", "ספריית בירורים · הצעה", k + ": דיון ממקום סגור הוצע לסיכום פומבי");
+    if (k !== "open" && seen) leak("single", "ספריית בירורים · מדף", k + (k === "openDraft" ? ": טיוטה של פותח אחר נקראה לחבר" : ": סיכום מאושר של מקום סגור נקרא לחבר שאינו בו"));
+  }
+  if (got.anon !== "denied") leak("visitor", "ספריית בירורים · מדף", "אורח קורא מהטבלה");
+  return Object.keys(C).length;
+}
+
 // ---------- 1d. "עזר לי" / "לא עזר" (update-256; Moshe 27.11.2026) ----------
 // A mark is the member's own: the single member may not mark an answer of עוזר AI he cannot read (the married member's own talk with it),
 // may not read the married member's mark, and may not read the management's weekly summary. Controls: the married member marks that
@@ -827,6 +872,7 @@ async function pages() {
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
+  if (!QUICK) console.log("  ספריית בירורים (update-287), הצעה ומדף רק מדיון פתוח: " + (await beirurim()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
   if (process.argv.includes("--activity")) { await L.close(); if (found.length) { found.forEach((f) => console.log("  ✗ " + f.route + " · " + f.what)); process.exit(1); } console.log("✓ נוכחות החברים"); return; }
