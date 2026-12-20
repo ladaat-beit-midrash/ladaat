@@ -14,7 +14,7 @@
     if (!GUARD || !LIVE || !state.me || GUARD.me !== undefined || !window.LADAAT_DB || !window.LADAAT_DB.client) return;
     GUARD.me = false;
     // a committee member's side bar is drawn at once: guardCount draws only when the count changes, and with nothing waiting it stays 0 (QA 12.11.2026)
-    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) { renderSide(); guardCount(); } }, function () {});
+    guardRpc("is_guard").then(function (ok) { GUARD.me = ok === true; if (GUARD.me) { renderSide(); renderTop(); guardCount(); } }, function () {});
   }
   function guardCount() { guardRpc("guard_open_count").then(function (n) { var was = GUARD.count; GUARD.count = n || 0; if (was !== GUARD.count) render(); }, function () {}); }
   function guardLoad() {
