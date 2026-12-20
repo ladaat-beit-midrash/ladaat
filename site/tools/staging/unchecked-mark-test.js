@@ -80,9 +80,9 @@ const foot0 = "\n\nמה שקראתי:\n• [ספריא: משנה תורה, הל�
   if (RC) { for (const s of READ) say(RC.heads(s, sefaria).length === 1, "heads, נקרא: " + s.slice(0, 60), JSON.stringify(RC.heads(s, sefaria)));
     for (const [why, s] of NOT_READ) for (const m of [sefaria, library]) say(!RC.heads(s, m).length, "heads, לא נקרא, " + why + ": " + s.slice(0, 60), JSON.stringify(RC.heads(s, m)));
     for (const s of FLIP) say(!RC.heads(s, sefaria).length, "heads, היפוך אינו מתנקה: " + s.slice(0, 60), ""); }
-  for (const s of FLIP) for (const m of [sefaria, library]) { const o = await run(s, m, false); say(MARK.test(o), "היפוך מול הלשון, מסומן: " + s.slice(0, 60), o); }
+  for (const s of FLIP) for (const m of [sefaria, library]) { const o = await run(s, m, false); say(!o.includes(s.replace(/[.!?]$/, "")), "היפוך מול הלשון, יוצא מהתשובה (ספרינט 20.12): " + s.slice(0, 60), o); }
   for (const s of [...NO_FLIP, ...READ]) { const o = await run(s, sefaria, false); say(!MARK.test(o), "אין היפוך, בלי סימון: " + s.slice(0, 60), o); }
-  for (const [m, s] of TURNED) { const o = await run(s, "מקום: מקור א׳:א׳\n" + m, false); say(MARK.test(o), "פסק הפוך, מסומן בקוד: " + s.slice(0, 60), o); }
+  for (const [m, s] of TURNED) { const o = await run(s, "מקום: מקור א׳:א׳\n" + m, false); say(!o.includes(s.replace(/[.!?]$/, "")), "פסק הפוך, יוצא מהתשובה (ספרינט 20.12): " + s.slice(0, 60), o); }
   for (const [m, s] of TURN_OK) { const o = await run(s, "מקום: מקור א׳:א׳\n" + m, false); say(!MARK.test(o), "בספק, בלי סימון: " + s.slice(0, 60), o); }
   if (RC) {
     const two = "דבר ראשון (לא בדקתי). דבר שני (לא בדקתי).\n", fl = FLIP[0].replace(/\.$/, " (לא בדקתי)."), o = RC.foldMarks(two + fl + foot0, sefaria);
