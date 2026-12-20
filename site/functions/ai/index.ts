@@ -2073,7 +2073,7 @@ Deno.serve(async (req) => {
       if (!talkFix && !noAnswer && !authorAsk && what === "otz" && !ownPlace && /^(?:שולחן\s+ערוך|שו["״]?ע|משנה\s+ברורה|טור|קיצור\s+שולחן\s+ערוך)$/.test(String(d?.otz?.book || d?.book || "").replace(/[֑-ׇ]/g, "").trim())) what = "halacha";
       // (צוות המחשב, 20.12.2026: "אכלתי גבינה. מתי אפשר לאכול בשר?" was answered from memory, and as if meat came first) a question the approved
       // table of halacha already places (routeHalacha) is never answered from memory or from the web: its own sif is read
-      if (!talkFix && !noAnswer && !srcAsk && !authorAsk && !ownPlace && ["strong", "answer", "reason", "web"].includes(what) && routeHalacha(mineText)) { console.log("halacha table: " + routeHalacha(mineText) + " instead of " + what); what = "halacha"; d = { ...d, halacha: { q: askSubject(mineText) } }; }
+      if (!talkFix && !noAnswer && !srcAsk && !authorAsk && !ownPlace && ["strong", "answer", "reason", "web"].includes(what) && !HAL_LOMDUT.test(mineText.replace(/[֑-ׇ"״'׳]/g, "")) && routeHalacha(mineText)) { console.log("halacha table: " + routeHalacha(mineText) + " instead of " + what); what = "halacha"; d = { ...d, halacha: { q: askSubject(mineText) } }; }
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (what === "otz") { const sp = splitBookPlace(String(d?.otz?.book ?? d?.book ?? ""), String(d?.otz?.place ?? d?.place ?? "")); d = { ...d, otz: { ...(d?.otz || {}), book: sp.book, place: sp.place } }; }
@@ -5346,6 +5346,8 @@ function checkAnswer(answer: string, ref: string, q: string): { ok: boolean; why
 }
 // the sif of a practical question, by the halacha's own rules (הלכה, 13.12.2026; הלכה-ניתוב-בדיקה.js): every condition of a rule on the member's
 // words, none of its "not"; the rule with the most conditions wins, and a tie routes nothing. "אוח:188:6" → Shulchan Arukh, Orach Chayim 188:6
+// a question of study, not of practice (a reason, a dispute, a commentator's view): the table of halacha does not take it
+const HAL_LOMDUT = /(?:^|\s)(?:למה|מדוע|לפי|מחלוקת|שיטת|מחלק|הרמבם|ברמבם|תוספות|סוגי[א-ת]+)(?=\s|[?.!,]|$)/;
 function routeHalacha(q: string): string | null {
   // the punctuation out too (הלכה, df6060b: "…דילגתי על רצה, הבנתי…" failed on the comma)
   const t = String(q || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
