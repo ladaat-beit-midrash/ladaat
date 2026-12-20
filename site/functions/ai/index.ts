@@ -1053,6 +1053,44 @@ function numberConflicts(answer: string, read: string): any[] {
 }
   return { alignSegments, numberConflicts };
 })();
+// a quote between ״ ״ that slipped in the copying ("עמוד השחור" for "עמוד השחר", 20.12.2026): when the quote is one word away from a run of the
+// reading, the word a letter or two off, and that word is not in the reading at all, the run's own word is put in its place. A quote with no such
+// run stays as it is (verifyAgainst decides on it), and so does a word after a title (רבי, רב, רבן, בן, ר׳) or a word of the reading itself:
+// two near names (אליעזר, אלעזר) are two men. Pure
+function fixQuoteTypos(text: string, mat: string): string {
+  const clean = (w: string) => w.replace(/[^א-ת]/g, "");
+  const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
+  const src = readF.split(/\s+/).map(clean).filter(Boolean);
+  if (src.length < 3) return String(text || "");
+  const have = new Set(src);
+  const TITLE = /^(?:רבי|רב|רבן|ר|בן|בר|אבא|רבא|אביי)$/;
+  const dist = (a: string, b: string): number => {
+    const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  };
+  const fixQuote = (q: string): string => {
+    if (/…|\.\.\./.test(q)) return q;
+    const toks = q.split(/\s+/).filter(Boolean), cw = toks.map(clean);
+    const n = cw.length;
+    if (n < 3 || cw.some((w) => !w)) return q;
+    const hits = new Set<string>(); let at = -1, bad = -1;
+    for (let i = 0; i + n <= src.length; i++) {
+      let diff = -1, k = 0;
+      for (let j = 0; j < n && k < 2; j++) if (src[i + j] !== cw[j]) { k++; diff = j; }
+      if (k === 0) return q;   // the quote is there as it is
+      if (k === 1) { hits.add(src[i + diff] + ":" + diff); at = i; bad = diff; }
+    }
+    if (hits.size !== 1) return q;   // no run, or two runs that disagree
+    const w = cw[bad], s = src[at + bad];
+    if (w.length < 4 || have.has(w) || (bad > 0 && TITLE.test(cw[bad - 1])) || dist(w, s) > (w.length >= 6 ? 2 : 1)) return q;
+    toks[bad] = toks[bad].replace(w, s);
+    return toks.join(" ");
+  };
+  const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
+  return String(text || "").split("\n").map((l) => srcLine(l) ? l : l.replace(/(?<![א-ת])״([^״\n]{8,})״(?![א-ת])/g, (_m, q) => "״" + fixQuote(q) + "״")).join("\n");
+}
 function applyProof(text: string, fixes: any[], mat: string): string {
   const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
   const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[)/.test(l.trim());
@@ -1068,7 +1106,7 @@ function applyProof(text: string, fixes: any[], mat: string): string {
       return parts.map((p) => !done && !/^(?:״|(?:רבי|הרב|רב|ר׳|בן|בעל|מהר״?ר)\s)/.test(p) && re.test(p) ? (done = true, p.replace(re, r)) : p).join("");
     }).join("\n");
   }
-  return out;
+  return fixQuoteTypos(out, mat);
 }
 // one check of an answer against what was read (בודק ב, 30.11.2026: ״הקשר״ 4.2 and 10, ״מהירות״ 6 and ״כנות״'s quote check, made one): (א) a quote
 // between ״ ״ that is not in the reading loses its marks, so it is never shown as the source's words; (ב) a sentence that names a rav ("רבי/הרב
