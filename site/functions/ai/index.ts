@@ -4733,6 +4733,22 @@ function routeHalacha(q: string): string | null {
 }
 const HAL_PART: Record<string, [string, string]> = { "אוח": ["Orach Chayim", "אורח חיים"], "יוד": ["Yoreh De'ah", "יורה דעה"], "אהע": ["Even HaEzer", "אבן העזר"], "חומ": ["Choshen Mishpat", "חושן משפט"] };
 const heNum = (n: number): string => { let o = ""; for (const [v, ch] of [[400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"], [90, "צ"], [80, "פ"], [70, "ע"], [60, "ס"], [50, "נ"], [40, "מ"], [30, "ל"], [20, "כ"], [10, "י"], [9, "ט"], [8, "ח"], [7, "ז"], [6, "ו"], [5, "ה"], [4, "ד"], [3, "ג"], [2, "ב"], [1, "א"]] as [number, string][]) while (n >= v) { if (n === 15) { o += "טו"; n = 0; break; } if (n === 16) { o += "טז"; n = 0; break; } o += ch; n -= v; } return o.length > 1 ? o.slice(0, -1) + "״" + o.slice(-1) : o + "׳"; };
+// HAL_OPEN_BEGIN (ספרינט 20.12; the unit test site/tools/staging/halacha-find-test.js runs this very block)
+// the word of another case in a sif's opening: judged by the group of the word, not its spelling ("ר״ח" in the sif and "ראש חודש" in the question are one case),
+// and an opening that only names no single case is not one: the siman's heading ("… ובו ז סעיפים"), "בין ביום בין בלילה", "ביום ובלילה", and a list of
+// the same family ("ערבית שחרית ומנחה"). Checked on the 278 questions of the approved bank: the old word-by-word check refused a right quote in 7 of 24 that could be checked, this one in 2
+function otherCaseWord(opening0, askedF, qq, FAMILIES) {
+  const pl = (x) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+  const wordIn = (str, w) => new RegExp("(?:^|\\s)[ובלהמש]{0,2}" + pl(w) + "(?=\\s|$)").test(str);
+  let op = opening0.replace(/^.*?ובו\s+\S{1,3}\s+סעיפים/, " ").replace(/(?:^|\s)בין\s+\S+\s+בין\s+\S+/g, " ")
+    .replace(/(?:^|\s)(?:ב|ו)?(?:יום|לילה|ביום|בלילה)\s+ו(?:ב)?(?:יום|לילה|ביום|בלילה)(?=\s|$)/g, " ");
+  for (const fam of FAMILIES) {
+    const one = fam.flat().filter((w) => !/\s/.test(w)).map(pl).join("|");
+    if (one) op = op.replace(new RegExp("(?:^|\\s)[ובלהמש]{0,2}(?:" + one + ")(?:\\s+[ובלהמש]{0,2}(?:" + one + "))+(?=\\s|$)", "g"), " ");
+  }
+  return FAMILIES.flat().find((m) => m.some((w) => wordIn(op, w)) && !m.some((w) => wordIn(askedF, w) || wordIn(qq, w)))?.[0];
+}
+// HAL_OPEN_END
 async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[], sys: string, opts: any, hint: { sa?: string[]; part?: string } = {}): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = { text: HALACHA_NONE, tin: 0, tout: 0 };
   // the asking words and the verbs of forgetting and blessing are left out of the search (27.11.2026, tried against Sefaria)
@@ -4756,7 +4772,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   const coreS = [...new Set(core.map(spell))];
   const FAMILIES: string[][][] = [
     [["שחרית", "בבוקר", "הבוקר"], ["ערבית", "בלילה", "לילה"], ["מנחה"], ["מוסף"]],
-    [["שבת", "בשבת"], ["ראש חודש", "ר״ח", "רח"], ["יום טוב", "יו״ט", "יוט"], ["חנוכה"], ["פורים"], ["תשעה באב"]],
+    [["שבת", "בשבת"], ["ראש חודש", "ר״ח", "רח", "ראשי חדשים"], ["יום טוב", "יו״ט", "יוט"], ["חנוכה"], ["פורים"], ["תשעה באב"]],
     [["ברכת המזון", "בהמ״ז", "בהמז", "הטוב והמטיב"], ["תפלה", "שמונה עשרה", "עמידה"]],
   ];
   const asked = plainH(q0 + " " + mine);
@@ -4887,10 +4903,7 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
       const st = flat(x.text), qq = quotes.filter(inMat).map((q) => flat(q.split(/…|\.\.\./)[0])).find((q) => q && st.includes(q));
       if (!qq) continue;
       const pos = st.indexOf(qq); if (pos < 15) continue;
-      // (ספרינט 20.12) an opening that lists both sides ("בין ביום בין בלילה", "ביום ובלילה") names no single case, and a word whose synonym
-      // the member wrote ("ר״ח" in the sif, "ראש חודש" in the question) is his case, not another: judged by the group of the word, not its spelling
-      const opening = st.slice(0, Math.min(pos, 80)).replace(/(?:^|\s)בין\s+\S+\s+בין\s+\S+/g, " ").replace(/(?:^|\s)(?:ב|ו)?(?:יום|לילה|ביום|בלילה)\s+ו(?:ב)?(?:יום|לילה|ביום|בלילה)(?=\s|$)/g, " ");
-      const other = FAMILIES.flat().find((m) => m.some((w) => wordIn(opening, w)) && !m.some((w) => wordIn(askedF, w) || wordIn(qq, w)))?.[0];
+      const other = otherCaseWord(st.slice(0, Math.min(pos, 80)), askedF, qq, FAMILIES);
       if (other) { console.log("DBGHAL quote from a sif of another case: " + x.ref + " (" + other + ")"); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
     }
   }

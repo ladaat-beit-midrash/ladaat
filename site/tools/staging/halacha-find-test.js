@@ -24,10 +24,10 @@ async function search(words) {
   const j = await r.json(); return (j?.hits?.hits || []).map((x) => x._source?.ref).filter(Boolean).slice(0, 8);
 }
 function otherOld(opening, askedF, qq) { return FAMILIES.flat().flat().find((w) => wordIn(opening, w) && !wordIn(askedF, w) && !wordIn(qq, w)); }
-function otherNew(opening0, askedF, qq) {
-  const opening = opening0.replace(/(?:^|\s)בין\s+\S+\s+בין\s+\S+/g, " ").replace(/(?:^|\s)(?:ב|ו)?(?:יום|לילה|ביום|בלילה)\s+ו(?:ב)?(?:יום|לילה|ביום|בלילה)(?=\s|$)/g, " ");
-  return FAMILIES.flat().find((m) => m.some((w) => wordIn(opening, w)) && !m.some((w) => wordIn(askedF, w) || wordIn(qq, w)))?.[0];
-}
+// the helper itself, cut from index.ts between its markers (so the test runs the code that ships)
+const src = fs.readFileSync(path.join(__dirname, "../../functions/ai/index.ts"), "utf8");
+const otherCaseWord = new Function(src.slice(src.indexOf("// HAL_OPEN_BEGIN"), src.indexOf("// HAL_OPEN_END")) + "\nreturn otherCaseWord;")();
+const otherNew = (op, a, qq) => otherCaseWord(op, a, qq, FAMILIES);
 // הציטוט הטוב: מקטע של 5 מילים מהסעיף אחרי המילה ה-3 (כמו שהמודל מצטט); עובר אם יש מקטע שלא נפסל
 function survives(st, asked, fn) { const askedF = flat(asked), w = st.split(" "); for (let i = 3; i + 5 <= w.length; i += 3) { const qq = w.slice(i, i + 5).join(" "), pos = st.indexOf(qq); if (pos < 15) return true; if (!fn(st.slice(0, Math.min(pos, 80)), askedF, qq)) return true; } return false; }
 const CASES = [
@@ -51,5 +51,20 @@ const CASES = [
     if (found === "אוח:188:7") { const st = await sif(found), qq = flat("ברוך שנתן ראשי חדשים לעמו ישראל לזכרון"), op = st.slice(0, Math.min(st.indexOf(qq), 80)), a = flat(q); const o = otherOld(op, a, qq), n = otherNew(op, a, qq); line += " | הציטוט ״ברוך שנתן ראשי חדשים״: לפני=" + (o ? "נפסל (" + o + ")" : "עובר") + " אחרי=" + (n ? "נפסל (" + n + ")" : "עובר"); if (n) pass = false; }
     if (pass) ok++; console.log(line);
   }
+  // the approved bank (משרד/עוזר-AI/מאגר/הלכה-מנה-*.jsonl): each question with its right sif and a quote read there; the filter must not refuse it
+  const dir = path.join(__dirname, "../../../משרד/עוזר-AI/מאגר"), rows = [];
+  for (const f of fs.readdirSync(dir).filter((x) => /^הלכה-מנה-\d+\.jsonl$/.test(x))) for (const l of fs.readFileSync(path.join(dir, f), "utf8").split("\n").filter(Boolean)) rows.push(JSON.parse(l));
+  const PT = { "או״ח": ["אוח", "Orach_Chayim"], "יו״ד": ["יוד", "Yoreh_De'ah"] }, memo = {};
+  let checked = 0, oldRej = 0, newRej = 0, rOk = 0, rWrong = 0; const wrong = [];
+  for (const r of rows) {
+    const m = r.מפתח.מקום.match(/^(\S+) (\d+):(\d+)$/); if (!m || !PT[m[1]]) continue; const want = PT[m[1]][0] + ":" + m[2] + ":" + m[3], got = routeRules(r.שאלה);
+    if (got === want) rOk++; else if (got) { rWrong++; wrong.push(r.שאלה.slice(0, 40) + " → " + got); }
+    const q = flat(r.אימות?.[0]?.לשון || ""); if (q.split(" ").length < 3) continue;
+    const st = memo[want] ??= await sif(want).catch(() => ""), pos = st.indexOf(q.split(" ").slice(0, 4).join(" ")); if (pos < 15) continue;
+    checked++; const op = st.slice(0, Math.min(pos, 80)), a = flat(r.שאלה), qq = q.split(" ").slice(0, 8).join(" ");
+    if (otherOld(op, a, qq)) oldRej++; if (otherNew(op, a, qq)) { newRej++; console.log("  נפסל: " + want + " " + otherNew(op, a, qq) + " | " + r.שאלה.slice(0, 50)); }
+  }
+  console.log("מאגר: " + rows.length + " שאלות; ניתוב נכון " + rOk + ", שגוי " + rWrong + " " + JSON.stringify(wrong) + "; ציטוט נכון נבדק ב-" + checked + ": נפסל לפני " + oldRej + ", אחרי " + newRej);
+  if (newRej > 2 || rWrong > 3) { console.log("✗ רגרסיה במאגר"); ok = -1; }
   console.log(ok + "/" + CASES.length); process.exit(ok === CASES.length ? 0 : 1);
 })();
