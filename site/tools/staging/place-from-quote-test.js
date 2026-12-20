@@ -46,11 +46,15 @@ const SHAS = [
   // part 3: a verse + a commentator; a router place that repeats the book
   const c1 = await m.commentaryFromQuote(admin, "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?");
   const ok1 = !!c1 && c1.book.replace(/["״]/g, "") === "רשי על ויקרא" && c1.place === "פרק יט";
+  // round 2: both commentators named are returned, the first as the book to read and the others as "also"
+  const alsoOk = !!c1 && JSON.stringify(c1.also.map((n) => n.replace(/["״]/g, ""))) === JSON.stringify(["רמבן על ויקרא"]);
+  const c3 = await m.commentaryFromQuote(admin, "מה פירש רש״י על ״ואהבת לרעך כמוך״?");
+  const c4 = await m.commentaryFromQuote(admin, "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י, רמב״ן ואבן עזרא?");
   const c2 = await m.commentaryFromQuote(admin, "מה פירש רש״י על ״שפופרת זהב מעופפת באוויר״?");
   const CL = [["משנה תורה, הלכות תשובה", "פרק הלכות תשובה פרק ב", "פרק ב"], ["משנה תורה, הלכות תשובה פרק", "הלכות תשובה פרק ב", "פרק ב"], ["רמבם", "פרק ב", "פרק ב"], ["שולחן ערוך", "סימן שח", "סימן שח"]];
   const clBad = CL.filter(([b, p, w]) => m.otzCleanPlace(b, p).place !== w);
-  for (const [name, ok] of [["verse+commentator → " + (c1 ? c1.book + " " + c1.place : "null"), ok1], ["verse not found → null", c2 === null], ["otzCleanPlace " + CL.length + " cases", !clBad.length]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
+  for (const [name, ok] of [["verse+commentator → " + (c1 ? c1.book + " " + c1.place : "null"), ok1], ["both commentators named → also=" + (c1 ? JSON.stringify(c1.also) : "null"), alsoOk], ["one commentator → also empty", !!c3 && c3.also.length === 0 && c3.book.replace(/["״]/g, "") === "רשי על ויקרא"], ["three commentators → 2 also", !!c4 && c4.also.length === 2], ["verse not found → null", c2 === null], ["otzCleanPlace " + CL.length + " cases", !clBad.length]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 3) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 6) + " passed");
   process.exit(bad ? 1 : 0);
 })();

@@ -1976,7 +1976,7 @@ Deno.serve(async (req) => {
     }
     mark("setup");
     let routed = "";   // the decision's route, for the other model's rule after it
-    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "";   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
+    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "", cqAlso: string[] = [];   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -2126,7 +2126,7 @@ Deno.serve(async (req) => {
       let cq: Awaited<ReturnType<typeof commentaryFromQuote>> = null;
       if (!srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
         cq = await commentaryFromQuote(admin, mineText).catch(() => null);
-        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; dbgQ = "פסוק: " + cq.heRef; }
+        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; cqAlso = cq.also; dbgQ = "פסוק: " + cq.heRef; }
       }
       const brought = (mineText.match(/״([^״\n]{8,160})״/) || [])[1] || "";
       if (!cq && brought && brought.trim().split(/\s+/).length >= 3 && !srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
@@ -2329,7 +2329,7 @@ Deno.serve(async (req) => {
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
-          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey }, pkind === "postChat");
+          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
         // (ספרינט 20.12) a book without a place, but the question quotes the text: the place from Sefaria's search, and read as if the member wrote it
         const noPlaceM = oa.text.match(/^מצאתי את ״([^״]+)״ באוצריא, אבל לא הבנתי/);
@@ -3459,9 +3459,10 @@ const otzCleanPlace = (ob: string, op: string): { book: string; place: string } 
 };
 // (ספרינט 20.12, חלק 3) "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?": a verse quoted + a commentator named: the verse's place in Sefaria's Tanakh (verified),
 // and the commentator's book on that book, at that chapter. The first commentator named is the one read
-async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string } | null> {
+async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string; also: string[] } | null> {
   const t = String(q || "");
-  const cm = t.match(/(?:^|[\s(,ל])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/);
+  const cms = [...t.matchAll(/(?:^|[\s(,לו])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/g)].map((x) => x[1]).filter((x, i, ar) => ar.indexOf(x) === i);   // (סבב 2) every commentator named, in order
+  const cm = cms.length ? [0, cms[0]] : null;
   if (!cm || !/[״“"]/.test(t)) return null;
   const quote = otzQuoteOf(t, "");
   if (!quote) return null;
@@ -3471,7 +3472,7 @@ async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: st
   for (const h of await search(admin, quote, 8, "Tanakh", true).catch(() => [])) {
     if (!/^(?:I{1,2} )?[A-Za-z]+(?: [A-Za-z]+)* \d+:\d+$/.test(h.ref) || / on /.test(h.ref) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
     const m = String(h.heRef).replace(/["״׳']/g, "").match(/^([^,:]+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
-    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef };
+    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef, also: cms.slice(1).map((c) => c + " על " + m[1]) };
   }
   return null;
 }
@@ -3533,13 +3534,33 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
     const at = pw.indexOf(fq.split(" ").slice(0, 3).join(" "));
     if (at >= 0) { words = pw.slice(Math.max(0, at - 200), at + 400) + "\n\n" + words; focusNote = " צטט את הקטע הראשון בלשון כלשונו, ואז הסבר במשפט."; }
   }
-  const where = title + ", " + place.trim();
+  // (ספרינט 20.12, סבב 2) "לפי רש״י ורמב״ן": the other commentators named, on the same place; only one whose own words hold the quote is added
+  let where0 = title, extraNote = "";
+  if (opts?.also?.length && opts?.focus) {
+    const plainF = (x: string) => x.replace(/[֑-ׇ]/g, "").replace(/[־\-–]/g, " ").replace(/["״׳']/g, "").replace(/\s+/g, " ");
+    const fq = plainF(String(opts.focus)).trim(), got: string[] = [], names: string[] = [];
+    for (const nm of (opts.also as string[]).slice(0, 2)) {
+      const p2 = otzBookPath(B, cat, nm); if (!p2 || p2 === path) continue;
+      try {
+        const r2 = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST",
+          headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "piece", path: "אוצריא/" + p2, ref }), signal: AbortSignal.timeout(20000) });
+        const t2 = plainF(String((await r2.json().catch(() => ({})))?.text || "")), at2 = t2.indexOf(fq);
+        if (at2 >= 0) { got.push("[" + p2.split("/").pop()!.replace(/\.txt$/, "") + "]\n" + t2.slice(Math.max(0, at2 - 100), at2 + 3500)); names.push(p2.split("/").pop()!.replace(/\.txt$/, "")); }
+      } catch { /* a commentator that was not read is not written */ }
+    }
+    if (got.length) {
+      words = "[" + title + "]\n" + words.slice(0, 5000) + "\n\n" + got.join("\n\n");
+      where0 = [title, ...names].join(" ו"); extraNote = " הקטעים מסומנים בשם הספר בסוגריים מרובעים: הצג את שיטת כל מפרש בשמו, זו לצד זו, ורק ממה שכתוב בקטעים; על מפרש שלשונו אינה כאן אל תכתוב דבר.";
+    }
+  }
+  const where = where0 + ", " + place.trim();
   const ask = "\n\nלפניך לשון המקור עצמה, " + where + ", מתוך ספריית אוצריא. ענה על בקשת החבר מתוכה בלבד: מה כתוב שם, ומה זה אומר. " +
     "ציטוט קצר מותר, במירכאות. אל תוסיף מקור אחר, ואל תמציא דבר שאינו כאן. " +
     // (גמרא 2 ו-5, 30.11.2026)
     "אם הלשון שלפניך אינה עונה, כתוב רק: ״לא מצאתי את זה ב" + where + ".״. לעולם אל תכתוב שדבר ״לא מופיע״ או ״אינו כתוב״ בגמרא או בספר: קראת רק את הקטע הזה. " +
     "כשבלשון יש מחלוקת, הבא כל שיטה בשם אומרה, בסדר שבמקור: תנא קמא, ואחריו כל החולקים. אל תשמיט שיטה. " +
-    "כתוב את המקום כך: " + where + "." + focusNote + (chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "") + "\n\nהלשון:\n" + words.slice(0, 12000);
+    "כתוב את המקום כך: " + where + "." + focusNote + extraNote + (chat ? " זה צ'אט: עד שש שורות, אלא אם ביקשו לפרט." : "") + "\n\nהלשון:\n" + words.slice(0, 12000);
   try {
     const r = await PROVIDERS.gemini(turns, sys + ask, false, opts);
     let t = String(r.text || "").trim();
