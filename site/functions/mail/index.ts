@@ -500,6 +500,58 @@ async function markTokens(r: { member_id: string; posts: { id?: string }[] }) {
 const markUrl = (t: string, e: number) => SITE + "mark?t=" + t + "&e=" + e;
 // </mark-link>
 
+// <offer-link> update-288: the bridge offer. The mail to a member who has not been in for 14 days holds ONE link, to the site's small page (bridge.html), that carries a token for ONE member,
+// signed with the same secret (HMAC-SHA256, 128 bits kept) but another purpose ("offer|"), so it opens nothing else and no other token opens it. 21 bytes (version 3, member, expiry 30 days on)
+// + 16 of signature, in base64url: 50 characters. Opening the page writes nothing (mail programs and filters open links by themselves); the member's click on one of the two buttons posts
+// here (mode "offer", answer on or off), and only that is checked and written (bridge_offer_answer).
+const OFFER_DAYS = 30;
+async function offerMac(body: Uint8Array) {
+  linkKey = linkKey || await crypto.subtle.importKey("raw", enc.encode(LINK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  const all = new Uint8Array(6 + body.length); all.set(enc.encode("offer|")); all.set(body, 6);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", linkKey, all)).slice(0, 16);
+}
+async function offerToken(member: string, secs = OFFER_DAYS * 86400) {
+  if (!LINK_SECRET || !UUID_RE.test(member)) return "";
+  const b = new Uint8Array(21); b[0] = 3; b.set(uuidBytes(member), 1);
+  new DataView(b.buffer).setUint32(17, Math.floor(Date.now() / 1000) + secs);
+  const out = new Uint8Array(37); out.set(b); out.set(await offerMac(b), 21);
+  return b64u(out);
+}
+// the member it names, or null: a bad signature, an old token, another purpose
+async function checkOfferToken(t: string) {
+  if (!LINK_SECRET || typeof t !== "string" || !/^[A-Za-z0-9_-]{50}$/.test(t)) return null;
+  let all: Uint8Array;
+  try { all = unb64u(t); } catch { return null; }
+  if (all.length !== 37 || all[0] !== 3) return null;
+  const b = all.slice(0, 21), mac = await offerMac(b);
+  let diff = 0; for (let i = 0; i < 16; i++) diff |= mac[i] ^ all[21 + i];
+  if (diff) return null;
+  if (new DataView(b.buffer).getUint32(17) <= Date.now() / 1000) return null;
+  return { member: bytesUuid(b.slice(1, 17)) };
+}
+const offerUrl = (t: string) => SITE + "bridge?t=" + t;
+type OfferRow = { member_id: string; name: string; email: string };
+// the words of the offer (the spirit: משרד/רוח; one member, masculine, nothing to prove; the exposure of the bridge, plainly; and how it is stopped, since a member has no switch of his own)
+function offerWords(r: OfferRow, url: string) {
+  const first = String(r.name ?? "").trim().split(/\s+/)[0] || "";
+  const paras = [
+    (first ? "שלום " + first + "," : "שלום,"),
+    "כבר כמה שבועות לא ראינו אותך בבית המדרש, ואין בזה שום חובה.",
+    "אם נוח לך יותר דרך המייל, אפשר להפעיל את גשר המייל: הדיונים, הפורומים והשיחות שלך מגיעים אליך לתיבה, ותשובה רגילה למייל נרשמת באתר בשמך, באותו מקום.",
+    "כדאי לדעת: גם תוכן של שיחות פרטיות מגיע לתיבת המייל, ולכן הגשר מתאים כשהתיבה היא רק שלך. בשבת ובחג הוא שקט.",
+    "להפעלה, או כדי לומר ״לא, תודה״ (ההצעה לא תחזור בחודשיים הקרובים):",
+  ];
+  const tail = "להפסקת הגשר אחר כך אפשר לפנות להנהלה, דרך ״פנייה להנהלה״ באתר או בתשובה למייל הזה.";
+  return { first, paras, tail, text: paras.join("\n\n") + "\n" + url + "\n\n" + tail + "\n\nבברכה,\nבית המדרש לדעת" };
+}
+function offerLetter(r: OfferRow, url: string) {
+  const w = offerWords(r, url);
+  const body = w.paras.map((t) => para(esc(t), C.ink, "right")).join("") + button(url, "להפעלה או לדחייה") + para(esc(w.tail), C.muted, "right") + para("בברכה,<br>בית המדרש לדעת", C.ink, "right");
+  return { from: FROM, to: [String(r.email).trim().toLowerCase()], subject: "אפשר לקבל את בית המדרש גם במייל",
+    html: page(body, "המייל נשלח פעם אחת, כי לא נכנסת לבית המדרש כמה שבועות. אין צורך לענות."), text: w.text };
+}
+// </offer-link>
+
 // a call to the AI function, server to server, with the service key (only the functions hold it); null when it fails
 async function askAI(payload: unknown): Promise<Record<string, unknown> | null> {
   try {
@@ -570,6 +622,18 @@ Deno.serve(async (req) => {
     const code = d.reason === "כבר מסומן" ? "already" : d.reason === "יותר מדי סימונים" ? "limit" : d.reason === "שבת וחג" ? "quiet" : "closed";
     return reply({ ok: false, code, ...(code === "already" && d.post ? { post: d.post } : {}) });
   }
+  // update-288: the answer to the bridge offer (the page bridge.html posts here after the member's own click). The token is checked first; nothing is written without it.
+  // Never a sign-in: the answer holds no session. The reasons stay in the database; the page gets a code only
+  if (mode === "offer") {
+    const b = body as { t?: string; a?: string };
+    const tk = await checkOfferToken(String(b.t || "")), ans = b.a === "on" || b.a === "off" ? b.a : "";
+    if (!tk || !ans) return reply({ ok: false, code: "bad" });
+    const { data, error } = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_offer_answer", { m: tk.member, ans });
+    if (error) { console.error("offer", error.message); return reply({ ok: false, code: "error" }); }
+    const d = (data || {}) as { ok?: boolean; reason?: string; already?: boolean; answer?: string };
+    if (d.ok) return reply({ ok: true, code: d.already ? "already" : ans });
+    return reply({ ok: false, code: d.reason === "הגשר כבר פועל" ? "running" : d.reason === "הגשר כובה בידי ההנהלה" ? "managed" : "closed" });
+  }
   // the personal paragraphs of the weekly mail (update-77), a few each run: the database names the members whose time slot came,
   // and the AI function writes them one by one on the free model. It sends no mail.
   if (mode === "weekprep") {
@@ -584,7 +648,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ asked: out.length, results: out });
   }
-  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "simcha", "altlogin", "react"].includes(mode)) return new Response("bad mode", { status: 400 });
+  if (!["now", "day", "week", "test", "invite", "bridge", "report", "notice", "direct", "topic", "simcha", "altlogin", "react", "bridgeoffer"].includes(mode)) return new Response("bad mode", { status: 400 });
   // "direct" is refused without the vault key before anything else is said
   if (mode === "direct") {
     const st = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_status", { key: String(body.key || "") });
@@ -776,6 +840,21 @@ Deno.serve(async (req) => {
     const mails = await Promise.all(rows.map((r) => personal(simchaLetter(r), r.member_id)));
     const bad = await deliver(mails);
     for (const i of bad) await sb.rpc("simcha_unclaim", { key: body.key || "", sid: rows[i].simcha_id });
+    return Response.json({ sent: rows.length - bad.length, failed: bad.length });
+  }
+
+  // update-288: the bridge offer, to members who have not been in for 14 days; asked by the database (bridge_offer_call) with the vault key. bridge_offer_claim decides who
+  // (not on Shabbat or a holiday, once per absence, 60 days after the last offer, inside the day's 95) and counts them; a refused mail goes back (bridge_offer_unclaim)
+  if (mode === "bridgeoffer") {
+    if (!gmail) return new Response("the offer needs the Gmail account", { status: 500 });
+    if (!LINK_SECRET) return Response.json({ sent: 0, why: "no link secret" });   // a link that cannot be signed is no offer
+    const { data, error } = await sb.rpc("bridge_offer_claim", { key: body.key || "" });
+    if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
+    const rows = (data || []) as OfferRow[];
+    if (!rows.length) return Response.json({ sent: 0 });
+    const mails = await Promise.all(rows.map(async (r) => offerLetter(r, offerUrl(await offerToken(r.member_id)))));
+    const bad = await deliver(mails);
+    for (const i of bad) await sb.rpc("bridge_offer_unclaim", { key: body.key || "", m: rows[i].member_id });
     return Response.json({ sent: rows.length - bad.length, failed: bad.length });
   }
 

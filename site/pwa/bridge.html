@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>גשר המייל · לדעת</title>
+<style>
+/* update-288: the page the link in the bridge offer mail opens. Opening it writes nothing (mail programs and filters open links by themselves); only a click on one of the two buttons does. */
+:root { --ink: #14202b; --muted: #55636d; --blue: #23405e; --blue-deep: #1b3350; --line: #d3dde1; --paper: #ffffff; }
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--paper); font: 16px/1.75 Assistant, "Segoe UI", Heebo, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 480px; margin: 0 auto; padding: 56px 16px 40px; text-align: right; }
+.brand { margin: 0 0 28px; padding: 0 0 14px; border-bottom: 1px solid var(--line); font: 700 22px/1.2 "Frank Ruhl Libre", "David Libre", David, "Times New Roman", serif; color: var(--blue); }
+h1 { margin: 0 0 10px; font: 700 22px/1.45 "Frank Ruhl Libre", "David Libre", David, "Times New Roman", serif; color: var(--ink); }
+p { margin: 0 0 20px; color: var(--muted); }
+.fine { font-size: 14px; }
+button { font: inherit; cursor: pointer; }
+button.go { display: inline-block; min-width: 170px; min-height: 44px; padding: 8px 26px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font-weight: 600; transition: background .2s ease; }
+button.go:hover { background: var(--blue-deep); }
+button.no { display: inline-block; min-height: 44px; margin-inline-start: 10px; padding: 6px 18px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); transition: border-color .2s ease, color .2s ease; }
+button.no:hover { border-color: var(--muted); color: var(--ink); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button[disabled] { opacity: .65; cursor: default; }
+[hidden] { display: none !important; }
+a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+#out { min-height: 1.75em; }
+.later { margin-top: 28px; font-size: 14px; }
+noscript p { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { button.go, button.no { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand" aria-hidden="true">לדעת</p>
+  <h1 id="head">גשר המייל</h1>
+  <p id="sub">הדיונים, הפורומים והשיחות שלך מגיעים אליך לתיבת המייל, ותשובה רגילה למייל נרשמת באתר בשמך. בשבת ובחג הגשר שקט.</p>
+  <p id="note" class="fine">גם תוכן של שיחות פרטיות מגיע לתיבת המייל, ולכן הגשר מתאים כשהתיבה היא רק שלך. להפסקת הגשר אחר כך אפשר לפנות להנהלה.</p>
+  <div id="out" role="status" aria-live="polite"></div>
+  <p id="buttons"><button id="yes" class="go" type="button" hidden>להפעיל את הגשר</button><button id="no" class="no" type="button" hidden>לא, תודה</button></p>
+  <noscript><p>כדי להפעיל את הגשר צריך להפעיל JavaScript בדפדפן. אפשר גם לפנות להנהלה.</p></noscript>
+  <p class="later"><a href="./">לבית המדרש</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search), t = q.get("t") || "";
+  var $ = function (id) { return document.getElementById(id); };
+  var head = $("head"), sub = $("sub"), note = $("note"), out = $("out"), yes = $("yes"), no = $("no"), cfg = window.LADAAT_CONFIG || {};
+  function say(text) { out.textContent = text; }
+  function done(title, text) { head.textContent = title; sub.textContent = text || ""; note.hidden = true; yes.hidden = true; no.hidden = true; say(""); }
+  if (!/^[A-Za-z0-9_-]{50}$/.test(t) || !cfg.supabaseUrl) {
+    head.textContent = "הקישור אינו שלם";
+    sub.textContent = "אפשר לפנות להנהלה, והיא תפעיל את הגשר.";
+    note.hidden = true;
+    return;
+  }
+  yes.hidden = false; no.hidden = false;
+  // only a click writes anything: the answer is checked on the server against the signed token in the link
+  function answer(a) {
+    yes.disabled = true; no.disabled = true; say("רושם את התשובה…");
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 20000);
+    fetch(cfg.supabaseUrl + "/functions/v1/mail", { method: "POST", signal: ctl.signal,
+      headers: { "Content-Type": "application/json", apikey: cfg.supabaseKey, Authorization: "Bearer " + cfg.supabaseKey },
+      body: JSON.stringify({ mode: "offer", t: t, a: a }) })
+      .then(function (r) { return r.json().catch(function () { return { code: "error" }; }); })
+      .then(function (j) {
+        clearTimeout(timer);
+        var code = (j && j.code) || "error";
+        if (j && j.ok && code === "on") return done("הגשר הופעל", "מעכשיו הדיונים והשיחות שלך יגיעו למייל. כדי להשיב, אפשר פשוט להשיב למייל שיגיע.");
+        if (j && j.ok && code === "already") return done("הגשר כבר פועל", "אין צורך לעשות דבר.");
+        if (j && j.ok && code === "off") return done("בסדר גמור", "לא נציע שוב בחודשיים הקרובים. הדלת פתוחה, והאתר מחכה לך.");
+        var words = {
+          bad: "הקישור כבר לא בתוקף. אפשר לפנות להנהלה, והיא תפעיל את הגשר.",
+          closed: "ההצעה כבר לא בתוקף. אפשר לפנות להנהלה, והיא תפעיל את הגשר.",
+          running: "הגשר כבר פועל אצלך.",
+          managed: "את הגשר שלך מנהלת ההנהלה. אפשר לפנות אליה."
+        };
+        if (words[code]) { done("לא נרשם", ""); say(words[code]); return; }
+        yes.disabled = false; no.disabled = false; say("התשובה לא נרשמה. אפשר לנסות שוב.");
+      }, function () { clearTimeout(timer); yes.disabled = false; no.disabled = false; say("התשובה לא נרשמה. אפשר לנסות שוב."); });
+  }
+  yes.addEventListener("click", function () { answer("on"); });
+  no.addEventListener("click", function () { answer("off"); });
+})();
+</script>
+</body>
+</html>
