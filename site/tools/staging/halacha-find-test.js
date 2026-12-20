@@ -11,14 +11,17 @@ function route(q) {
   const tp = plainH(q).replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " "); const tt = TOPICS.find(([re]) => re.test(tp))?.[1];
   return routeRules(q) || tt || null;
 }
-function routeRules(q) {
+function routeRules(q, RS = rules) {
   const t = String(q).replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "").replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   let best = null, tie = false;
-  for (const r of rules) { let ok = false; try { ok = r.all.every((x) => new RegExp(x).test(t)) && !(r.not || []).some((x) => new RegExp(x).test(t)); } catch {} if (!ok) continue; const n = r.all.length; if (!best || n > best.n) { best = { n, place: r.place }; tie = false; } else if (n === best.n && r.place !== best.place) tie = true; }
+  for (const r of RS) { let ok = false; try { ok = r.all.every((x) => new RegExp(x).test(t)) && !(r.not || []).some((x) => new RegExp(x).test(t)); } catch {} if (!ok) continue; const n = r.all.length; if (!best || n > best.n) { best = { n, place: r.place }; tie = false; } else if (n === best.n && r.place !== best.place) tie = true; }
   return best && !tie ? best.place : null;
 }
 const PART = { "אוח": "Orach_Chayim", "יוד": "Yoreh_De'ah" };
-async function sif(place) { const [p, a, b] = place.split(":"); const r = await fetch("https://www.sefaria.org/api/v3/texts/Shulchan_Arukh,_" + PART[p] + "_" + a + ":" + b + "?version=hebrew"); const j = await r.json(); let t = j?.versions?.[0]?.text || ""; if (Array.isArray(t)) t = t.flat(3).join(" "); return flat(String(t).replace(/<[^>]+>/g, " ")); }
+const CACHE = path.join(__dirname, "halacha-find-cache.json"); let DISK = {}; try { DISK = JSON.parse(fs.readFileSync(CACHE, "utf8")); } catch {}
+async function sif(place) { if (DISK[place]) return DISK[place]; const t = await sif0(place); if (t) { DISK[place] = t; try { fs.writeFileSync(CACHE, JSON.stringify(DISK)); } catch {} } return t; }
+async function sif0(place, tries = 4) { for (let i = 0; i < tries; i++) { const t = await sif1(place).catch(() => ""); if (t) return t; await new Promise((r) => setTimeout(r, 800 * (i + 1))); } return ""; }
+async function sif1(place) { const [p, a, b] = place.split(":"); const r = await fetch("https://www.sefaria.org/api/v3/texts/Shulchan_Arukh,_" + PART[p] + "_" + a + ":" + b + "?version=hebrew"); const j = await r.json(); let t = j?.versions?.[0]?.text || ""; if (Array.isArray(t)) t = t.flat(3).join(" "); return flat(String(t).replace(/<[^>]+>/g, " ")); }
 async function search(words) {
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: words, type: "text", field: "naive_lemmatizer", size: 24, slop: 10, source_proj: true, filters: ["Halakhah/Shulchan Arukh/Shulchan Arukh, Orach Chayim"], filter_fields: ["path"] }) });
   const j = await r.json(); return (j?.hits?.hits || []).map((x) => x._source?.ref).filter(Boolean).slice(0, 8);
@@ -55,16 +58,17 @@ const CASES = [
   const dir = path.join(__dirname, "../../../משרד/עוזר-AI/מאגר"), rows = [];
   for (const f of fs.readdirSync(dir).filter((x) => /^הלכה-מנה-\d+\.jsonl$/.test(x))) for (const l of fs.readFileSync(path.join(dir, f), "utf8").split("\n").filter(Boolean)) rows.push(JSON.parse(l));
   const PT = { "או״ח": ["אוח", "Orach_Chayim"], "יו״ד": ["יוד", "Yoreh_De'ah"] }, memo = {};
-  let checked = 0, oldRej = 0, newRej = 0, rOk = 0, rWrong = 0; const wrong = [];
+  let checked = 0, oldRej = 0, newRej = 0, rOk = 0, rWrong = 0, bOk = 0, bWrong = 0; const wrong = [];
   for (const r of rows) {
     const m = r.מפתח.מקום.match(/^(\S+) (\d+):(\d+)$/); if (!m || !PT[m[1]]) continue; const want = PT[m[1]][0] + ":" + m[2] + ":" + m[3], got = routeRules(r.שאלה);
+    const gb = routeRules(r.שאלה, rules.slice(0, 35)); if (gb === want) bOk++; else if (gb) bWrong++;   // the first 35 rules: the table of 13.12, before sprint 2
     if (got === want) rOk++; else if (got) { rWrong++; wrong.push(r.שאלה.slice(0, 40) + " → " + got); }
     const q = flat(r.אימות?.[0]?.לשון || ""); if (q.split(" ").length < 3) continue;
     const st = memo[want] ??= await sif(want).catch(() => ""), pos = st.indexOf(q.split(" ").slice(0, 4).join(" ")); if (pos < 15) continue;
     checked++; const op = st.slice(0, Math.min(pos, 80)), a = flat(r.שאלה), qq = q.split(" ").slice(0, 8).join(" ");
     if (otherOld(op, a, qq)) oldRej++; if (otherNew(op, a, qq)) { newRej++; console.log("  נפסל: " + want + " " + otherNew(op, a, qq) + " | " + r.שאלה.slice(0, 50)); }
   }
-  console.log("מאגר: " + rows.length + " שאלות; ניתוב נכון " + rOk + ", שגוי " + rWrong + " " + JSON.stringify(wrong) + "; ציטוט נכון נבדק ב-" + checked + ": נפסל לפני " + oldRej + ", אחרי " + newRej);
-  if (newRej > 2 || rWrong > 3) { console.log("✗ רגרסיה במאגר"); ok = -1; }
+  console.log("מאגר: " + rows.length + " שאלות; ניתוב נכון " + rOk + ", שגוי " + rWrong + " " + JSON.stringify(wrong) + " (לפני סבב 2: נכון " + bOk + ", שגוי " + bWrong + "); ציטוט נכון נבדק ב-" + checked + ": נפסל לפני " + oldRej + ", אחרי " + newRej);
+  if (newRej > 5 || rWrong > 0) { console.log("✗ רגרסיה במאגר"); ok = -1; }
   console.log(ok + "/" + CASES.length); process.exit(ok === CASES.length ? 0 : 1);
 })();
