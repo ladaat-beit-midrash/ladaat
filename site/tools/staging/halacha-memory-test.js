@@ -15,4 +15,10 @@ const B = path.join(ROOT, "משרד/עוזר-AI/מאגר"), files = [...fs.readd
 const qs = files.flatMap((f) => fs.readFileSync(f, "utf8").split(/\r?\n/).filter(Boolean).map((l) => JSON.parse(l)["שאלה"])), taken = qs.filter((q) => routeHalacha(q));
 t(!taken.length, "שאלות עיון ומחשבה שנחטפו: " + taken.length + " מתוך " + qs.length + (taken.length ? "\n  " + taken.slice(0, 6).join("\n  ") : ""));
 for (const q of ["מה שלומך היום?", "תכתוב לי ברכה ליום הולדת", "איך מכינים עוגת גבינה?", "תודה רבה על העזרה"]) t(!routeHalacha(q), q);
+// a place of the member's own: a numeral that stands alone, not the end of a sentence
+for (const name of ["ownPlace", "PLACE_RE"]) {
+  const m = src.match(new RegExp("const " + name + " = (/.*/)(?:\\.test\\(mineText\\))?;")), re = eval(m[1]);
+  for (const q of ["אכלתי גבינה. מתי אפשר לאכול בשר?", "שכחתי יעלה ויבוא. מה עושים?", "יש לי שאלה: מתי מדליקים?", "שלום. מה שלומך?"]) t(!re.test(q), name + " לא מקום: " + q);
+  for (const q of ["מה כתוב בבבא מציעא כא. על יאוש?", "בבא קמא ג: מבעה", "תוספות שבת קנז: ד״ה", "ברכות ב. מאימתי", "סימן קפח מה הדין", "דף טו: מה הפירוש"]) t(re.test(q), name + " מקום: " + q);
+}
 console.log(bad ? bad + " נכשלו" : "הכול עבר"); process.exit(bad ? 1 : 0);
