@@ -27830,7 +27830,7 @@ function renderThreadBody(s, t) {
 
   // ---------- inside the discussion: the offer, the writing of the draft, the draft's editor, and a quiet line where a summary exists ----------
   function beiThreadEl(s, t) {
-    if (!LIVE || !s || s.kind !== "forum" || t.kind !== "thread" || BEI.off) return null;
+    if (!LIVE || !s || s.kind !== "forum" || (t.kind || "thread") !== "thread" || BEI.off) return null;   // an ordinary discussion has no kind written
     var row = beiRowOf(t.id);
     if (!row) return null;
     var mine = t.author === state.me || isAdmin();
