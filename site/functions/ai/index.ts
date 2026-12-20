@@ -2068,6 +2068,9 @@ Deno.serve(async (req) => {
       const ownPlace = /(?:^|\s)ב?(?:סימן|סי׳|סעיף|ס״ק|פרק|דף|הלכה)\s+[א-ת]{1,4}|[א-ת]{1,3}[.:](?=\s|[?!,]|$)|[א-ת]{1,2}:[א-ת]{1,2}/.test(mineText);
       if (!talkFix && !noAnswer && !authorAsk && (what !== "otz" || !String(d?.otz?.book || d?.book || "").trim() || !ownPlace) && what !== "find" && what !== "site" && what !== "stats" && what !== "catchup"
         && (what === "halacha" || (what !== "concept" && HALACHA_ASK.test(mineText)))) what = "halacha";
+      // (ספרינט 20.12.2026: "למה מדליקים נר חנוכה משמאל הפתח?" ended in "לא מצאתי באוצריא ספר בשם ״שולחן ערוך״") the code of halacha named bare,
+      // with no part and no place of the member's own, is a question of halacha: its own path finds the siman
+      if (!talkFix && !noAnswer && !authorAsk && what === "otz" && !ownPlace && /^(?:שולחן\s+ערוך|שו["״]?ע|משנה\s+ברורה|טור|קיצור\s+שולחן\s+ערוך)$/.test(String(d?.otz?.book || d?.book || "").replace(/[֑-ׇ]/g, "").trim())) what = "halacha";
       if (what !== "answer") forumOffer = false;   // a search, a report or the library's words are not cut short, and get no offer
       if (what === "stats" || what === "catchup" || what === "site" || (what === "find" && d?.find?.answer !== true)) checkOn = false;
       if (what === "otz") { const sp = splitBookPlace(String(d?.otz?.book ?? d?.book ?? ""), String(d?.otz?.place ?? d?.place ?? "")); d = { ...d, otz: { ...(d?.otz || {}), book: sp.book, place: sp.place } }; }
