@@ -2344,6 +2344,9 @@ Deno.serve(async (req) => {
         }
         ({ book: ob, place: op } = splitBookPlace(ob, op));
         ({ book: ob, place: op } = otzCleanPlace(ob, op));   // (ספרינט 20.12, חלק 3)
+        // (ספרינט 20.12, סבב 4) the Tanya with no part named: the part and the chapter where Sefaria holds the words, not the router's guess
+        const tq = await tanyaFromQuote(admin, mineText).catch(() => null);
+        if (tq) { dbgQ = "תניא: " + tq.heRef; ob = "תניא"; op = tq.place; cqFocus = tq.quote; }
         // the member's own words, by the locator (שכבה 4): a daf or a mishna he wrote wins over the router's guess; past the end of the tractate,
         // the honest end and nothing read; the Yerushalmi is never read as the Bavli
         const pr = REF.parseRef(mineText);
@@ -3541,6 +3544,27 @@ async function sefCommentRead(names: string[], verseRef: string): Promise<{ name
     return t.length > 20 ? { name: nm, ref, text: t } : null;
   }));
   return out.filter((x): x is { name: string; ref: string; text: string } => !!x);
+}
+// (ספרינט 20.12, סבב 4) a quote or a concept from the Tanya, with no part named: its words are searched in Sefaria's Tanya (all five parts), and the part and
+// the chapter are the hit's own, only when the words stand in its text as written. "תשובה עילאה ותתאה" is Iggeret HaTeshuvah 4, never "Likkutei Amarim 70"
+const TANYA_PARTS: [RegExp, string][] = [[/^ליקוטי אמרים/, "ליקוטי אמרים"], [/^שער היחוד/, "שער היחוד והאמונה"], [/^אגרת התשובה/, "אגרת התשובה"], [/^אגרת הק[ו]?דש/, "אגרת הקודש"], [/^קונטרס אחרון/, "קונטרס אחרון"]];
+const tanyaAsked = (q: string): boolean => /(?:^|[\s(,])(?:ב|מ|ל|ה|מה|בספר ה|ספר ה)?תניא(?![א-ת])|(?:^|\s)ב?ליקוטי אמרים/.test(String(q || "")) && !/(?:שער היחוד|אגרת התשובה|אגרת הקודש|אגרת הקדש|קונטרס אחרון|פרק\s)/.test(String(q || ""));
+async function tanyaFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ part: string; place: string; heRef: string; quote: string } | null> {
+  if (!tanyaAsked(q)) return null;
+  const quote = otzQuoteOf(String(q).replace(/(?:^|\s)(?:ב|מ|ל|ה|מה|בספר ה|ספר ה)?תניא(?![א-ת])|(?:^|\s)ב?ליקוטי אמרים/g, " "), "");
+  if (!quote) return null;
+  const plain = (x: string) => String(x || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const qw = plain(quote), quoted = /[״“"]/.test(q);
+  if (qw.split(" ").length < 2) return null;
+  for (const h of await search(admin, quote, 8, "Chasidut/Chabad/Tanya", true).catch(() => [])) {
+    // a quoted text stands in the hit as written; a concept ("תשובה עילאה ותתאה") has all its words in the hit, the leading ו of a word aside
+    const ht = " " + plain(h.text) + " ", ww = (x: string) => x.replace(/^ו(?=[א-ת]{3,})/, "");
+    if (!(quoted ? ht.includes(" " + qw + " ") : qw.split(" ").every((w) => ht.includes(" " + w + " ") || ht.includes(" ו" + ww(w) + " ") || ht.split(" ").some((x) => ww(x) === ww(w))))) continue;
+    const m = (String(h.heRef).replace(/["״׳']/g, "").split(";").pop() || "").trim().match(/^(?:תניא,\s*)?(.+?)\s+([א-ת]{1,3}):[א-ת]{1,3}$/);
+    const part = m ? TANYA_PARTS.find(([re]) => re.test(m[1])) : null;
+    if (m && part) return { part: part[1], place: part[1] + " פרק " + m[2], heRef: h.heRef, quote };
+  }
+  return null;
 }
 // place-from-quote end
 // RAMBAM_HIL_BEGIN (צוות המחשב, 20.12.2026; site/tools/staging/rambam-hil-test.js runs this very block)
