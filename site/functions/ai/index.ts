@@ -3968,7 +3968,12 @@ function srcBook(raw: string): string {
   const first = tok.slice(i).findIndex((x) => /[׳'״":]/.test(x));
   return srcNorm((first < 0 ? tok : tok.slice(0, i + first)).join(" "));
 }
-const SRC_REF = /[׳'״":]|(?:^|\s)(?:דף|סימן|סעיף|פרק|הלכה)\s/;
+const SRC_REF = /[׳'״":]|(?:^|\s)(?:דף|סימן|סעיף|פרק|הלכה)\s|\s[א-ת]{1,4}\.\s*$/;
+// the side of the page a place names: "כא." / "ע״א" = a, "כא:" / "ע״ב" = b; "" when it names none. "בבא מציעא כא." and "בבא מציעא כא:" are
+// two places (srcNorm drops the mark), so a link to one never stands for the other
+const srcAmud = (s: string) => { const r = String(s || "").replace(/[֑-ׇ]/g, "").trim();
+  const m = r.match(/(?<![א-ת])ע(?:מוד\s*|["״'׳])([אב])(?![א-ת])/); if (m) return m[1] === "א" ? "a" : "b";
+  const e = r.match(/[א-ת"״׳']{1,6}([.:])\s*$/); return e ? (e[1] === "." ? "a" : "b") : ""; };
 function fixSources(text: string, mat = "", halacha = false): string {
   const t = String(text || ""), at = t.lastIndexOf("\nמה שקראתי:");
   if (at < 0) return t;
@@ -4000,7 +4005,7 @@ function fixSources(text: string, mat = "", halacha = false): string {
   body = body.replace(/\(([^()]{2,90})\)/g, (all, p, off) => {
     if (!SRC_REF.test(p) || /לא בדקתי|לא מאומת/.test(p)) return all;
     const np = srcNorm(p);
-    if (links.some((k) => k.n.includes(np) || np.startsWith(k.n))) return all;   // its own link (the name, or its end: "ט״ז:ב׳:א׳")
+    if (links.some((k) => (k.n.includes(np) || np.startsWith(k.n)) && !(srcAmud(p) && srcAmud(k.label) && srcAmud(p) !== srcAmud(k.label)))) return all;   // its own link (the name, or its end: "ט״ז:ב׳:א׳")
     const sentence = body.slice(Math.max(0, body.lastIndexOf(".", off) + 1), (body.indexOf(".", off) + 1 || body.length));
     const pb = srcBook(p);
     const same = pb.length > 2 ? links.filter((k) => (" " + k.book + " ").includes(" " + pb + " ")) : [];
