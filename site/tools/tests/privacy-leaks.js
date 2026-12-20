@@ -269,7 +269,7 @@ async function beirurim() {
   let got;
   try { await sql(STAGING, body); leak("staging", "ספריית בירורים", "העסקה נשמרה?!"); return 0; }
   catch (e) {
-    const m = String(e).match(/RESULT=(\{.*\})/);
+    const m = String(e).match(/RESULT=(\{[^}]*\})/);
     if (!m) { leak("staging", "ספריית בירורים", "לא רצה: " + String(e).slice(0, 160)); return 0; }
     got = JSON.parse(m[1].replace(/\\"/g, "\""));
   }

@@ -1,0 +1,170 @@
+// "ספריית הבירורים" (update-287; Moshe 20.12.2026): the whole way in a browser, on STAGING only, with the test members.
+//   node site/tools/staging/beirur-test.js [תיקיית צילומים] [--sample <קובץ JSON של דיון>]
+// The page is served from site/public-staging (the last commit's build) on this computer, against the staging database. Nothing goes to any other place.
+//   1. A discussion of the open forum (the married member opened it; --sample gives its messages, from a live discussion read once, read only),
+//      quiet for nine days, three or more writers. The daily offer (beirur_offer_run) makes ONE offer to its opener, and the bell has it.
+//   2. The opener opens the discussion: the offer is there ("לסכם את הבירור לספרייה?"), the single member sees nothing of it.
+//   3. "כן": עוזר AI (the function "ai", action beirur, on staging) writes the draft. The draft is read back from the database: its form, the sources
+//      only as they stand in the discussion, no names of the writers, no foreign letters.
+//   4. The opener edits one word and approves; the discussion then has the quiet line, and the single member reads the summary on the shelf.
+//   5. The shelf in its three looks and the two places of its entry in the side bar (desktop and phone), and the summary page.
+// The summaries other than the one just made are made-up samples for the look of the shelf. At the end everything made here is deleted.
+const path = require("path"), http = require("http"), fs = require("fs");
+const SITE = path.resolve(__dirname, "..", "..");
+const root = path.join(SITE, "public-staging");
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
+const server = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split("?")[0]); if (p === "/") p = "/index.html";
+  const f = path.join(root, p); if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+  r.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f));
+});
+const args = process.argv.slice(2);
+const sampleAt = args.indexOf("--sample"), samplePath = sampleAt >= 0 ? args[sampleAt + 1] : null;
+const OUT = path.resolve(args.find((a, i) => !a.startsWith("--") && i !== sampleAt + 1) || path.join(SITE, "..", "משרד", "זמני"));
+fs.mkdirSync(OUT, { recursive: true });
+let bad = 0; const fail = (m) => { bad++; console.log("נכשל: " + m); }, ok = (m) => console.log("  ✓ " + m);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + "'";
+(async () => {
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  process.env.E2E_URL = "http://127.0.0.1:" + server.address().port;
+  if (!process.env.E2E_BROWSER) process.env.E2E_BROWSER = "/opt/pw-browsers/chromium-1243/chrome-linux64/chrome";
+  const { STAGING, sql } = require("./api");
+  const lib = require(path.join(SITE, "tools", "e2e", "lib.js"));
+  await lib.takeLock(14 * 60 * 1000);
+  const M = (await lib.session("married")).id, A = (await lib.session("admin")).id, S = (await lib.session("single")).id;
+  const GEN = (await sql(STAGING, "select id from spaces where slug = 'general' and deleted_at is null"))[0].id;
+  const ID = (n) => "7e5b0000-0000-4000-8000-" + String(n).padStart(12, "0");
+  const T1 = ID(1);
+  const others = (await sql(STAGING, `select id from profiles where removed_at is null and id not in ('${M}', '${A}', '${S}') order by joined_at limit 8`)).map((x) => x.id);
+  const writers = [M, A, S].concat(others);
+  const clean = () => sql(STAGING, `delete from beirur_library where thread_id::text like '7e5b0000%'; delete from posts where thread_id::text like '7e5b0000%'; delete from threads where id::text like '7e5b0000%';
+    delete from notifications where kind = 'beirur'; delete from beirur_library where thread_id in (select id from threads where title = 'בירור בדיקה')`);
+  await clean();
+  // ---- the discussion: the sample's messages, or a short one made here
+  let sample = samplePath ? JSON.parse(fs.readFileSync(samplePath, "utf8")) : null;
+  if (!sample) sample = { title: "בירור בדיקה", tags: ["מחשבה"], posts: Array.from({ length: 8 }, (_, i) => ({ a: i % 3, text: "הודעה " + (i + 1) + " בדיון הבדיקה: " + ["שיטה אחת היא שכך כתוב.", "מי שחלק על כך טען אחרת.", "נשאל אם יש מקור, ואיש לא ענה."][i % 3] })) };
+  const nWriters = Math.min(writers.length, Math.max(...sample.posts.map((p) => p.a)) + 1);
+  await sql(STAGING, `insert into threads (id, space_id, kind, title, author, tags) values ('${T1}', '${GEN}', 'thread', ${lit(sample.title)}, '${M}', ${lit("{" + (sample.tags || []).map((t) => '"' + t + '"').join(",") + "}")});` +
+    sample.posts.map((p, i) => `insert into posts (space_id, thread_id, author, text, created_at) values ('${GEN}', '${T1}', '${writers[p.a % writers.length]}', ${lit(p.text || ".")}, now() - interval '9 days' + (${i} || ' hours')::interval);`).join("\n"));
+  ok("דיון בדיקה: " + sample.posts.length + " הודעות, " + nWriters + " כותבים");
+  // ---- made-up samples for the shelf (look only): approved summaries in three domains
+  const SEEDS = [
+    ["halacha", 11, "מתי נכון לשאול רב ומתי ללמוד לבד", ["כשהשאלה נוגעת למעשה שקרה או עומד לקרות, שואלים; לימוד הסוגיה לא מחליף שאלה.", "ללמוד תחילה את הסוגיה, כדי שהשאלה תהיה מדויקת."], "ההצעה השנייה לא נסתרה, והדיון לא הכריע בין הדרכים. נשארה פתוחה השאלה מה עושים כשאין רב קרוב."],
+    ["halacha", 25, "איך לומדים הלכה מתוך סוגיה בלי לפסוק", ["מתחילים בגמרא ומגיעים לראשונים, ורק אחר כך לדברי המחבר.", "מתחילים מן ההלכה כפי שנכתבה, וחוזרים לסוגיה כדי להבין אותה."], "שתי הדרכים נשארו כאפשרויות לימוד. איש לא כתב שאחת מהן אסורה."],
+    ["machshava", 4, "מה פירוש ״ולא יהיה עסק כל העולם אלא לדעת את ה׳״", ["הדעת היא לימוד ועיון, וכל עיסוק אחר נועד לאפשר אותו.", "הדעת היא קשר, ולא רק ידיעה, והעיסוק בעולם הוא מקומו."], "הדיון נשאר פתוח. נשאלה שאלה אם יש הבדל בין הלשון הזאת לבין לשון הרמב״ם, ואיש לא ענה."],
+    ["machshava", 9, "האם ספק הוא חלק מאמונה או מחוץ לה", ["ספק הוא חלק מן ההליכה אל ה׳, כשהוא שאלה ולא ויתור.", "ספק יכול להכביד, ולכן צריך להקפיד שלא יישאר לבד."], "לא נאמרה הכרעה. כמה חברים סיפרו על ספק שליווה אותם שנים."],
+    ["machshava", 17, "למה הצדיק סובל", ["הסבל הוא חלק מן ההתבגרות של העבודה.", "זה שאלה שנשארת קשה, ואין לה תשובה שמספקת."], "הדיון נשאר פתוח, ואיש לא טען שיש תשובה אחת."],
+    ["avoda", 6, "איך מתפללים כשהלב אינו שם", ["ממשיכים לומר את המילים עד שהלב חוזר אליהן.", "עוצרים ופונים בדברים משלנו, ואחר כך חוזרים לנוסח."], "הדיון נשאר פתוח. כל אחד סיפר מה עושה, ואיש לא טען שיש דרך אחת."],
+    ["avoda", 13, "עליות וירידות בעבודת השם", ["הירידה היא חלק מן המסלול, ואפשר ללמוד ממנה.", "יש להישען על קביעות כשאין התלהבות."], "הדיון הגיע להסכמה שקטה שהירידה אינה כישלון, ונשארה פתוחה השאלה איך מזהים מתי היא מתארכת."],
+  ];
+  for (let i = 0; i < SEEDS.length; i++) {
+    const [dom, ago, q, meth, reached] = SEEDS[i], id = ID(10 + i);
+    const data = { title: q, question: q + "?", methods: meth.map((t, k) => ({ name: k ? "דרך שנייה" : "דרך ראשונה", text: t })), sources: i === 2 ? ["רמב״ם הלכות מלכים יב, ה"] : [], reached };
+    await sql(STAGING, `insert into threads (id, space_id, kind, title, author) values ('${id}', '${GEN}', 'thread', ${lit(q)}, '${A}');
+      insert into posts (space_id, thread_id, author, text, created_at) values ('${GEN}', '${id}', '${A}', 'פתיחת הדיון', now() - interval '${ago + 3} days');
+      insert into beirur_library (thread_id, space_id, state, offered_to, domain, data, approved_at) values ('${id}', '${GEN}', 'approved', '${A}', '${dom}', ${lit(JSON.stringify(data))}::jsonb, now() - interval '${ago} days')`);
+  }
+  // ---- the offer: every other discussion is put down first, so only this one is offered; the opener is active
+  await sql(STAGING, `insert into beirur_library (thread_id, space_id, state) select id, space_id, 'declined' from threads where id::text not like '7e5b0000%' on conflict do nothing;
+    insert into member_days (member_id, day, n) values ('${M}', (now() at time zone 'Asia/Jerusalem')::date, 1) on conflict do nothing`);
+  const [off] = await sql(STAGING, `select public.beirur_offer_run(5) n`);
+  const [row0] = await sql(STAGING, `select state, offered_to, owner_route from beirur_library where thread_id = '${T1}'`);
+  const note = await sql(STAGING, `select to_member, text, target from notifications where kind = 'beirur'`);
+  if (row0 && row0.state === "offered" && row0.offered_to === M && !row0.owner_route && note.length === 1 && note[0].to_member === M) ok("הצעה אחת לפותח, והפעמון שלו: ״" + note[0].text + "״");
+  else fail("ההצעה: " + JSON.stringify({ off, row0, note }));
+  await sql(STAGING, `delete from beirur_library where state = 'declined' and thread_id::text not like '7e5b0000%'`);   // the other discussions are free again for the page
+  // ---- the browser
+  const view = async (page, w, h, dsf, mobile) => { const c = await page.context().newCDPSession(page); await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dsf, mobile: !!mobile }); await wait(500); };
+  const shot = async (page, name, o = {}) => { await page.addStyleTag({ content: "#key-note, #shared-ask, .toast { display: none !important }" }).catch(() => {}); await wait(700); await page.screenshot({ path: path.join(OUT, name + ".png"), ...o }); };
+  const open = async (role, hash, w = 1440, h = 900, dsf = 2, mobile = false) => {
+    const pg = await lib.pageAs(role, { hash });
+    await view(pg, w, h, dsf, mobile); await wait(1200); return pg;
+  };
+  try {
+    // the single member sees nothing of the offer; the opener sees it
+    let ps = await open("single", "#t-" + T1);
+    await ps.waitForSelector(".thread-title", { timeout: 40000 }).catch(() => {});
+    await wait(2500);
+    if (await ps.locator(".bei-box").count()) fail("חבר אחר רואה את ההצעה לפותח"); else ok("חבר אחר לא רואה את ההצעה");
+    await ps.context().close();
+    let pm = await open("married", "#t-" + T1);
+    await pm.waitForSelector(".bei-box", { timeout: 40000 }).catch(() => {});
+    if (!(await pm.locator(".bei-box .btn-main").count())) { fail("אצל הפותח אין תיבת הצעה. שגיאות: " + pm.errors.slice(0, 3).join(" ; ")); await shot(pm, "debug-הצעה"); }
+    else {
+      ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
+      await pm.locator(".bei-box").first().scrollIntoViewIfNeeded();
+      await shot(pm, "1-הצעה-מחשב");
+      await view(pm, 390, 844, 2, true); await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await shot(pm, "m5-הצעה-נייד");
+      await view(pm, 1440, 900, 2, false);
+      // the draft: written by the function, about half a minute
+      await pm.locator(".bei-box .btn-main").click();
+      await pm.waitForSelector(".bei-box.bei-edit", { timeout: 150000 }).catch(() => {});
+      if (!(await pm.locator(".bei-box.bei-edit").count())) { fail("הטיוטה לא הגיעה. " + (await pm.locator(".bei-box").first().innerText().catch(() => "")).slice(0, 160) + " | " + pm.errors.slice(0, 2).join(" ; ")); await shot(pm, "debug-טיוטה"); }
+      else {
+        const [dr] = await sql(STAGING, `select state, domain, model, data from beirur_library where thread_id = '${T1}'`);
+        const d = dr && dr.data;
+        const hay = JSON.stringify(d || {});
+        const names = (await sql(STAGING, `select distinct name from profiles where id in (select author from posts where thread_id = '${T1}')`)).flatMap((x) => String(x.name).split(/\s+/)).filter((t) => /^[\u05D0-\u05EA]{3,}$/.test(t));
+        const nameHit = names.filter((t) => new RegExp("(^|[^\u05D0-\u05EA])[\u05D1\u05DC\u05DE\u05D5\u05D4\u05DB\u05E9]?" + t + "($|[^\u05D0-\u05EA])").test(hay));
+        const material = (await sql(STAGING, `select text from posts where thread_id = '${T1}'`)).map((x) => x.text).join("\n");
+        const norm = (x) => String(x).replace(/[\u0591-\u05C7]/g, "").replace(/[״"“”‟׳'’‘‛`]/g, "").replace(/[\-–—־]/g, " ").replace(/[,.:;]/g, " ").replace(/\s+/g, " ").trim();
+        const badSrc = ((d && d.sources) || []).filter((x) => !norm(material).includes(norm(x)));
+        if (dr && dr.state === "draft" && d && d.question && d.reached && (d.methods || []).length && !/[A-Za-z]/.test(hay) && !badSrc.length) ok("הטיוטה: שאלה, " + d.methods.length + " שיטות, " + (d.sources || []).length + " מקורות (כולם כתובים בדיון), תחום " + dr.domain + ", מודל " + dr.model);
+        else fail("הטיוטה לא תקינה: " + JSON.stringify(dr).slice(0, 400));
+        if (nameHit.length) console.log("  ! בטיוטה מופיעים שמות של כותבים: " + nameHit.join(", ") + " (הפונקציה מזהירה את הפותח; מוצג בדוח)");
+        else ok("בטיוטה אין שמות של כותבים");
+        fs.writeFileSync(path.join(OUT, "טיוטה-שנכתבה.json"), JSON.stringify({ title: sample.title, domain: dr && dr.domain, model: dr && dr.model, data: d, namesInDraft: nameHit }, null, 1));
+        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
+        await shot(pm, "2-טיוטה-לעריכה-מחשב");
+        await view(pm, 390, 844, 2, true); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await shot(pm, "m6-טיוטה-נייד", { fullPage: true });
+        await view(pm, 1440, 900, 2, false); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
+        await shot(pm, "2-טיוטה-לעריכה-מחשב-מלא", { fullPage: false, clip: await pm.locator(".bei-box.bei-edit").first().boundingBox().then((b) => b && { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(1440, b.width + 24), height: Math.min(1400, b.height + 24) }) });
+        // an edit and the approval
+        await pm.locator(".bei-edit textarea.bei-in").first().fill(((d && d.question) || "שאלה") + " (נערך בבדיקה)");
+        await pm.locator(".bei-edit .btn-main").click();
+        await pm.waitForSelector(".bei-line", { timeout: 30000 }).catch(() => {});
+        const [ap] = await sql(STAGING, `select state, approved_by, data->>'question' q from beirur_library where thread_id = '${T1}'`);
+        if (ap && ap.state === "approved" && ap.approved_by === M && /נערך בבדיקה/.test(ap.q)) ok("הפותח ערך ואישר: הסיכום במדף"); else fail("האישור: " + JSON.stringify(ap));
+        if (await pm.locator(".bei-line").count()) ok("בדיון: ״" + (await pm.locator(".bei-line").first().innerText()).trim() + "״"); else fail("אין שורת ״סוכם בספרייה״ בדיון");
+        await pm.context().close();
+      }
+    }
+    // the shelf, for a member who is not the opener: three looks, two places in the side bar, a summary, a phone
+    // `q` is the address's query (…?beirur=tabs&beirurnav=topics): the shelf's look and the side bar's place, as the office showed them to Moshe
+    const look = async (role, q, w, h, dsf, mobile, click) => {
+      const pg = await lib.pageAs(role, { hash: q });
+      await view(pg, w, h, dsf, mobile);
+      await pg.waitForSelector(".nav-bei", { timeout: 25000 }).catch(() => {});
+      // the click is made by the page itself: on a phone the side bar is a drawer, and the item is not under the pointer
+      if (click) await pg.evaluate(() => { var b = document.querySelector(".nav-bei"); if (b) b.click(); });
+      if (click) await pg.waitForSelector(".bei-page", { timeout: 20000 }).catch(() => {});
+      await wait(900);
+      return pg;
+    };
+    let pg = await look("single", "?beirur=toc", 1440, 900, 2, false, true);
+    const rowsSeen = await pg.locator(".bei-row").count();
+    const texts = await pg.locator(".bei-page").first().innerText().catch(() => "");
+    if (rowsSeen >= 8 && /נערך בבדיקה/.test(texts)) ok("חבר שאינו הפותח קורא את המדף: " + rowsSeen + " סיכומים, והסיכום שאושר ביניהם"); else fail("המדף אצל חבר: " + rowsSeen + " שורות; " + pg.errors.slice(0, 2).join(" ; "));
+    if (/PRIVLEAK|טיוטה/.test(texts)) fail("במדף יש טיוטה");
+    await shot(pg, "3-מדף-תוכן-מחשב");
+    await pg.locator(".bei-row").first().click(); await wait(800);
+    await shot(pg, "6-סיכום-מחשב");
+    await pg.context().close();
+    for (const [lay, nm] of [["tabs", "4-מדף-לשוניות-מחשב"], ["cols", "5-מדף-עמודות-מחשב"]]) {
+      pg = await look("single", "?beirur=" + lay, 1440, 900, 2, false, true); await shot(pg, nm); await pg.context().close();
+    }
+    pg = await look("single", "?beirur=toc", 1440, 900, 2, false, false); await shot(pg, "7-כניסה-בסרגל-כלים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
+    pg = await look("single", "?beirur=toc&beirurnav=topics", 1440, 900, 2, false, false); await shot(pg, "8-כניסה-בסרגל-נושאים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
+    // the phone: the shelf in its three looks, then a summary, then the offer in the discussion
+    for (const [lay, nm] of [["toc", "m1-מדף-תוכן-נייד"], ["tabs", "m2-מדף-לשוניות-נייד"], ["cols", "m3-מדף-עמודות-נייד"]]) {
+      pg = await look("single", "?beirur=" + lay, 390, 844, 2, true, true); await shot(pg, nm, { fullPage: true });
+      if (lay === "toc") { await pg.locator(".bei-row").first().click(); await wait(800); await shot(pg, "m4-סיכום-נייד", { fullPage: true }); }
+      await pg.context().close();
+    }
+  } catch (e) { fail("הבדיקה נעצרה: " + (e.message || e)); }
+  await clean();
+  server.close();
+  console.log(bad ? bad + " נכשלו" : "הכול עובר");
+  process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error("נכשל:", e.message); try { server.close(); } catch (x) {} process.exit(1); });
