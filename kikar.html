@@ -14978,7 +14978,7 @@ function renderThreadBody(s, t) {
     var at = all.indexOf(quote), len = quote.length;
     if (at < 0) {
       try {
-        var m = new RegExp(String(quote).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).exec(all);
+        var m = new RegExp(String(quote).trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s*")).exec(all);   // a line break the selection took in may be no space at all on the page, e.g. beside a hidden part (Moshe 20.12, flag aa7455e8)
         if (m) { at = m.index; len = m[0].length; }
       } catch (e) {}
     }
