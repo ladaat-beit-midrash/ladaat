@@ -2347,7 +2347,8 @@ Deno.serve(async (req) => {
         // the central index's own place (שכבה 3), when the member wrote none
         if (!refKey && d?.otz?.ref && /^\d{1,3}[ab]?$/.test(String(d.otz.ref))) { refKey = String(d.otz.ref); if (!op) op = "דף " + refKey.replace(/[ab]$/, "") + (/b$/.test(refKey) ? " עמוד ב" : /a$/.test(refKey) ? " עמוד א" : ""); }
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
-        const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+(?!(?:פרק|סימן|הלכה|מה|על)(?:\s|$))[א-ת]+)?)/);   // (ספרינט 20.12: never "הלכות תשובה פרק") if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
+        // (ספרינט 20.12) never "הלכות תשובה פרק": the word after "הלכות X" is not part of the name when it is פרק, סימן, הלכה
+        const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+(?!(?:פרק|סימן|הלכה|מה|על)(?:\s|$))[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
