@@ -4,7 +4,10 @@ const fs = require("fs"), path = require("path");
 const { stripTypeScriptTypes: strip } = require("module");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "functions", "ai", "index.ts"), "utf8");
 const i = src.indexOf("const SRC_BOOK_RANK"), j = src.indexOf("\nfunction fixSources(", i), k = src.indexOf("\n}\n", j) + 3;
-const { fixSources } = new Function(strip(src.slice(i, k), { mode: "transform" }) + "; return { fixSources };")();
+// the helpers fixSources uses (RC, over HN and SEG)
+const cut = (a, b) => { const x = src.indexOf(a), y = src.indexOf(b, x); return src.slice(x, y + b.length) + "\n"; };
+const deps = cut("const SEG = (() => {", "\n})();") + cut("const HN = (() => {", "\n})();") + cut("// READ_MARK_BEGIN", "// READ_MARK_END");
+const { fixSources } = new Function(strip(deps + src.slice(i, k), { mode: "transform" }) + "; return { fixSources };")();
 let bad = 0;
 const t = (name, got, ok) => { if (!ok) bad++; console.log((ok ? "עבר " : "נכשל") + "  " + name + (ok ? "" : ": " + JSON.stringify(got))); };
 const L = (he, ref) => "• [ספריא: " + he + "](https://www.sefaria.org/" + ref + ") · אמינות גבוהה";
