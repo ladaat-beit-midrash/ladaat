@@ -2466,10 +2466,24 @@ Deno.serve(async (req) => {
         if (!refKey && d?.otz?.ref && /^\d{1,3}[ab]?$/.test(String(d.otz.ref))) { refKey = String(d.otz.ref); if (!op) op = "דף " + refKey.replace(/[ab]$/, "") + (/b$/.test(refKey) ? " עמוד ב" : /a$/.test(refKey) ? " עמוד א" : ""); }
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
         const hl = rambamHil(mineText); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ({ book: ob, place: op } = otzCleanPlace("משנה תורה, הלכות " + hl, op));
+        // (גמרא ומשנה, 20.12.2026) a daf is the Gemara's, and "בריש X" is its first page
+        if (!noRead) ({ book: ob, place: op, refKey } = shasPlaceFix(mineText, ob, op, refKey, String(pr?.key || "")));
         dbgQ = ob + " | " + op;
         const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
-        let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
-          : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso }, pkind === "postChat");
+        // the page with רש״י and the תוספות on it, when he asked for them
+        type Oa = { text: string; tin: number; tout: number; mat?: string };
+        const OA_NONE = /^[״"]?(?:לא מצאתי|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי|פתחתי את|לא הצלחתי)/;
+        const GUESS_MISS = /^[״"]?(?:לא מצאתי את זה ב|פתחתי את|ב״[^״]+״ יש [א-ת]+ פרקים, ואין בו פרק)/;
+        const withComm = async (tr: string, key: string): Promise<Oa | null> => {
+          const dc = noRead || cqFocus ? null : await dafWithComm(auth, tr, key, mineText).catch(() => null); if (!dc) return null;
+          const where = tr + ", דף " + heNum(+key.slice(0, -1)).replace(/[״׳]/g, "") + (/b$/.test(key) ? ":" : ".");
+          const r = await PROVIDERS.gemini(turns, oSys + "\n\nלפניך לשון " + where + ", ועליו " + dc.names.slice(1).join(" ו") + ", מספריית אוצריא. ענה על שאלת החבר מתוכם בלבד: מה כתוב בגמרא, ואחריה שיטת כל מפרש בשמו, עם ציטוט קצר במירכאות. " +
+            "הקטעים מסומנים בשם הספר בסוגריים מרובעים: מפרש שאין בלשונו תשובה על השאלה, כתוב עליו רק שלא מצאת בדבריו כאן. אל תוסיף מקור אחר, ואל תייחס לאדם דבר שאינו בלשונו. אם אין בקטעים תשובה כלל, החזר רק ״לא מצאתי״.\n\n" + dc.mat, false, { ...b, gate, writer: true }).catch(() => null);
+          const t = dropFalseFix(String(r?.text || "").trim());
+          return t && !OA_NONE.test(t) ? { text: t + "\n\n(מתוך ספריית אוצריא: " + dc.names.join(" ו") + where.slice(tr.length) + ")", tin: r!.tin, tout: r!.tout, mat: dc.mat } : null;
+        };
+        let oa: Oa = noRead ? { text: noRead, tin: 0, tout: 0 }
+          : await withComm(ob, refKey || otzPlaceKey("תלמוד בבלי/", op) || "") || await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
         // (ספרינט 20.12) a book without a place, but the question quotes the text: the place from Sefaria's search, and read as if the member wrote it
         const noPlaceM = oa.text.match(/^מצאתי את ״([^״]+)״ באוצריא, אבל לא הבנתי/);
@@ -2481,6 +2495,31 @@ Deno.serve(async (req) => {
             if (!/^(?:לא מצאתי|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי|פתחתי את)/.test(oa2.text)) oa = oa2;
           }
         }
+        // (גמרא ומשנה, 20.12.2026: "מה המחלוקת בגמרא מה זה ״מבעה״?" was "not found in ב״ק ב.", a page the router guessed) the member wrote no place, and the
+        // page of the guess does not answer: the Talmud is searched and the place found is read; then the books, as for a concept
+        const trG = ob.replace(/^(?:משנה|מסכת)\s+/, "").trim();
+        // and any book (״היכן בתניא… ״תשובה תתאה״״ was answered "בליקוטי אמרים יש נג פרקים, ואין בו פרק עה", a chapter the router made up)
+        const inShas = BAVLI_TR.includes(trG) || /(?:^|[^א-ת])[ובלמ]?ה?(?:גמרא|תלמוד|ש״?ס)(?![א-ת])/.test(mineText), missed = (t: string) => GUESS_MISS.test(t) || inShas && OA_NONE.test(t);
+        if (!noRead && !sq0 && !cqFocus && !refKey && !ownPlace && !PLACE_RE.test(mineText) && missed(oa.text)) {
+          const f = !inShas ? null : await shasTerm(admin, mineText, trG).catch(() => null);
+          if (f && !(f.book === ob && f.key === otzPlaceKey("תלמוד בבלי/", op))) {
+            dbgQ += " → בש״ס: " + f.book + " " + f.place;
+            const oa3 = await withComm(f.book, f.key) || await otzAnswer(auth, f.book, f.place, turns, oSys, { ...b, gate, writer: true, ref: f.key }, pkind === "postChat");
+            if (!missed(oa3.text) && !OA_NONE.test(oa3.text)) { oa = { ...oa3, tin: oa.tin + oa3.tin, tout: oa.tout + oa3.tout }; refKey = f.key; }
+          }
+          if (missed(oa.text)) {
+            const none1 = { material: "", links: "" };
+            // the central place, the quoted words inside the book he named, and the subject in all the books, at once; the first in this order that was found leads
+            const [c1, ...c2] = await Promise.all([conceptCentral(admin, mineText).catch(() => none1), quotesInBook(admin, mineText, ob).catch(() => none1), conceptRead(auth, askSubject(mineText), mineText).catch(() => none1)]);
+            const ms = [c1, ...c2].filter((x) => x.material).slice(0, 3), crG = { material: ms.map((x) => x.material).join("\n\n").slice(0, 9000), links: [...new Set(ms.flatMap((x) => x.links.split("\n")))].join("\n") };
+            const rG = crG.material ? await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״. " +
+              "מקום שאינו מדבר על השאלה עצמה, אל תביא אותו. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n\n" + crG.material, false, { ...b, gate, writer: true }).catch(() => null) : null;
+            const tG = dropFalseFix(String(rG?.text || "").trim());
+            if (tG && !OA_NONE.test(tG)) { dbgQ += " → ספרים"; oa = { text: tG + "\n\nמה שקראתי:\n" + crG.links, tin: oa.tin + rG!.tin, tout: oa.tout + rG!.tout, mat: crG.material }; }
+          }
+        }
+        // "דף ב..": the mark of the side and the full stop after it
+        oa = { ...oa, text: oa.text.replace(/(דף\s+[א-ת״׳"']{1,5}[.:])\.(?!\.)/g, "$1") };
         // (ספרינט 20.12, סבב 3) the commentators on a quoted verse not read from Otzaria (no such book, an empty chapter): the same commentators on the verse, from Sefaria
         if (cqRef && /^(?:לא מצאתי|פתחתי את|לא הצלחתי|ספריית אוצריא לא זמינה|מצאתי את ״[^״]+״ באוצריא, אבל)/.test(oa.text)) {
           const cs = await sefCommentRead(cqNames, cqRef).catch(() => []);
@@ -4935,13 +4974,83 @@ async function shasFind(auth: string, q: string): Promise<{ book: string; place:
   }
   return null;
 }
-// a dispute in the Gemara: what the ראשונים and then the אחרונים wrote on it, searched in their books only, one place of each commentator, those on
-// the same page of the Gemara first. "page": the central place ("בבא מציעא כ״א ב"). The words must stand in what was read; nothing: []
-async function genSugya(admin: any, q0: string, page: string): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+// SHAS_PLACE_BEGIN (גמרא ומשנה, 20.12.2026, סבב 2; tests: site/tools/staging/shas-place-test.js)
+// the words of a question on a sugya, without the asking words, the Gemara's own name and the disputants
+function sugyaWords(q0: string): string[] {
   // the disputants themselves leave ("אביי ורבא", "רבי יוחנן וריש לקיש"): רש״י on the place does not name them. "ביאוש" and "יאוש" are both searched
   let t0 = " " + genTitle(String(q0 || "").split("\n")[0]) + " ";
   for (const a of Object.keys(LIBRARY.atlas.alias).map(atlasN).filter((x) => x.length > 1).sort((x, y) => y.length - x.length)) t0 = t0.replace(new RegExp(" [ושלבה]{0,2}" + a + "(?= )", "g"), "");
   const t = t0.trim().split(" ").filter((w) => w.length > 1 && !CONCEPT_ASKW.test(w) && !GEN_DISPUTE.test(w) && !/^(?:אם|במה|באיזה|מי|ב?גמרא|ה?גמרא|ב?סוגי[א-ת]+|ה?סוגי[א-ת]+|מסכת|רבי|רב)$/.test(w));
+  return t;
+}
+// a tractate's daf is the Gemara, never the Mishna ("משנה זבחים, דף ב עמוד ב"); and "בריש זבחים", with no chapter or daf of his own, is daf 2a, also when
+// the question says "המשנה מדברת…". prKey: the place REF.parseRef found in the member's words. The Yerushalmi is left as it is
+function shasPlaceFix(mine: string, ob: string, op: string, refKey: string, prKey = ""): { book: string; place: string; refKey: string } {
+  const t = " " + String(mine || "").replace(/[֑-ׇ]/g, "").replace(/["״׳']/g, "").replace(/[,.:;?!()]/g, " ").replace(/\s+/g, " ") + " ", same = { book: ob, place: op, refKey };
+  if (/ירושלמי/.test(t + ob)) return same;
+  const rish = BAVLI_TR.filter((x) => new RegExp(" [ובלמש]?(?:ריש|תחילת) (?:מסכת )?" + x + " ").test(t)).sort((x, y) => y.length - x.length)[0];
+  if (rish && (!prKey || prKey === "p1" || prKey === "2a") && !/ משנה [א-ת]{1,2} /.test(t) && !/^(?:רשי|תוספות) על /.test(ob.replace(/["״׳']/g, ""))) return { book: rish, place: "דף ב עמוד א", refKey: "2a" };
+  const tr = (ob.replace(/["״׳']/g, "").match(/^משנה\s+(?:מסכת\s+)?(.+)$/) || [])[1] || "";
+  if (BAVLI_TR.includes(tr) && !/^p/.test(refKey) && /(?:^|\s)(?:דף|עמוד)\s|^[א-ת״׳]{1,4}[.:]$|\sע["״]?[אב]$|^\d{1,3}[ab]$/.test(op.trim())) return { book: tr, place: op, refKey };
+  return same;
+}
+// a term of the Gemara whose daf the member did not write ("מה המחלוקת מה זה ״מבעה״?"): the Talmud itself is searched, the quoted words first, then the
+// subject; in a dispute, the place where two speak. "tr": the tractate the router named, when it has a hit. Nothing that holds the words: null
+async function shasTerm(admin: any, q: string, tr = "", search: (a: any, w: string, n: number, path?: string) => Promise<{ heRef: string; text: string }[]> = sefariaSearch): Promise<{ book: string; place: string; key: string } | null> {
+  const sp = (w: string) => atlasN(w).replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");
+  const quoted = (String(q).match(/(?:^|[\s(:,])[ובהלמש]?[״“"]([^״”"\n]{3,60}?)[״”"](?![א-ת])/) || [])[1] || "";
+  for (const w0 of [...new Set([sp(quoted), sp(sugyaWords(q).slice(0, 4).join(" "))])]) {
+    const ws = w0.split(" ").filter((w) => w.length > 2); if (!ws.length || w0.length < 4) continue;
+    const hits = (await search(admin, w0, 10, "Talmud/Bavli").catch(() => [])).map((x, i) => {
+      const he = String(x.heRef).replace(/["״׳']/g, ""), bk = BAVLI_TR.find((y) => he.startsWith(y + " ")) || "";   // by the tractate's name: in "בבא קמא ב א" the word קמא looks like a daf
+      const m = bk ? he.slice(bk.length).match(/^(\s)([א-ת]{1,3})\s([אב])(?=:|\s|$)/) : null, t = sp(x.text);
+      return { book: m ? bk : "", daf: m?.[2] || "", side: m?.[3] || "", i, t, two: (t.match(/(?:^|\s)ו?(?:ד?אמר|ד?אומר|סבר)(?=\s)/g) || []).length >= 2 };
+    }).filter((x) => BAVLI_TR.includes(x.book) && ws.every((w) => x.t.includes(w)));
+    const own = hits.filter((x) => x.book === tr), list = own.length ? own : hits;
+    const best = (GEN_DISPUTE.test(q) && list.find((x) => x.two)) || list[0];
+    if (best) return { book: best.book, place: "דף " + best.daf + " עמוד " + best.side, key: libNum(best.daf) + (best.side === "ב" ? "b" : "a") };
+  }
+  return null;
+}
+// the router's place was a guess: the quoted words (two at most) inside the book the member named ("היכן בתניא… ״תשובה תתאה״"): two places for each,
+// whose title opens with the book's name and whose words hold the quote. No quote, or the book is not in his words: nothing
+async function quotesInBook(admin: any, q: string, ob: string, search: (a: any, w: string, n: number) => Promise<{ heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ material: string; links: string }> {
+  const sp = (w: string) => atlasN(w).replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו"), bk = sp(ob).split(" ")[0] || "", none = { material: "", links: "" };
+  if (bk.length < 3 || !new RegExp(" [ובלמש]?" + bk + " ").test(" " + sp(q) + " ")) return none;
+  const qs = [...String(q).matchAll(/(?:^|[\s(:,])[ובהלמש]?[״“"]([^״”"\n]{3,60}?)[״”"](?![א-ת])/g)].map((m) => sp(m[1])).filter((x) => x.length > 3).slice(0, 2);
+  const got = (await Promise.all(qs.map((x) => search(admin, x, 30).then((r) => r.filter((h) => (" " + sp(h.heRef) + " ").startsWith(" " + bk + " ") && sp(h.text).includes(x)).slice(0, 2)).catch(() => [])))).flat();
+  const uniq = got.filter((h, k) => got.findIndex((y) => y.heRef === h.heRef) === k);
+  return uniq.length ? { material: uniq.map((x) => "מקום: " + x.heRef + "\n" + x.text).join("\n\n"), links: uniq.map((x) => "• [ספריא: " + x.heRef.replace(/[\[\]]/g, "") + "](" + x.url + ")" + trustTag("גבוהה")).join("\n") } : none;
+}
+// the Gemara's page with רש״י and the תוספות on it, when the member asked what they say there: each piece under its book's name, the lines that speak of
+// the question before the others when a piece is long. Fewer than two pieces read: null, and the page is read as before
+const DAF_COMM: [RegExp, string][] = [[/(?:^|[^א-ת])[ובלמשה]{0,2}רש["״]?י(?![א-ת])/, "רשי"], [/(?:^|[^א-ת])[ובלמ]?ה?(?:תוספות|תוס["״׳']?)(?![א-ת])(?!\s+(?:יום|רי|הרא|ישנים|רבי))/, "תוספות"]];
+async function dafWithComm(auth: string, tr: string, key: string, q: string, read?: (path: string) => Promise<string>): Promise<{ mat: string; names: string[] } | null> {
+  const who = DAF_COMM.filter(([re]) => re.test(q)).map(([, n]) => n + " על " + tr);
+  if (!who.length || !BAVLI_TR.includes(tr) || !/^\d{1,3}[ab]$/.test(key)) return null;
+  const piece = read || (async (nm: string) => {
+    const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]), p = B && otzBookPath(B, cat, nm);
+    if (!p || p.split("/").pop() !== nm + ".txt") return "";
+    const r = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST", signal: AbortSignal.timeout(20000),
+      headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "piece", path: "אוצריא/" + p, ref: key }) });
+    return String((await r.json().catch(() => ({})))?.text || "");
+  });
+  const core = sugyaWords(q).map((w) => w.replace(/^[שבלוהמ]+(?=[א-ת]{4,})/, "")).filter((w) => w.length > 3);
+  const fit = (t: string, max: number) => {
+    const ls = t.replace(/[֑-ׇ]/g, "").split("\n").filter((l) => l.trim()).map((l, i) => ({ l, i, n: core.filter((w) => atlasN(l).includes(w)).length }));
+    let left = max; const keep = new Set<number>();
+    for (const x of [...ls].sort((a, b) => b.n - a.n || a.i - b.i)) if (x.l.length <= left) { keep.add(x.i); left -= x.l.length; }
+    return ls.filter((x) => keep.has(x.i)).map((x) => x.l).join("\n");
+  };
+  const got = (await Promise.all([tr, ...who].map(async (nm) => ({ nm, t: fit(await piece(nm).catch(() => ""), nm === tr ? 4000 : 4000) })))).filter((x) => x.t);
+  return got.length < 2 ? null : { mat: got.map((x) => "[" + x.nm + "]\n" + x.t).join("\n\n"), names: got.map((x) => x.nm) };
+}
+// SHAS_PLACE_END
+// a dispute in the Gemara: what the ראשונים and then the אחרונים wrote on it, searched in their books only, one place of each commentator, those on
+// the same page of the Gemara first. "page": the central place ("בבא מציעא כ״א ב"). The words must stand in what was read; nothing: []
+async function genSugya(admin: any, q0: string, page: string): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const t = sugyaWords(q0);
   const sp = (w: string) => w.replace(/(?<=[א-ת])יי(?=[א-ת])/g, "י").replace(/(?<=[א-ת])וו(?=[א-ת])/g, "ו");   // the books' spelling: מצות, not מצוות
   const q1 = t.slice(0, 5).join(" "), q2 = t.slice(0, 5).map((w) => sp(w.replace(/^[בלו](?=[א-ת]{4,})/, ""))).join(" ");
   if (t.length < 2) return [];

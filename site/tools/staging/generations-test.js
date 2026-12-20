@@ -11,7 +11,7 @@ if (!src.includes("// GEN_BEGIN")) { console.log("✗ אין בקובץ הזה �
 const line = (re) => src.split("\n").find((l) => re.test(l));
 const fn = (head) => { const i = src.indexOf(head); return src.slice(i, src.indexOf("\n}\n", i) + 3); };
 const code = strip([line(/^const atlasN = /), line(/^const LIBRARY: /), line(/^const BAVLI_TR/), line(/^const heNum = /), line(/^const CONCEPT_ASKW = /),
-  src.slice(src.indexOf("// GEN_BEGIN"), src.indexOf("// GEN_END")), "let sefariaSearch: any;", fn("async function genSugya(")].join("\n"));
+  src.slice(src.indexOf("// GEN_BEGIN"), src.indexOf("// GEN_END")), "let sefariaSearch: any;", fn("function sugyaWords("), fn("async function genSugya(")].join("\n"));
 const M = new Function(code + "\nreturn { genOf, genPick, genNote, amudFix, genSugya: (f, q, p) => { sefariaSearch = f; return genSugya(null, q, p); } };")();
 const gen = (s) => M.genOf(s).gen, H = (...a) => a.map((heRef) => ({ heRef })), R = (x) => x.hits.map((h) => h.heRef);
 
