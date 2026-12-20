@@ -12,6 +12,7 @@ if (process.env.CLOUDFLARE_API_TOKEN && !process.env.CLOUDFLARE_ACCOUNT_ID) proc
 const npxCli = ((d) => [path.join(d, "node_modules", "npm", "bin", "npx-cli.js"), path.join(d, "..", "lib", "node_modules", "npm", "bin", "npx-cli.js")].find((f) => fs.existsSync(f)))(path.dirname(process.execPath));
 (async () => {
   await L.takeLock(10 * 60 * 1000);
+  await require("./drift").warn("לפני ההעלאה");   // read-only; only says so when staging lost something the live site has (20.12.2026)
   let r = spawnSync(process.execPath, [path.join(__dirname, "build.js")], { cwd: ROOT, stdio: "inherit" });
   if (r.status === 0) r = spawnSync(process.execPath, [npxCli, "--yes", "wrangler@4", "deploy", "--config", "wrangler.staging.jsonc"], { cwd: path.join(ROOT, "site"), stdio: "inherit" });
   process.exit(r.status == null ? 1 : r.status);

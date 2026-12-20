@@ -19,7 +19,7 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
 (async () => {
   const results = [];
   for (const s of SUITES) {
-    const r = spawnSync(process.execPath, [path.join(__dirname, "sql-tests.js"), s], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 });
+    const r = spawnSync(process.execPath, [path.join(__dirname, "sql-tests.js"), s], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26, env: { ...process.env, LADAAT_NO_REAPPLY: "1" } });
     const out = (r.stdout || "") + (r.stderr || "");
     const bad = (out.match(/^נכשל/gm) || []).length + (r.status && !/^נכשל/m.test(out) ? 1 : 0);
     results.push({ s, bad, first: (() => { const ls = out.split("\n"), i = ls.findIndex((l) => /^נכשל/.test(l)); return (i >= 0 ? ls[i] + " " + (ls[i + 1] || "").trim() : (r.status ? out.trim().split("\n").pop() : "")).slice(0, 260); })() });
@@ -41,6 +41,11 @@ const stamp = new Date().toLocaleString("he-IL", { timeZone: "Asia/Jerusalem" })
   try {
     await sql(STAGING, "begin; revoke select on public.profiles from anon, authenticated; grant select (id, name, title, bio, background, photo_url, is_admin, joined_at, learning_now, no_rank, removed_at, removed_by) on public.profiles to anon, authenticated; commit;");
   } catch (e) { results.push({ s: "profiles-grants", bad: 1, first: "restoring the profiles grants failed: " + e.message.slice(0, 100) }); }
+  // staging against the live site, read-only (drift.js, 20.12.2026): what the live site has and staging lost is a failure, so it is seen the same night
+  try {
+    const d = await require("./drift").check();
+    if (d.missing.length) results.push({ s: "drift", bad: 1, first: "חסרים באתר הניסיון " + d.missing.length + " פריטים שיש בחי: " + d.missing.slice(0, 4).join(", ") });
+  } catch (e) { console.log("(בדיקת ההשוואה לחי לא רצה: " + e.message.slice(0, 80) + ")"); }
   const failed = results.filter((x) => x.bad);
   const line = "- " + stamp + " · " + (failed.length ? "**נכשל** · " + failed.map((x) => x.s + ": " + x.first).join("; ") : "עבר") +
     " · " + SUITES.length + " חבילות (" + SUITES.join(", ") + "), ו-" + again.length + " עדכונים (57 ומעלה) הורצו שוב\n";
