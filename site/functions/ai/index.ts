@@ -4775,7 +4775,10 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
   let saTop = saHits.map((x) => ({ ...x, n: x.n + coreS.filter((w) => plainH(x.text).includes(w)).length + caseScore(x.text) })).filter((x) => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 2);
   const saRead: { ref: string; heRef: string; text: string; url: string; hal?: boolean }[] = [];
   // the sif the halacha's rules route to is read first, whatever the search found (הלכה, 13.12.2026: 2 and 32 were "not found" with the search alone)
-  const routedPlace = routeHalacha(mine);
+  // (ספרינט 20.12) a short table of common topics the rules above do not cover, each read in Sefaria: a sif found for the topic's words, when the rules routed nothing
+  const HAL_TOPICS: [RegExp, string][] = [[/(?=.*(?:בשמים|בשם(?!\S)))(?=.*(?:מוצאי\s+שבת|הבדלה))/, "אוח:297:1"]];   // 297:1 "מברך על הבשמים", בהבדלה
+  const topicT = plainH(q0 + " " + mine).replace(/[^א-ת0-9 ]/g, " ").replace(/\s+/g, " ");
+  const routedPlace = routeHalacha(mine) || HAL_TOPICS.find(([re]) => re.test(topicT))?.[1] || null;
   if (routedPlace) {
     const [pc, si, sf] = routedPlace.split(":"), pt = HAL_PART[pc];
     if (pt && +si && +sf) {
@@ -4884,8 +4887,10 @@ async function halachaAnswer(admin: any, q0: string, mine: string, turns: Turn[]
       const st = flat(x.text), qq = quotes.filter(inMat).map((q) => flat(q.split(/…|\.\.\./)[0])).find((q) => q && st.includes(q));
       if (!qq) continue;
       const pos = st.indexOf(qq); if (pos < 15) continue;
-      const opening = st.slice(0, Math.min(pos, 80));
-      const other = FAMILIES.flat().flat().find((w) => wordIn(opening, w) && !wordIn(askedF, w) && !wordIn(qq, w));
+      // (ספרינט 20.12) an opening that lists both sides ("בין ביום בין בלילה", "ביום ובלילה") names no single case, and a word whose synonym
+      // the member wrote ("ר״ח" in the sif, "ראש חודש" in the question) is his case, not another: judged by the group of the word, not its spelling
+      const opening = st.slice(0, Math.min(pos, 80)).replace(/(?:^|\s)בין\s+\S+\s+בין\s+\S+/g, " ").replace(/(?:^|\s)(?:ב|ו)?(?:יום|לילה|ביום|בלילה)\s+ו(?:ב)?(?:יום|לילה|ביום|בלילה)(?=\s|$)/g, " ");
+      const other = FAMILIES.flat().find((m) => m.some((w) => wordIn(opening, w)) && !m.some((w) => wordIn(askedF, w) || wordIn(qq, w)))?.[0];
       if (other) { console.log("DBGHAL quote from a sif of another case: " + x.ref + " (" + other + ")"); return { text: HALACHA_NONE, tin: r.tin, tout: r.tout }; }
     }
   }
