@@ -188,7 +188,9 @@
     var slot = document.getElementById("adminslot");
     slot.replaceChildren();
     // the number of things waiting for the management shows only in the side bar, not here
-    if (isAdmin() && FEATURES.admin) slot.appendChild(h("button", { class: "admin-btn", type: "button", title: "ניהול", "aria-label": "ניהול", onclick: function () { go("__admin"); } }, icon("gear")));
+    if (isAdmin() && FEATURES.admin) slot.appendChild(h("button", { class: "admin-btn", type: "button", title: "ניהול", "aria-label": "ניהול", onclick: function () { ui.adminPath = []; go("__admin"); } }, icon("gear")));   // always the admin page itself, not the last part opened (Moshe 20.12: it opened ועדת רוח)
+    // a committee member who is not management: the same place opens only the committee, never the admin page (Moshe 20.12)
+    else if (GUARD && GUARD.me === true && FEATURES.admin) slot.appendChild(h("button", { class: "admin-btn", type: "button", title: gName("committee"), "aria-label": gName("committee"), onclick: function () { guardOpen("open"); } }, icon("eye")));
     // the name at the top: the kollel, in memory of, and its benefactor (FEATURES.kollelBrand); otherwise "לדעת"
     document.querySelector(".top .brand").textContent = brandName();
     document.querySelector(".top .motto").textContent = FEATURES.kollelBrand ? T("site.memorial") : T("site.motto");
