@@ -1114,6 +1114,41 @@ function fixBrokenWords(text: string, mat: string): string {
     .replace(/(?<![א-ת״"'׳])([א-ת]{2,}[כמנפצ])(?![א-ת״"'׳])/g, (m, w) => src.has(w) ? m : w.slice(0, -1) + FINAL_OF[w.slice(-1)]);
   return String(text || "").split("\n").map((l) => srcLine(l) ? l : l.split(/(״[^״\n]*״)/).map((p) => p.startsWith("״") ? p : fix(p)).join("")).join("\n");
 }
+// a word broken between two true neighbours (הצעות ט.1, ״הקשר משני הצדדים״, 20.12.2026: "את שמש בערבית" for "את שמע בערבית"): the word is not in the
+// reading, and the reading has the same two neighbours with exactly one word between them, a letter away from it: that word goes in. Two
+// neighbours are what keeps a true word safe, so nothing is changed on one side alone, after a title (רבי, רב, רבן, בן), or when the reading has
+// two different words there. A lone "הה" (a slip of dictation) that the reading does not have leaves. Not inside ״ ״ and not in source lines. Pure
+function fixContextWord(text: string, mat: string): string {
+  const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
+  const raw = readF.split(/\s+/), toks = raw.map((w) => w.replace(/[.,;:!?)״"']+$/, "")).map((w) => /^[א-ת]+$/.test(w) ? w : "");
+  const have = new Set(toks.filter(Boolean));
+  const mid = new Map<string, Set<string>>();
+  // a mark at the end of the first or the middle word is a break of the sentence: no neighbours across it
+  for (let i = 1; i + 1 < toks.length; i++) if (toks[i - 1] && toks[i] && toks[i + 1] && toks[i - 1] === raw[i - 1] && toks[i] === raw[i]) { const k = toks[i - 1] + " " + toks[i + 1]; (mid.get(k) || mid.set(k, new Set()).get(k)!).add(toks[i]); }
+  const TITLE = /^(?:רבי|רב|רבן|ר|בן|בר|אבא|רבא|אביי)$/;
+  const near = (a: string, b: string): boolean => {   // one letter replaced, added or dropped
+    if (a === b || Math.abs(a.length - b.length) > 1) return false;
+    if (a.length === b.length) { let k = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) k++; return k === 1; }
+    const [s, l] = a.length < b.length ? [a, b] : [b, a];
+    return [...l].some((_, i) => l.slice(0, i) + l.slice(i + 1) === s);
+  };
+  const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך ספריית אוצריא)/.test(l.trim());
+  const fix = (p: string): string => {
+    if (have.size && !have.has("הה")) p = p.replace(/(?<![א-ת״"'׳])הה(?![א-ת״"'׳])\s?/g, "");
+    if (!mid.size) return p;
+    const parts = p.split(/([א-ת]+)/);   // odd places are the words, even places what is between them
+    for (let i = 3; i + 2 < parts.length; i += 2) {
+      const a = parts[i - 2], w = parts[i], c = parts[i + 2];
+      if (parts[i - 1] !== " " || parts[i + 1] !== " " || w.length < 3 || have.has(w) || TITLE.test(a)) continue;
+      const xs = mid.get(a + " " + c);
+      if (!xs || xs.size !== 1) continue;
+      const x = [...xs][0];
+      if (near(w, x)) parts[i] = x;
+    }
+    return parts.join("");
+  };
+  return String(text || "").split("\n").map((l) => srcLine(l) ? l : l.split(/(״[^״\n]*״)/).map((p) => p.startsWith("״") ? p : fix(p)).join("")).join("\n");
+}
 function applyProof(text: string, fixes: any[], mat: string): string {
   const readF = String(mat || "").replace(/[֑-ׇ]/g, "");
   const srcLine = (l: string) => /^(?:מה שקראתי:|•\s*\[)/.test(l.trim());
@@ -1129,7 +1164,7 @@ function applyProof(text: string, fixes: any[], mat: string): string {
       return parts.map((p) => !done && !/^(?:״|(?:רבי|הרב|רב|ר׳|בן|בעל|מהר״?ר)\s)/.test(p) && re.test(p) ? (done = true, p.replace(re, r)) : p).join("");
     }).join("\n");
   }
-  return fixQuoteTypos(fixBrokenWords(out, mat), mat);
+  return fixQuoteTypos(fixContextWord(fixBrokenWords(out, mat), mat), mat);
 }
 // one check of an answer against what was read (בודק ב, 30.11.2026: ״הקשר״ 4.2 and 10, ״מהירות״ 6 and ״כנות״'s quote check, made one): (א) a quote
 // between ״ ״ that is not in the reading loses its marks, so it is never shown as the source's words; (ב) a sentence that names a rav ("רבי/הרב
