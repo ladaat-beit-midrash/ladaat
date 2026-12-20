@@ -3812,6 +3812,17 @@ const CONCEPT_CENTRAL: [RegExp, string[], RegExp][] = [
   [/מצדו\s.*מצדנו|מצדנו/, ["Nefesh HaChayim, Gate III 7"], /מצדו|מצדנו/],
   [/עשר\s*ספירות|בלימה/, ["Sefer Yetzirah 1:2"], /ספירות|בלימה/],
   [/מסילת\s*ישרים|חובת\s*האדם\s*בעולמו/, ["Mesillat Yesharim 1"], /חובת|חובתו|עולמו/],
+  // the foundational sugyot of halacha and gemara (ספרינט 20.12.2026): each ref read on Sefaria by the team lead, and the words of the last
+  // regex found in it (צריכות כוונה ר״ה כח: ופסחים קיד:, שו״ע או״ח ס:ד; יאוש ב״מ כא: וכב:; אלו ואלו עירובין יג:; דבר שאין מתכוין שבת מא:
+  // ופסיק רישיה שבת עה.; מצוה הבאה בעבירה סוכה ל.; ערבים שבועות לט.; יהרג ואל יעבור פסחים כה:; וחי בהם יומא פה:)
+  [/מצו?ות\s*(?:אין\s*)?צריכות\s*כו?ונה|כו?ונה\s*ב?מצו?ות/, ["Rosh Hashanah 28b", "Pesachim 114b", "Shulchan Arukh, Orach Chayim 60:4"], /כוונה|כונה|צריכות/],
+  [/יאוש\s*שלא\s*מדעת/, ["Bava Metzia 21b", "Bava Metzia 22b"], /יאוש/],
+  [/אלו\s*ואלו\s*דברי/, ["Eruvin 13b"], /אלו ואלו|כבית הלל/],
+  [/דבר\s*שאי[נ]?ו?\s*מתכו?ו?ין|פסיק\s*רישי?[אה]/, ["Shabbat 41b", "Shabbat 75a"], /מתכוין|פסיק רישיה/],
+  [/מצו?ה\s*הבאה\s*בעבירה/, ["Sukkah 30a"], /הבאה בעבירה|גזול/],
+  [/ערבים\s*זה\s*(?:ב|ל)זה/, ["Shevuot 39a"], /ערבים/],
+  [/יהרג\s*ו?אל\s*יעבור/, ["Pesachim 25b"], /יהרג ואל יעבור|תהרג/],
+  [/פיקוח\s*נפש|וחי\s*בהם/, ["Yoma 85b"], /וחי בהם|פקוח נפש|ספק נפשות/],
 ];
 async function conceptCentral(admin: any, q: string): Promise<{ material: string; links: string }> {
   const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
