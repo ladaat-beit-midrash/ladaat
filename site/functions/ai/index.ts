@@ -1181,6 +1181,33 @@ const QG_Q_RE = /(?:(?<![א-ת"״])|(?<=(?:^|[\s(])[ושכלבמה]))(?:״([^״\
 function qgSections(mat: string): { head: string; body: string }[] {
   return String(mat || "").split(/\n\s*\n/).map((x) => { const [h] = x.split("\n"); return { head: qgP(String(h || "").replace(/^(?:מקום:|\[\d+\])\s*/, "")), body: qgP(x) }; });
 }
+// QG_NEAR_BEGIN (צוות המחשב, 20.12.2026) a quote that slipped in a word or two ("שיעזוב" for "שיעזב", a word left out): the sentence used to leave
+// whole, with the heart of the answer, and "כלומר, …" stayed alone (Rashi on בראשית א:א, live; Rambam תשובה ב:ב). The source's own words take its place,
+// only when they are nearly the same: four words at least, four fifths of them there and in order, one nearest passage, and the same words of
+// negation and of ruling on both sides. Else null, and the sentence leaves as before
+const QG_KEY = /^[ושהבכל]{0,2}(?:לא|אין|אינו|אינה|אינם|בלא|בלי|מותר|אסור|חייב|פטור|כשר|פסול|טמא|טהור|אלא)$/;
+function qgNear(q: string, mat: string): string | null {
+  const clean = (x: string) => qgP(x), qw = clean(q).split(" ").filter(Boolean), n = qw.length;
+  if (n < 4 || n > 60 || /…|\.\.\./.test(q)) return null;
+  const raw = String(mat || "").split(/\s+/).map((r) => ({ r: r.replace(/<[^>]+>/g, ""), w: clean(r) })).filter((x) => x.w && !/ /.test(x.w));
+  const same = (a: string, b: string) => a === b || (a.length > 3 && b.length > 3 && a.replace(/[וי]/g, "") === b.replace(/[וי]/g, ""));
+  let best = 0, at = -1, len = 0, tie = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (!same(raw[i].w, qw[0]) && !same(raw[i].w, qw[1])) continue;
+    for (const L of [n, n + 1, n + 2, n - 1, n - 2]) {
+      if (L < 4 || i + L > raw.length || !same(raw[i + L - 1].w, qw[n - 1])) continue;
+      const w = raw.slice(i, i + L).map((x) => x.w), d = Array.from({ length: n + 1 }, () => new Array(L + 1).fill(0));
+      for (let a = 1; a <= n; a++) for (let b = 1; b <= L; b++) d[a][b] = same(qw[a - 1], w[b - 1]) ? d[a - 1][b - 1] + 1 : Math.max(d[a - 1][b], d[a][b - 1]);
+      const sc = d[n][L] / Math.max(n, L);
+      if (sc > best + 1e-9) { best = sc; at = i; len = L; tie = false; } else if (Math.abs(sc - best) < 1e-9 && at >= 0 && w.join(" ") !== raw.slice(at, at + len).map((x) => x.w).join(" ")) tie = true;
+    }
+  }
+  if (best < 0.8 || tie || at < 0) return null;
+  const got = raw.slice(at, at + len), key = (a: string[]) => a.filter((w) => QG_KEY.test(w)).join(" ");
+  if (key(qw) !== key(got.map((x) => x.w))) return null;
+  return got.map((x) => x.r).join(" ").replace(/["״]/g, "׳").replace(/^[^א-ת]+|[^א-ת׳\u0591-\u05C7]+$/g, "");
+}
+// QG_NEAR_END
 function quoteGate(text: string, o: { mat?: string; mine?: string; talk?: string }): string {
   const readQ = qgP(o.mat || ""), convQ = qgP((o.mine || "") + "\n" + (o.talk || "")), secs = qgSections(o.mat || "");
   const partsOf = (q: string) => q.split(/…|\.\.\./).map(qgP).filter((x) => x.split(" ").length >= 3);
@@ -1192,15 +1219,26 @@ function quoteGate(text: string, o: { mat?: string; mine?: string; talk?: string
     if (own.length) return parts.every((x) => own.some((sec) => sec.body.includes(x)));
     return parts.every((x) => (!!readQ && readQ.includes(x)) || convQ.includes(x));
   };
-  let dropped = 0;
-  const lines = text.split("\n").map((l) => QG_SRC_L(l) ? l : l.split(/(?<=[.!?])\s+/).filter((sen) => {
+  let dropped = 0, mended = 0;
+  const mend = (sen: string) => sen.replace(QG_Q_RE, (m: string, ...g: any[]) => {
+    const q = String(g.slice(0, 5).find(Boolean) || ""), at = Number(g[5]);
+    if (okQ(q, sen.slice(at + m.length))) return m;
+    const who = qgP((sen.slice(at + m.length).match(/^\s*\(([^)]{2,60})\)/) || [])[1] || "");
+    const own = who ? String(o.mat || "").split(/\n\s*\n/).filter((x, i) => secs[i]?.head && who.split(" ").filter((w) => w.length > 1).every((w) => secs[i].head.includes(w))) : [];
+    const near = qgNear(q, own.length ? own.join("\n") : o.mat || "");
+    if (!near) return m;
+    mended++;
+    return m.replace(q, () => near);
+  });
+  const lines = text.split("\n").map((l) => QG_SRC_L(l) ? l : l.split(/(?<=[.!?])\s+/).map(mend).filter((sen) => {
     for (const m of sen.matchAll(QG_Q_RE)) {
       const q = m[1] || m[2] || m[3] || m[4] || m[5];
       if (!okQ(q, sen.slice((m.index || 0) + m[0].length))) { dropped++; return false; }
     }
     return true;
   }).join(" "));
-  if (!dropped) return text;
+  if (mended) console.log("quoteGate: mended " + mended);
+  if (!dropped) return mended ? lines.join("\n") : text;
   console.log("quoteGate: dropped " + dropped);
   const bodyLeft = lines.filter((l) => !QG_SRC_L(l)).join("").replace(/[\s:.,]/g, "");
   return bodyLeft ? lines.join("\n").replace(/\n{3,}/g, "\n\n").trim()
