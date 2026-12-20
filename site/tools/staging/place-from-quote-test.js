@@ -7,7 +7,8 @@ const block = src.slice(src.indexOf("// place-from-quote begin"), src.indexOf("/
 // the same sefariaSearch as in index.ts, without the cache table (admin is a stub that has no cache)
 const ss = src.slice(src.indexOf("async function sefariaSearch("), src.indexOf("// a whole place from Sefaria, not the search's 400"));
 const onorm = src.split("\n").find((l) => l.startsWith("const otzNorm = "));
-const pre = onorm + "\nconst sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
+const sgS = src.indexOf("async function sefariaGet("), sget = sgS < 0 ? "" : src.slice(sgS, src.indexOf("\n}\n", sgS) + 3);   // (the PC's shared Sefaria fetch, 20.12)
+const pre = onorm + "\n" + sget + "\nconst sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
 const tmp = path.join(os.tmpdir(), "place-from-quote-" + process.pid + ".mts");
 fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { tanyaFromQuote, sefCommentRead, otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
