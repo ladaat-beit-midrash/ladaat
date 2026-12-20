@@ -1976,7 +1976,7 @@ Deno.serve(async (req) => {
     }
     mark("setup");
     let routed = "";   // the decision's route, for the other model's rule after it
-    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "";   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
+    let srcAsk = false, pq = "", pa = "", dbgQ = "", quoteAsk = "", cqFocus = "";   // dbgQ: what went out to the search, in the reply (the workers read it on staging)   // a request for the source of the answer before (SOURCE_ASK), and the talk's last question and answer
     if (triage) {
       // Gemini's quota or a failure counts as "needs the strong model" too: the member may still choose to pay for it (after "כן")
       let d: any = null;
@@ -2122,8 +2122,14 @@ Deno.serve(async (req) => {
       }
       // (״כנות ואימות״ 1, 30.11.2026: "הרמב״ם כותב ״…״ בהלכות תשובה, נכון?" kept the wrong attribution) a quote of three words and more in the
       // question is searched in Sefaria's texts first; found: the answer from that place, and a wrong attribution is corrected; not found: said so
+      // (ספרינט 20.12, חלק 3) a quoted verse and a commentator: that commentator on the verse's place, before the quote goes to the general search
+      let cq: Awaited<ReturnType<typeof commentaryFromQuote>> = null;
+      if (!srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
+        cq = await commentaryFromQuote(admin, mineText).catch(() => null);
+        if (cq) { what = "otz"; d = { ...d, otz: { book: cq.book, place: cq.place } }; cqFocus = cq.quote; dbgQ = "פסוק: " + cq.heRef; }
+      }
       const brought = (mineText.match(/״([^״\n]{8,160})״/) || [])[1] || "";
-      if (brought && brought.trim().split(/\s+/).length >= 3 && !srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
+      if (!cq && brought && brought.trim().split(/\s+/).length >= 3 && !srcAsk && d?.otz?.book !== "ש״ס" && !HALACHA_ASK.test(mineText) && ["otz", "concept", "web", "answer", "strong", "reason"].includes(what)) {
         quoteAsk = brought.trim(); what = "concept"; d = { ...d, concept: { q: quoteAsk } };
         sys += "\n\nהחבר הביא משפט וייחס אותו למקור. אם המקום שנמצא כאן אחר ממה שייחס, פתח בתיקון: ״המשפט הזה לא נמצא ב[מה שייחס]; הוא ב[המקום שנמצא]:״, ואחריו הלשון כפי שהיא במקום שנמצא.";
       }
@@ -2281,7 +2287,13 @@ Deno.serve(async (req) => {
         // (the blind scan, 30.11.2026) the router left the book empty ("המשנה הראשונה במסכת ברכות") or added a part ("ליקוטי מוהרן חלק א"):
         // the tractate from the member's own words, and the book again without its part
         let ob = String(d?.otz?.book || "").trim(), op = String(d?.otz?.place || "").trim(), noRead = "";
-        if (/^(?:ש״?ס|שס|גמרא|תלמוד)$/.test(ob.replace(/"/g, "״"))) {
+        // (ספרינט 20.12, חלק 2) "איפה בגמרא כתוב ״…״": the quote's own place, found in Sefaria and verified; else the flow below
+        let sq0: Awaited<ReturnType<typeof shasFromQuote>> = null;
+        if (!ob || /^(?:ש״?ס|שס|גמרא|תלמוד|משנה)$/.test(ob.replace(/"/g, "״"))) {
+          sq0 = await shasFromQuote(admin, mineText).catch(() => null);
+          if (sq0) { dbgQ = "ציטוט: " + sq0.heRef; ob = sq0.book; op = sq0.place; }
+        }
+        if (!sq0 && /^(?:ש״?ס|שס|גמרא|תלמוד)$/.test(ob.replace(/"/g, "״"))) {
           const sq = String(d?.otz?.q || "").trim() || askSubject(mineText);
           dbgQ = "ש״ס: " + sq;
           const f = await shasFind(auth, sq).catch(() => null);
@@ -2297,6 +2309,7 @@ Deno.serve(async (req) => {
           if (m) { ob = (/(?:^|\s)ב?ה?משנה(?=\s|$)/.test(mineText) && !/גמרא|(?:^|\s)דף(?=\s)/.test(mineText) ? "משנה " : "") + m[1]; if (!op && /הראשונה|בתחילת|ריש/.test(mineText)) op = "פרק א"; }
         }
         ({ book: ob, place: op } = splitBookPlace(ob, op));
+        ({ book: ob, place: op } = otzCleanPlace(ob, op));   // (ספרינט 20.12, חלק 3)
         // the member's own words, by the locator (שכבה 4): a daf or a mishna he wrote wins over the router's guess; past the end of the tractate,
         // the honest end and nothing read; the Yerushalmi is never read as the Bavli
         const pr = REF.parseRef(mineText);
@@ -2314,10 +2327,20 @@ Deno.serve(async (req) => {
         // (ניתוב 1, 30.11.2026) the Rambam with "הלכות X" in the question: the book is that file
         const hl = mineText.match(/הלכות\s+([א-ת]+(?:\s+[א-ת]+)?)/); if (hl && /רמב["״]?ם|משנה\s+תורה|יד\s+החזקה/.test(ob)) ob = "משנה תורה, הלכות " + hl[1];
         dbgQ = ob + " | " + op;
-        const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : "";
+        const focus = follow ? ((String(pq).match(/״([^״\n]{6,80})״/) || [])[1] || "") : (sq0?.quote || cqFocus);
         let oa = noRead ? { text: noRead, tin: 0, tout: 0 } as { text: string; tin: number; tout: number; mat?: string }
           : await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
+        // (ספרינט 20.12) a book without a place, but the question quotes the text: the place from Sefaria's search, and read as if the member wrote it
+        const noPlaceM = oa.text.match(/^מצאתי את ״([^״]+)״ באוצריא, אבל לא הבנתי/);
+        if (noPlaceM && !noRead) {
+          const pq2 = await otzPlaceFromQuote(admin, mineText, noPlaceM[1]).catch(() => null);
+          if (pq2) {
+            dbgQ += " → ציטוט: " + pq2.heRef;
+            const oa2 = await otzAnswer(auth, ob, pq2.place, turns, oSys, { ...b, gate, writer: true, focus: pq2.quote }, pkind === "postChat");
+            if (!/^(?:לא מצאתי|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי|פתחתי את)/.test(oa2.text)) oa = oa2;
+          }
+        }
         // (ניתוב 1ב, 30.11.2026: the board's order, the library and then Sefaria) a book or place not found: Sefaria's search, before the honest words
         if (/^(?:לא מצאתי באוצריא ספר בשם|מצאתי את ״[^״]+״ באוצריא, אבל לא הבנתי)/.test(oa.text)) {
           const q2 = (ob + " " + op + " " + askSubject(mineText)).replace(/\s+/g, " ").trim();
@@ -3346,6 +3369,113 @@ function otzPlaceKey(path: string, place: string): string | null {
   if ((m = p.match(/(?:^|\s)פרק\s+([א-ת]{1,3}|\d{1,3})/))) return (/^(?:משנה|הלכה\/משנה תורה)\//.test(path) ? "p" : "q") + libNum(m[1]);
   return null;
 }
+// (ספרינט 20.12) a book without a place but with a quote ("רש״י על ״בראשית ברא״"): the quote is searched in Sefaria, and the place is taken only
+// from a hit whose own words hold the quote and whose book is the base of the one asked about. Nothing found: null, and the old words stay
+// place-from-quote begin
+const otzQuoteOf = (q: string, title: string): string => {
+  const plain = (s: string) => String(s || "").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const inQ = String(q || "").match(/(?:^|[\s(:,])[״“"]([^״”"\n]{3,80}?)[״”"](?![א-ת])/)   // the opening mark not inside a word (רש״י);
+  const bookW = new Set(plain(title).split(" "));
+  if (inQ) { const w = plain(inQ[1]).split(" "); if (w.length >= 2 && !w.every((x) => bookW.has(x))) return w.join(" "); }
+  // no quote marks: the words that are left after the question's own words and the book's name ("משנה מאימתי קורין את שמע בערבית")
+  const STOP = new Set(["מה", "מי", "איפה", "היכן", "איזה", "איזו", "פירש", "פירוש", "כתב", "כותב", "כתוב", "אומר", "אמר", "אומרת", "הסביר", "מסביר", "על", "את", "של", "לי", "תסביר", "הסבר", "בבקשה", "במשנה", "בגמרא", "ברש", "ברשי", "ברמבם", "רשי", "רמבם", "משנה", "המשנה", "הרמבם", "ספר", "הלכות", "פרק", "סימן", "דף", "הוא", "היא", "זה", "זו", "כאן", "שם", "הפסוק", "ההלכה", "בפסוק", "בהלכה", "במילים", "המילים", "המילה", "בתחילת", "שמתחילה", "שמתחיל", "שמתחילים"]);
+  const ws = plain(q).split(" ").filter(Boolean);   // only the leading and the trailing question words go ("את" inside the quote stays)
+  while (ws.length && (STOP.has(ws[0]) || bookW.has(ws[0]))) ws.shift();
+  while (ws.length && STOP.has(ws[ws.length - 1])) ws.pop();
+  const rest = ws;
+  return rest.length >= 2 && rest.length <= 8 ? rest.join(" ") : "";
+};
+// the hit of Sefaria that holds the quote in its own words, in a book that is the base of "title" (never a commentary on it): its chapter, in Hebrew letters
+const otzQuoteHit = (title: string, quote: string, hits: { heRef: string; text: string }[]): { heRef: string; chapter: string } | null => {
+  const plain = (s: string) => String(s || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const qw = plain(quote);
+  if (qw.split(" ").length < 2) return null;
+  const baseW = plain(title).replace(/^(?:רשי|תוספות|רמבן|ראבע|אבן עזרא|רשבם|אונקלוס|רדק|מצודת דוד|מלבים|ספורנו|אור החיים)\s+על\s+/, "").split(" ").filter((w) => w.length > 1 && w !== "הלכות" && w !== "ספר");
+  if (!baseW.length) return null;
+  for (const h of hits) {
+    const he = plain(h.heRef);
+    if (/(?:^|\s)על\s/.test(he) || /רשי|תוספות/.test(he.split(" ")[0] || "")) continue;   // a commentary is not the base
+    if (!(" " + he.replace(/ הלכות /, " ")).startsWith(" " + baseW.join(" ") + " ")) continue;   // the base book itself ("בראשית א:א"), not a book that mentions it
+    if (!(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;   // the quote itself, in the words of the place
+    const m = String(h.heRef).match(/\s([א-ת"״׳']{1,6}):/);
+    if (m) return { heRef: h.heRef, chapter: m[1].replace(/["״׳']/g, "") };
+  }
+  return null;
+};
+async function otzPlaceFromQuote(admin: any, q: string, title: string, search: (a: any, w: string, n: number, path?: string) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ place: string; heRef: string; quote: string } | null> {
+  if (/^תלמוד בבלי|^ש"ס/.test(title)) return null;   // the Gemara has its own finder (shasFind)
+  const quote = otzQuoteOf(q, title);
+  if (!quote) return null;
+  // the search is held to the base book's part of Sefaria: the Torah for its commentaries, the Mishna, the Mishneh Torah (else the whole)
+  const t = String(title).replace(/["״׳']/g, "");
+  const path = /^[א-ת]+\s+על\s+(?:בראשית|שמות|ויקרא|במדבר|דברים)$/.test(t) ? "Tanakh/Torah" : /^משנה תורה/.test(t) ? "Halakhah/Mishneh Torah" : /^משנה\s/.test(t) ? "Mishnah" : "";
+  for (const w of [quote, quote + " " + t.replace(/^[א-ת]+\s+על\s+/, "")]) {
+    const hits = await search(admin, w, 8, path).catch(() => []);
+    const hit = otzQuoteHit(title, quote, hits);
+    if (hit) return { place: "פרק " + hit.chapter, heRef: hit.heRef, quote };
+  }
+  return null;
+}
+// (ספרינט 20.12, חלק 2) "איפה בגמרא כתוב ״אלו ואלו דברי אלהים חיים״": the quote in the Bavli (or the Mishna), in the shape shasFind gives (book, place).
+// A place only from a hit that is the Gemara or Mishna itself (never a commentary), whose own words hold the quote
+const shasQuoteScope = (q: string): { quote: string; paths: string[] } | null => {
+  const t = String(q || "");
+  if (!/(?:^|[\s(,])(?:ב)?(?:גמרא|ש["״]?ס|שס|תלמוד|משנה|מסכת)(?![א-ת])/.test(t) || !/(?:איפה|היכן|היכא|באיזה|באיזו|מנין|מניין|איזה|מקור|כתוב|נאמר|מופיע)/.test(t)) return null;
+  const quote = otzQuoteOf(t, "");
+  if (!quote || !/[״“"]/.test(t)) return null;   // only a quoted text: no guessing from the bare words of a question
+  const mish = /(?:^|[\s(,])(?:ב)?משנה(?![א-ת])/.test(t), gem = /(?:^|[\s(,])(?:ב)?(?:גמרא|ש["״]?ס|שס|תלמוד)(?![א-ת])/.test(t);
+  return { quote, paths: mish && !gem ? ["Mishnah"] : gem && !mish ? ["Talmud/Bavli"] : ["Talmud/Bavli", "Mishnah"] };
+};
+const shasQuoteHit = (quote: string, hits: { heRef: string; text: string }[]): { book: string; place: string; heRef: string } | null => {
+  const plain = (x: string) => String(x || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const qw = plain(quote);
+  if (qw.split(" ").length < 2) return null;
+  for (const h of hits) {
+    const he = String(h.heRef || "").replace(/["״׳']/g, "");
+    if (/(?:^|\s)על\s/.test(he) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
+    const mm = he.match(/^משנה\s+(.+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
+    if (mm) return { book: "משנה " + mm[1], place: "פרק " + mm[2] + " משנה " + mm[3], heRef: h.heRef };
+    const gm = he.match(/^(.+?)\s+([א-ת]{1,3})\s+([אב])(?::[א-ת]{1,3})?$/);
+    if (gm && !/^משנה\s/.test(he)) return { book: gm[1], place: gm[2] + (gm[3] === "ב" ? ":" : "."), heRef: h.heRef };
+  }
+  return null;
+};
+async function shasFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; heRef: string; quote: string } | null> {
+  const sc = shasQuoteScope(q);
+  if (!sc) return null;
+  for (const path of sc.paths) {
+    const hit = shasQuoteHit(sc.quote, await search(admin, sc.quote, 8, path, true).catch(() => []));
+    if (hit) return { ...hit, quote: sc.quote };
+  }
+  return null;
+}
+// (ספרינט 20.12, חלק 3) the router's place that repeats the book ("הלכות תשובה" + "פרק הלכות תשובה פרק ב"): only the place itself is left
+const otzCleanPlace = (ob: string, op: string): { book: string; place: string } => {
+  const book = String(ob || "").replace(/\s+(?:פרק|סימן|דף)$/, "");
+  const m = String(op || "").trim().match(/^(.*\S)\s+((?:פרק|סימן|דף)\s+[א-ת"״׳\d]{1,5}(?:\s+(?:משנה|הלכה|סעיף)\s+[א-ת"״׳\d]{1,4})?)$/);
+  if (!m) return { book, place: String(op || "") };
+  const pre = otzNorm(m[1]).split(" "), bw = otzNorm(book).split(" ");
+  return /(?:^|\s)(?:פרק|סימן|דף)(?:\s|$)/.test(m[1]) || pre.some((w) => w.length > 2 && bw.includes(w)) ? { book, place: m[2] } : { book, place: String(op) };
+};
+// (ספרינט 20.12, חלק 3) "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?": a verse quoted + a commentator named: the verse's place in Sefaria's Tanakh (verified),
+// and the commentator's book on that book, at that chapter. The first commentator named is the one read
+async function commentaryFromQuote(admin: any, q: string, search: (a: any, w: string, n: number, path?: string, rank?: boolean) => Promise<{ ref: string; heRef: string; text: string; url: string }[]> = sefariaSearch): Promise<{ book: string; place: string; quote: string; heRef: string } | null> {
+  const t = String(q || "");
+  const cm = t.match(/(?:^|[\s(,ל])(רש["״]י|רמב["״]ן|ראב["״]ע|אבן עזרא|ספורנו|רשב["״]ם|אור החיים|רד["״]ק|מצודת דוד)(?![א-ת])/);
+  if (!cm || !/[״“"]/.test(t)) return null;
+  const quote = otzQuoteOf(t, "");
+  if (!quote) return null;
+  const plain = (x: string) => String(x || "").replace(/<[^>]+>/g, " ").replace(/[־\-–]/g, " ").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`,.:;()?!]/g, " ").replace(/\s+/g, " ").trim();
+  const qw = plain(quote);
+  if (qw.split(" ").length < 2) return null;
+  for (const h of await search(admin, quote, 8, "Tanakh", true).catch(() => [])) {
+    if (!/^(?:I{1,2} )?[A-Za-z]+(?: [A-Za-z]+)* \d+:\d+$/.test(h.ref) || / on /.test(h.ref) || !(" " + plain(h.text) + " ").includes(" " + qw + " ")) continue;
+    const m = String(h.heRef).replace(/["״׳']/g, "").match(/^([^,:]+?)\s+([א-ת]{1,3}):([א-ת]{1,3})$/);
+    if (m && !/(?:^|\s)על\s/.test(m[1])) return { book: cm[1] + " על " + m[1], place: "פרק " + m[2], quote, heRef: h.heRef };
+  }
+  return null;
+}
+// place-from-quote end
 async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
@@ -4652,11 +4782,12 @@ async function refValid(admin: any, ref: string): Promise<boolean | null> {
 // the order of Sefaria's search by the page's weight (pagesheetrank), as an experiment, on when settings ai.sefSort === true (משה אישר 6.12.2026).
 // Taken from Sivan22/mcp-sefaria-server, search_texts (MIT, Copyright 2024 Sivan Ratson). Set for each request from the settings (sefSortOn)
 let sefSortOn = false;
-async function sefariaSearch(admin: any, words: string, size: number, path = ""): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+async function sefariaSearch(admin: any, words: string, size: number, path = "", rank = false): Promise<{ ref: string; heRef: string; text: string; url: string }[]> {
+  const sortOn = sefSortOn || rank;   // rank: the page-weight order for this call only (ספרינט 20.12: the famous place of a quote first)
   const q = String(words || "").replace(/[֑-ׇ]/g, "").replace(/\s+/g, " ").trim().slice(0, 120);
   if (q.length < 2) return [];
-  const key = "sefaria:h:" + size + (path ? ":" + path : "") + (sefSortOn ? ":r" : "") + ":" + await qk(q);
-  const sortBy = sefSortOn ? { sort_fields: ["pagesheetrank"], sort_method: "score" } : {};   // the experiment (above, sefSortOn)
+  const key = "sefaria:h:" + size + (path ? ":" + path : "") + (sortOn ? ":r" : "") + ":" + await qk(q);
+  const sortBy = sortOn ? { sort_fields: ["pagesheetrank"], sort_method: "score" } : {};   // the experiment (above, sefSortOn)
   const { data: hit } = await admin.from("source_cache").select("text, created_at").eq("key", key).maybeSingle();
   if (hit && Date.now() - new Date(hit.created_at).getTime() < 7 * 86400000) { try { return JSON.parse(hit.text); } catch { /* below */ } }
   const r = await fetch("https://www.sefaria.org/api/search-wrapper", { method: "POST", signal: AbortSignal.timeout(15000),
