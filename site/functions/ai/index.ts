@@ -1220,6 +1220,8 @@ function quoteGate(text: string, o: { mat?: string; mine?: string; talk?: string
     return parts.every((x) => (!!readQ && readQ.includes(x)) || convQ.includes(x));
   };
   let dropped = 0, mended = 0;
+  // a full stop inside a quote does not end the sentence: such a quote was cut in two, and no half of it was checked (צוות המחשב, 20.12.2026)
+  const sensOf = (l: string) => l.replace(QG_Q_RE, (m: string) => m.replace(/([.!?])\s+/g, "$1\u0002")).split(/(?<=[.!?])\s+/).map((x) => x.replace(/\u0002/g, " "));
   const mend = (sen: string) => sen.replace(QG_Q_RE, (m: string, ...g: any[]) => {
     const q = String(g.slice(0, 5).find(Boolean) || ""), at = Number(g[5]);
     if (okQ(q, sen.slice(at + m.length))) return m;
@@ -1230,7 +1232,7 @@ function quoteGate(text: string, o: { mat?: string; mine?: string; talk?: string
     mended++;
     return m.replace(q, () => near);
   });
-  const lines = text.split("\n").map((l) => QG_SRC_L(l) ? l : l.split(/(?<=[.!?])\s+/).map(mend).filter((sen) => {
+  const lines = text.split("\n").map((l) => QG_SRC_L(l) ? l : sensOf(l).map(mend).filter((sen) => {
     for (const m of sen.matchAll(QG_Q_RE)) {
       const q = m[1] || m[2] || m[3] || m[4] || m[5];
       if (!okQ(q, sen.slice((m.index || 0) + m[0].length))) { dropped++; return false; }
