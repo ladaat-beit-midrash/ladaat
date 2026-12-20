@@ -2,7 +2,7 @@
 // node משרד/עוזר-AI/לשון-ורוח/ציטוט-שיבוש-בדיקה.js
 const fs = require("fs"), path = require("path");
 const src = fs.readFileSync(path.join(__dirname, "..", "..", "..", "site", "functions", "ai", "index.ts"), "utf8").replace(/\r/g, "");
-const i = src.indexOf("function fixQuoteTypos"), j = src.indexOf("function applyProof");
+const i = src.indexOf("function fixQuoteTypos"), j = src.indexOf("// broken words that need no dictionary");
 const code = src.slice(i, j).replace(/\(text: string, mat: string\): string/, "(text, mat)").replace(/\(w: string\)/g, "(w)").replace(/\(a: string, b: string\): number/, "(a, b)").replace(/: number\[\]\[\]/, "").replace(/\(q: string\): string/, "(q)").replace(/\(l: string\)/g, "(l)").replace(/new Set<string>\(\)/, "new Set()");
 const fixQuoteTypos = eval("(" + code.replace(/^function fixQuoteTypos/, "function") + ")");
 const MAT = "משנה ברכות א:א\nמֵאֵימָתַי קוֹרִין אֶת שְׁמַע בָּעַרְבִית. מִשֶּׁהַכֹּהֲנִים נִכְנָסִים לֶאֱכֹל בִּתְרוּמָתָן, עַד סוֹף הָאַשְׁמוּרָה הָרִאשׁוֹנָה, דִּבְרֵי רַבִּי אֱלִיעֶזֶר. וַחֲכָמִים אוֹמְרִים, עַד חֲצוֹת. רַבָּן גַּמְלִיאֵל אוֹמֵר, עַד שֶׁיַּעֲלֶה עַמּוּד הַשַּׁחַר. אמר רבי אלעזר דבר אחר.";
