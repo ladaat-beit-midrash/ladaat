@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path"), strip = require("module").stripTypeScriptTypes, ROOT = path.join(__dirname, "../../..");
 const src = fs.readFileSync(path.join(ROOT, "site/functions/ai/index.ts"), "utf8");
 const i = src.indexOf("const RULING_RE"), j = src.indexOf("const AI_FALLBACK_FAIL");
-const { quoteGate, qgNear } = new Function("console", strip(src.slice(i, j), { mode: "transform" }) + "; return { quoteGate, qgNear };")({ log() {} });
+const { quoteGate, qgNear, verifyAgainst } = new Function("console", strip(src.slice(i, j), { mode: "transform" }) + "; return { quoteGate, qgNear, verifyAgainst };")({ log() {} });
 let bad = 0; const t = (ok, m, x) => { if (!ok) bad++; console.log((ok ? "עבר " : "נכשל") + " | " + m + (ok ? "" : "\n   " + x)); };
 const L = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures/rambam-teshuva-2.json"), "utf8")).text.map((x) => x.replace(/<[^>]+>/g, "")), mat = L.join("\n\n");
 const bareW = (x) => x.replace(/[֑-ׇ]/g, "").split(/\s+/).filter(Boolean);
@@ -23,4 +23,8 @@ t(qgNear("אסור לאדם להיות אכזרי ולא יתפייס", "מות�
 t(qgNear("אדם יהיה נוח לרצות וקשה לכעוס תמיד", "אדם לא יהיה נוח לרצות וקשה לכעוס תמיד") === null, "שלילה שנשמטה אינה מתוקנת");
 // every whole quote of the approved bank against itself stays as it is
 t(L.every((x) => { const q = bareW(x).slice(0, 10).join(" ").replace(/["״]/g, ""); return g(q).includes(q); }), "תחילת כל הלכה נשארת כלשונה");
+// the name of a sage and the verb after it (רש״י, ויקרא יט:יח; בראשית א:א)
+const RA = "ואהבת לרעך כמוך אמר רבי עקיבא זה כלל גדול בתורה", RI = "בראשית אמר רבי יצחק לא היה צריך להתחיל את התורה אלא מהחודש הזה לכם";
+for (const [x, m, keep] of [["רש״י מביא שרבי עקיבא אומר שזה כלל גדול בתורה.", RA, true], ["רבי עקיבא לימד שזה כלל גדול בתורה.", RA, true], ["רבי יצחק שואל למה לא התחילה התורה מהחודש הזה לכם.", RI, true],
+  ["רבי ישמעאל אומר שזה כלל גדול בתורה.", RA, false], ["רבי עקיבא איגר כתב שזה כלל גדול בתורה.", RA, false], ["בספר החינוך כתוב שזה כלל גדול בתורה.", RA, false]]) t(!!verifyAgainst(x, m).trim() === keep, (keep ? "נשאר: " : "יוצא: ") + x, verifyAgainst(x, m));
 console.log(bad ? bad + " נכשלו" : "הכול עבר"); process.exit(bad ? 1 : 0);

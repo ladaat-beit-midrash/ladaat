@@ -1144,6 +1144,9 @@ function verifyAgainst(text: string, mat: string): string {
   // sentences, בודק ב 30.11.2026)
   const NAMED = /(?:^|\s)[ושכ]?(?:רבי|הרב|רבנו|ר׳|ר')\s+([א-ת״"]{2,}(?:\s+[א-ת״"]{2,})?)|(?:^|\s)ב?ספר(?:ו)?\s+([א-ת״"]{2,}(?:\s+[א-ת״"]{2,})?)/g;
   const allW = all.split(" ");
+  // (צוות המחשב, 20.12.2026) the word after the name is not always of the name: "רבי עקיבא אומר" was looked for as one name, was not in Rashi's
+  // "אמר רבי עקיבא", and the sentence that held the answer left (Rashi on ויקרא יט:יח and on בראשית א:א, live). Then the name itself is enough
+  const NOT_NAME = /^(?:[שוהמ]?(?:אומר|אמר|אמרו|שואל|שאל|מסביר|הסביר|מפרש|פירש|פרש|מבאר|ביאר|כותב|כתב|דורש|דרש|לומד|למד|מלמד|לימד|סובר|סבר|טוען|טען|מביא|הביא|מקשה|הקשה|מתרץ|תירץ|מדגיש|הדגיש|קובע|קבע|חולק|נחלק|מוכיח|הוכיח|מציין|משיב|השיב|עונה|ענה|פותח|פתח|רואה|מחלק|מונה|מגדיר|תמה)|זה|זו|זהו|הוא|היא|על|את|כי|אם|לא|אינו|גם|אף|שם|כאן|בשם|לפי|מתוך|אשר|של|עם|לגבי|בעניין|במקום|ש[א-ת]{2,})$/;
   const FUNC_W = /^(?:רק|אם|לא|אלא|ש|של|על|את|או|גם|כי|זה|הוא|היא|הם|לפני|אחרי|קודם|עד|כש|אבל|ובלבד|בתנאי|כן|אין|יש|כל|מה|לו|לה|בו|בה)$/;
   const bare = (w: string) => w.replace(/^(?:[ובכלמשה]|וה|וב|ול|ומ|וש|שה|שב|של|כש|מה|לה|בה)(?=[א-ת]{3,})/, "");
   const contentW = (x: string) => pl(x).split(" ").filter((w) => w.length > 1 && !FUNC_W.test(w) && !FUNC_W.test(bare(w)) && !RULING_RE.test(" " + bare(w) + " ") && !RULING_RE.test(" " + w + " "));
@@ -1178,7 +1181,7 @@ function verifyAgainst(text: string, mat: string): string {
     const sens = l.split(/(?<=[.!?])\s+/);
     const quoted = sens.some((sen) => /״[^״\n]{8,}״/.test(sen));
     return sens.filter((sen) => {
-      for (const m of sen.matchAll(NAMED)) { const w = pl(m[1] || m[2] || ""); if (w && !all.includes(w)) return false; }
+      for (const m of sen.matchAll(NAMED)) { const w = pl(m[1] || m[2] || ""), n1 = w.split(" ")[0]; if (w && !all.includes(w) && !(NOT_NAME.test(w.split(" ")[1] || "") && allW.includes(n1))) return false; }
       // (ב2) an invented condition (בודק א, 30.11.2026, live שאלה 32): "ובלבד ש…", "רק אם…", "בתנאי ש…", "אלא אם…" whose words are not, 70% of
       // them, in the reading: the sentence leaves. A true distinction of the source (תכב:א) stays
       // (בודק א, 30.11.2026: a true condition said in today's words, "רק אם נזכר לפני שהתחיל", must stay) the content words only, without the
