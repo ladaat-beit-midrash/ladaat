@@ -8,7 +8,7 @@ const cut = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i);
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
 let searched = [], searchGives = () => ({ material: "", links: "" });
 const { twoSides, sideKey, sideIn, mergeSides, twoSidesNote, readTwoSides, sidesOf, SIDE_PLACE, conceptCentral, rows } = new Function("conceptRead", "trustTag", "console", "atlasN", "LIBRARY", stripTypeScriptTypes(
-  cut("const CONCEPT_CENTRAL:", "// (גמרא 5, 30.11.2026)"), { mode: "transform" }) + "\nreturn { twoSides, sideKey, sideIn, mergeSides, twoSidesNote, readTwoSides, sidesOf, SIDE_PLACE, conceptCentral, rows: CONCEPT_CENTRAL };")(
+  cut("async function sefariaGet(", "\n}\n") + "\n}\n" + cut("const CONCEPT_CENTRAL:", "// (גמרא 5, 30.11.2026)"), { mode: "transform" }) + "\nreturn { twoSides, sideKey, sideIn, mergeSides, twoSidesNote, readTwoSides, sidesOf, SIDE_PLACE, conceptCentral, rows: CONCEPT_CENTRAL };")(
   async (auth, q) => { searched.push(q); return searchGives(q); }, () => "", { log() {}, error() {} }, (v) => String(v).replace(/["״'׳]/g, "").trim(), { atlas: { alias: { 'הרא"ש': 1, 'ר"ן': 1, "הנזיר": 1 } } });
 let bad = 0, n = 0;
 const check = (name, ok, got) => { n++; if (!ok) bad++; console.log((ok ? "✓ " : "✗ ") + name + (got === undefined ? "" : " → " + got)); };

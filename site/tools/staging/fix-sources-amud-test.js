@@ -3,7 +3,9 @@ const fs = require("fs"), path = require("path"), { stripTypeScriptTypes } = req
 const src = fs.readFileSync(process.argv[2] || path.join(__dirname, "../../functions/ai/index.ts"), "utf8");
 const i = src.indexOf("const SRC_BOOK_RANK"), j = src.indexOf("// ״קרא קודם את המקום המרכזי״", i);
 if (i < 0 || j < 0) throw new Error("fixSources לא נמצאה");
-const fixSources = new Function(stripTypeScriptTypes(src.slice(i, j), { mode: "transform" }) + "\nreturn fixSources;")();
+const cut = (a, b) => { const p = src.indexOf(a); return src.slice(p, src.indexOf(b, p) + b.length) + "\n"; };   // what fixSources uses (RC, over HN and SEG)
+const deps = cut("const SEG = (() => {", "\n})();") + cut("const HN = (() => {", "\n})();") + cut("// READ_MARK_BEGIN", "// READ_MARK_END");
+const fixSources = new Function(stripTypeScriptTypes(deps + src.slice(i, j), { mode: "transform" }) + "\nreturn fixSources;")();
 let bad = 0, n = 0;
 const check = (name, ok, got) => { n++; if (!ok) bad++; console.log((ok ? "✓ " : "✗ ") + name + (ok ? "" : " → " + JSON.stringify(got))); };
 const mk = (body, labels) => body + "\n\nמה שקראתי:\n" + labels.map((l) => "• [ספריא: " + l + "](https://www.sefaria.org/x)").join("\n");
