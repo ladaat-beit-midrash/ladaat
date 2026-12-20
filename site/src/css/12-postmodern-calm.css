@@ -327,7 +327,7 @@ h3.disc-head::after { display: none !important; }
 .sp-grid.sp-sq-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sp-sq .sp-row { position: relative; display: flex; }
 .sp-sq-3 .sp-row { aspect-ratio: 1 / 1; }
-.sp-sq-2 .sp-row { aspect-ratio: 6 / 5; }
+.sp-sq-2 .sp-row { aspect-ratio: 4 / 3; }
 .sp-sq .sp-tile.sq-tile { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; height: 100%; padding: 18px 20px 16px; text-align: start;
   background: color-mix(in srgb, var(--accent) 4%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 13%, transparent); border-radius: 10px; box-shadow: none;
   transition: background-color var(--m-base) var(--m-hover), border-color var(--m-base) var(--m-hover), transform var(--m-base) var(--m-out), box-shadow var(--m-base) var(--m-out); }
@@ -340,9 +340,11 @@ h3.disc-head::after { display: none !important; }
 .sq-tile .sq-top .tr-people .av { transition: margin var(--m-base) var(--m-out); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 4%, var(--bg)) !important; }
 .sq-tile:hover .sq-top .tr-people .av { margin-inline-start: -2px; }
 .sq-tile:hover .sq-top .tr-people .av:first-child { margin-inline-start: 0; }
+.sp-sq-3 .sq-tile .sq-top .av.sm { width: 28px; height: 28px; font-size: .78rem; }
+.sp-sq-2 .sq-tile .sq-top .av.sm { width: 32px; height: 32px; font-size: .86rem; }
 .sq-tile .sq-top .priv-mark { margin: 0; }
 .sq-tile .sq-top .unread-b { flex: none; }
-.sq-tile .sq-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding-top: 14px; }
+.sq-tile .sq-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 8px; padding-top: 22px; }
 .sq-tile .sq-name { font-family: var(--f-display); font-weight: 700; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
   transition: color var(--m-base) var(--m-hover); }
 .sq-tile .sq-name::before { content: ""; display: block; width: 26px; height: 0; border-top: 1.5px solid var(--gilt, #a3814c); margin-bottom: 12px; }
