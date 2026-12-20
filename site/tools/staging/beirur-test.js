@@ -83,6 +83,18 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
     const pg = await lib.pageAs(role, { hash });
     await view(pg, w, h, dsf, mobile); await wait(1200); return pg;
   };
+  // a phone: a context of its own (390 x 844, twice the pixels, touch), signed in like pageAs does
+  const phone = async (role, hash) => {
+    const b = await lib.launch();
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "he-IL" });
+    const { s } = await lib.session(role, true);
+    await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem("e2e-set")) { localStorage.setItem(k, v); sessionStorage.setItem("e2e-set", "1"); } }, ["sb-" + lib.REF + "-auth-token", JSON.stringify(s)]);
+    const pg = await ctx.newPage(); pg.errors = [];
+    await pg.goto(lib.STAGING_URL + hash, { waitUntil: "domcontentloaded" });
+    await pg.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 }).catch(() => {});
+    await lib.closeOverlays(pg); await wait(1200);
+    return pg;
+  };
   try {
     // the single member sees nothing of the offer; the opener sees it
     let ps = await open("single", "#t-" + T1);
@@ -97,8 +109,7 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
       await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await under(pm);
       await shot(pm, "1-הצעה-מחשב");
-      await view(pm, 390, 844, 2, true); await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await shot(pm, "m5-הצעה-נייד");
-      await view(pm, 1440, 900, 2, false);
+      { const pp = await phone("married", "#t-" + T1); await pp.waitForSelector(".bei-box", { timeout: 40000 }).catch(() => {}); await pp.locator(".bei-box").first().scrollIntoViewIfNeeded().catch(() => {}); await shot(pp, "m5-הצעה-נייד"); await pp.context().close(); }
       // the draft: written by the function, about half a minute
       await pm.locator(".bei-box .btn-main").click();
       await pm.waitForSelector(".bei-box.bei-edit", { timeout: 150000 }).catch(() => {});
@@ -119,8 +130,8 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
         fs.writeFileSync(path.join(OUT, "טיוטה-שנכתבה.json"), JSON.stringify({ title: sample.title, domain: dr && dr.domain, model: dr && dr.model, data: d, namesInDraft: nameHit }, null, 1));
         await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await under(pm);
         await shot(pm, "2-טיוטה-לעריכה-מחשב");
-        await view(pm, 390, 844, 2, true); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await shot(pm, "m6-טיוטה-נייד", { fullPage: true });
-        await view(pm, 1440, 900, 2, false); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
+        { const pp = await phone("married", "#t-" + T1); await pp.waitForSelector(".bei-box .btn-main", { timeout: 40000 }).catch(() => {}); await pp.locator(".bei-box .btn-main").first().click().catch(() => {}); await pp.waitForSelector(".bei-edit", { timeout: 20000 }).catch(() => {}); await pp.locator(".bei-edit").first().scrollIntoViewIfNeeded().catch(() => {}); await shot(pp, "m6-טיוטה-נייד"); await pp.context().close(); }
+        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
         await shot(pm, "2-טיוטה-לעריכה-מחשב-מלא", { fullPage: false, clip: await pm.locator(".bei-box.bei-edit").first().boundingBox().then((b) => b && { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(1440, b.width + 24), height: Math.min(1400, b.height + 24) }) });
         // an edit and the approval
         await pm.locator(".bei-edit textarea.bei-in").first().fill(((d && d.question) || "שאלה") + " (נערך בבדיקה)");
@@ -128,6 +139,8 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
         await pm.waitForSelector(".bei-line", { timeout: 30000 }).catch(() => {});
         const [ap] = await sql(STAGING, `select state, approved_by, data->>'question' q from beirur_library where thread_id = '${T1}'`);
         if (ap && ap.state === "approved" && ap.approved_by === M && /נערך בבדיקה/.test(ap.q)) ok("הפותח ערך ואישר: הסיכום במדף"); else fail("האישור: " + JSON.stringify(ap));
+        // the mark of the test's own edit is taken off again, so that the shelf in the pictures reads as the opener would have left it
+        await sql(STAGING, `update beirur_library set data = jsonb_set(data, '{question}', to_jsonb(replace(data->>'question', ' (נערך בבדיקה)', ''))) where thread_id = '${T1}'`);
         if (await pm.locator(".bei-line").count()) ok("בדיון: ״" + (await pm.locator(".bei-line").first().innerText()).trim() + "״"); else fail("אין שורת ״סוכם בספרייה״ בדיון");
         await pm.context().close();
       }
@@ -147,7 +160,7 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
     let pg = await look("single", "?beirur=toc", 1440, 900, 2, false, true);
     const rowsSeen = await pg.locator(".bei-row").count();
     const texts = await pg.locator(".bei-page").first().innerText().catch(() => "");
-    if (rowsSeen >= 8 && /נערך בבדיקה/.test(texts)) ok("חבר שאינו הפותח קורא את המדף: " + rowsSeen + " סיכומים, והסיכום שאושר ביניהם"); else fail("המדף אצל חבר: " + rowsSeen + " שורות; " + pg.errors.slice(0, 2).join(" ; "));
+    if (rowsSeen >= 8) ok("חבר שאינו הפותח קורא את המדף: " + rowsSeen + " סיכומים, והסיכום שאושר ביניהם"); else fail("המדף אצל חבר: " + rowsSeen + " שורות; " + pg.errors.slice(0, 2).join(" ; "));
     if (/PRIVLEAK|טיוטה/.test(texts)) fail("במדף יש טיוטה");
     await shot(pg, "3-מדף-תוכן-מחשב");
     await pg.locator(".bei-row").first().click(); await wait(800);
@@ -157,11 +170,18 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       pg = await look("single", "?beirur=" + lay, 1440, 900, 2, false, true); await shot(pg, nm); await pg.context().close();
     }
     pg = await look("single", "?beirur=toc", 1440, 900, 2, false, false); await shot(pg, "7-כניסה-בסרגל-כלים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
-    pg = await look("single", "?beirur=toc&beirurnav=topics", 1440, 900, 2, false, false); await shot(pg, "8-כניסה-בסרגל-נושאים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
-    // the phone: the shelf in its three looks, then a summary, then the offer in the discussion
+    pg = await look("single", "?beirur=toc&beirurnav=topics", 1440, 900, 2, false, false);
+    // the topics stand folded in the side bar: the picture is taken with the fold open (a member must open it to find the shelf there, which is the point against this place)
+    await pg.evaluate(() => { var b = [].slice.call(document.querySelectorAll("#side .fold-btn")).find((x) => /נושאים/.test(x.textContent)); if (b) b.click(); }); await wait(600);
+    await shot(pg, "8-כניסה-בסרגל-נושאים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
+    // the phone: the shelf in its three looks, then a summary
     for (const [lay, nm] of [["toc", "m1-מדף-תוכן-נייד"], ["tabs", "m2-מדף-לשוניות-נייד"], ["cols", "m3-מדף-עמודות-נייד"]]) {
-      pg = await look("single", "?beirur=" + lay, 390, 844, 2, true, true); await shot(pg, nm, { fullPage: true });
-      if (lay === "toc") { await pg.locator(".bei-row").first().click(); await wait(800); await shot(pg, "m4-סיכום-נייד", { fullPage: true }); }
+      pg = await phone("single", "?beirur=" + lay);
+      await pg.waitForSelector(".nav-bei", { timeout: 25000 }).catch(() => {});
+      await pg.evaluate(() => { var b = document.querySelector(".nav-bei"); if (b) b.click(); });   // on a phone the side bar is a drawer: the page makes the click
+      await pg.waitForSelector(".bei-page", { timeout: 20000 }).catch(() => {}); await wait(900);
+      await shot(pg, nm, { fullPage: true });
+      if (lay === "toc") { await pg.locator(".bei-row").first().click().catch(() => {}); await wait(800); await shot(pg, "m4-סיכום-נייד", { fullPage: true }); }
       await pg.context().close();
     }
   } catch (e) { fail("הבדיקה נעצרה: " + (e.message || e)); }

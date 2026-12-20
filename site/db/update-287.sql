@@ -85,6 +85,8 @@ grant execute on function public.beirur_can(uuid) to authenticated;
 drop policy if exists "members read the shelf, the opener and the management read their own" on public.beirur_library;
 create policy "members read the shelf, the opener and the management read their own" on public.beirur_library for select to authenticated
   using ((select public.is_member()) and public.beirur_place_ok(thread_id)
+    -- and the discussion itself is one this member reads (the reading rules of threads, as the invoker): whoever may not read it reads nothing of its summary
+    and exists (select 1 from public.threads t where t.id = beirur_library.thread_id)
     and (state = 'approved' or offered_to = (select auth.uid()) or public.beirur_can(thread_id)));
 
 -- the domain, from the tags (null: the tags do not say, and the draft's own guess is used)
