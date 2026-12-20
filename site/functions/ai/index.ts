@@ -2252,6 +2252,7 @@ Deno.serve(async (req) => {
         let wq = String(d?.web?.q || "").trim();
         dbgQ = wq;
         if (!wq || WEB_ONLY_ASK.test(wq) || WEB_ONLY_ASK.test(mineText)) wq = prevAsk(turns, mineText) || wq || mineText;
+        { const cw = cleanWebQuery(wq, mineText, prevAsk(turns, mineText) || ""); if (cw !== wq && wq && !WEB_ONLY_ASK.test(wq) && !WEB_ONLY_ASK.test(mineText)) { dbgQ += " → נוקה: " + cw; wq = cw; } }
         // the router drops the quote marks of an abbreviation the member wrote ("רמ״ד ואלי" → "רמד ואלי"): they are put back, so the
         // search knows it for an abbreviation (27.11: "רמד ואלי קבלה איטליה" found no article, about 1 in 4)
         for (const m of mineText.matchAll(/(?:^|[\s(])ה?([א-ת]{1,4})["״]([א-ת])(?=[\s,.?!:)]|$)/g)) {
@@ -2384,7 +2385,7 @@ Deno.serve(async (req) => {
         // חיפוש בכל הדיונים (משה, 22.11.2026): החיפוש החכם של site/functions/related, בשם החבר ובמכסה שלו, בחינם. התשובה נכתבת במקום
         // שאחרים קוראים, ולכן ברירת המחדל היא המקומות הפתוחים לכולם בלבד (לא פורום סגור, לא שיחה, לא תוכן לנשואים ולא תגית סגורה).
         // הפורומים הסגורים שהשואל חבר בהם (update-220) נכנסים רק בשיחה הפרטית שלו עם הנציג (ownRoom), שרק הוא קורא (תיקון אבטחה, 23.11.2026)
-        const fq = String(d?.find?.q || "").trim() || mineText.slice(0, 200) || turns.map((t) => t.content).join(" ").slice(-200);
+        const fq0 = String(d?.find?.q || "").trim(), fq = (fq0 && cleanWebQuery(fq0, mineText, prevAsk(turns, mineText) || "")) || mineText.slice(0, 200) || turns.map((t) => t.content).join(" ").slice(-200);
         // a question on what was said (Moshe 23.11.2026, "באג חמור מאוד: אין לו גישה לתוכן האתר"): the answer itself, from the discussions found,
         // with a link to each. Only the open discussions' words go to the model; a closed forum of the asker's is a link, in his own chat only
         if (d?.find?.answer === true) {
@@ -3246,6 +3247,15 @@ async function otzCatalog(): Promise<any> {
 // the same resolver as the pages (03b-content-sources-profiles.js otzResolve, otzNorm; 21-otzaria.js libNum): keep the two alike
 const GEMS: Record<string, number> = { א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50, ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400 };
 const otzNorm = (s: string) => String(s || "").replace(/[\u0591-\u05C7]/g, "").replace(/["״׳'“”‘’`]/g, "").replace(/[־\-–,.:;()]/g, " ").replace(/\s+/g, " ").trim();
+// a word the router added to the search query that the member did not write (and is not in the question before it) goes out
+// ("רבן יוחנן בן זכאי יבנה ת…", "רמד ואלי קבלה איטליה"; routing proposal 3, 30.11.2026). If no word stays, the query is not changed.
+const cleanWebQuery = (wq: string, mine: string, prev = ""): string => {
+  const flat = (x: string) => otzNorm(x).replace(/[?!]/g, "").replace(/^[והבלמשכ](?=[א-ת]{3,})/, "");
+  const seen = otzNorm(mine + " " + prev).split(" ").map(flat).filter(Boolean);
+  const words = String(wq || "").split(/\s+/).filter(Boolean);
+  const kept = words.filter((w) => { const f = flat(w); return f.length > 1 && seen.some((x) => x === f || (f.length > 2 && (x.endsWith(f) || f.endsWith(x)) && x.length > 2)); });
+  return kept.length && kept.length < words.length ? kept.join(" ") : String(wq || "");
+};
 const libNum = (v: string) => { v = String(v || "").replace(/["'׳״\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : [...v].reduce((n, ch) => n + (GEMS[ch] || 0), 0); };
 // deno-lint-ignore no-explicit-any
 function otzResolve(cat: any, ref: string): any {
