@@ -17,7 +17,7 @@ function routeRules(q, RS = rules) {
   for (const r of RS) { let ok = false; try { ok = r.all.every((x) => new RegExp(x).test(t)) && !(r.not || []).some((x) => new RegExp(x).test(t)); } catch {} if (!ok) continue; const n = r.all.length; if (!best || n > best.n) { best = { n, place: r.place }; tie = false; } else if (n === best.n && r.place !== best.place) tie = true; }
   return best && !tie ? best.place : null;
 }
-const PART = { "אוח": "Orach_Chayim", "יוד": "Yoreh_De'ah" };
+const PART = { "אוח": "Orach_Chayim", "יוד": "Yoreh_De'ah", "חומ": "Choshen_Mishpat" };
 const CACHE = path.join(__dirname, "halacha-find-cache.json"); let DISK = {}; try { DISK = JSON.parse(fs.readFileSync(CACHE, "utf8")); } catch {}
 async function sif(place) { if (DISK[place]) return DISK[place]; const t = await sif0(place); if (t) { DISK[place] = t; try { fs.writeFileSync(CACHE, JSON.stringify(DISK)); } catch {} } return t; }
 async function sif0(place, tries = 4) { for (let i = 0; i < tries; i++) { const t = await sif1(place).catch(() => ""); if (t) return t; await new Promise((r) => setTimeout(r, 800 * (i + 1))); } return ""; }
@@ -42,6 +42,8 @@ const CASES = [
   ["מאיזו שעה מותר לקרוא קריאת שמע של שחרית?", "אוח:58:1", "זמן קריאת שמע של שחרית"],
   ["מה הדין בקניית ביטקוין במסגרת השקעות?", null, "ביטקוין"],
   ["איך מכינים עוגת גבינה ביתית?", null, "עוגת גבינה"],
+  ["מה סדר הירושה, מי יורש ראשון?", "חומ:276:1", ""],
+  ["מה אומרת הגמרא בבבא בתרא על ירושת הבנות?", null, ""],
 ];
 (async () => {
   let ok = 0;
@@ -57,7 +59,7 @@ const CASES = [
   // the approved bank (משרד/עוזר-AI/מאגר/הלכה-מנה-*.jsonl): each question with its right sif and a quote read there; the filter must not refuse it
   const dir = path.join(__dirname, "../../../משרד/עוזר-AI/מאגר"), rows = [];
   for (const f of fs.readdirSync(dir).filter((x) => /^הלכה-מנה-\d+\.jsonl$/.test(x))) for (const l of fs.readFileSync(path.join(dir, f), "utf8").split("\n").filter(Boolean)) rows.push(JSON.parse(l));
-  const PT = { "או״ח": ["אוח", "Orach_Chayim"], "יו״ד": ["יוד", "Yoreh_De'ah"] }, memo = {};
+  const PT = { "או״ח": ["אוח", "Orach_Chayim"], "יו״ד": ["יוד", "Yoreh_De'ah"], "חו״מ": ["חומ", "Choshen_Mishpat"] }, memo = {};
   let checked = 0, oldRej = 0, newRej = 0, rOk = 0, rWrong = 0, bOk = 0, bWrong = 0; const wrong = [];
   for (const r of rows) {
     const m = r.מפתח.מקום.match(/^(\S+) (\d+):(\d+)$/); if (!m || !PT[m[1]]) continue; const want = PT[m[1]][0] + ":" + m[2] + ":" + m[3], got = routeRules(r.שאלה);
