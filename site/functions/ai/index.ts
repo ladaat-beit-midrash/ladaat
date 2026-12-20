@@ -4629,6 +4629,9 @@ JSON בלבד, בלי טקסט לפניו ואחריו:
 {"skip": true, "why": "הדיון הוא הודעות ברכה ותיאום, ואין בו שאלה או שתי עמדות."}
 </examples>`;
 const BEIRUR_FOREIGN = /[A-Za-z\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF]/;
+// the draft's own words, not its keys and its domain (those are Latin by form): a letter of another script, or a Latin one, among them means one more try
+const beirurWords = (d: any): string => !d || typeof d !== "object" ? "" : [d.question, d.reached, d.why, ...(Array.isArray(d.methods) ? d.methods.flatMap((m: any) => [m?.name, m?.text]) : []), ...(Array.isArray(d.sources) ? d.sources : [])].map((x) => String(x ?? "")).join(" ");
+const beirurForeign = (d: any): boolean => BEIRUR_FOREIGN.test(beirurWords(d));
 // a place is compared without vowels, quotation marks, geresh or hyphens, so ״בראשית א׳, ה׳״ and "בראשית א, ה" are the same place
 const beirurNorm = (x: string) => String(x || "").replace(/[\u0591-\u05C7]/g, "").replace(/[״"“”‟׳'’‘‛`]/g, "").replace(/[\-–—־]/g, " ").replace(/[,.:;]/g, " ").replace(/\s+/g, " ").trim();
 const beirurClean = (x: unknown) => cleanAI(String(x ?? "")).replace(/[*#`_]/g, "").replace(/משתתף\s*\d+/g, "אחד המשתתפים").replace(/\s+/g, " ").trim();
@@ -4683,14 +4686,19 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
     try { a = await ask(strong); } catch (e) { if (!(e instanceof AIError) || ["not_configured", "too_big"].includes(e.code)) throw e; used = b.geminiModel || GEMINI_DEFAULT; a = await ask(used); }
     let d: any = null;
     try { d = parseJSON(a.text); } catch { d = null; }
-    if (!d || BEIRUR_FOREIGN.test(JSON.stringify(d))) {
+    if (!d || beirurForeign(d)) {
       const a2 = await ask(used); a = a2;
       try { d = parseJSON(a2.text); } catch { d = null; }
     }
     await admin.rpc("ai_charge", { member: me, kind: "beirur", credits: 0, usd: 0, tin: a.tin, tout: a.tout, provider: "gemini" }).then(() => {}, () => {});
     if (d && d.skip === true) { await release(); return reply({ skip: true, why: beirurClean(d.why).slice(0, 200) }); }
-    const shaped = d && !BEIRUR_FOREIGN.test(JSON.stringify(d)) ? beirurShape(d, title, material) : null;
-    if (!shaped) { await release(); return reply({ error: "הטיוטה לא נכתבה כראוי. נסה שוב בעוד רגע.", code: "bad_answer" }, 502); }
+    const shaped = d && !beirurForeign(d) ? beirurShape(d, title, material) : null;
+    if (!shaped) {
+      await release();
+      // what went wrong, without the content: the form that came back (for the management's look at the log)
+      console.log("beirur bad answer", JSON.stringify({ parsed: !!d, foreign: d ? beirurForeign(d) : null, keys: d ? Object.keys(d) : null, methods: d && Array.isArray(d.methods) ? d.methods.length : null, tout: a.tout }));
+      return reply({ error: "הטיוטה לא נכתבה כראוי. נסה שוב בעוד רגע.", code: "bad_answer", diag: { parsed: !!d, foreign: d ? beirurForeign(d) : null, keys: d ? Object.keys(d) : null, methods: d && Array.isArray(d.methods) ? d.methods.length : null } }, 502);
+    }
     // a name of a writer that still got into the draft: the draft is kept, and the member is told to look (the opener reads before he approves)
     const ids = [...new Set((got.posts || []).map((p: any) => p.author))];
     const { data: names } = ids.length ? await admin.from("profiles").select("name").in("id", ids) : { data: [] };
