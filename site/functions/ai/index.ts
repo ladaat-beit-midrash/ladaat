@@ -758,7 +758,11 @@ function unansweredParts(q: string, text: string): string[] {
   if (/לא מצאתי/.test(body) && body.length < 200) return [];
   const have = " " + atlasN(body) + " ";
   // the first part is the question itself and is usually echoed or quoted; only the parts after it are judged. A one-letter prefix (ב, ל, ה, ו, מ, ש, כ) is not held against the word
-  return askParts(q).slice(1).filter((p) => { const w = atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x)); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+  const ps = askParts(q), words = (p: string) => atlasN(p).split(" ").filter((x) => x.length >= 3 && !PART_STOP.has(x));
+  const miss = ps.slice(1).filter((p) => { const w = words(p); return w.length > 0 && !w.some((x) => have.includes(x) || (x.length >= 4 && /^[בלהומשכ]/.test(x) && have.includes(x.slice(1)))); });
+  // the answer may be right in other words ("אשתו" and "רעייתו"): a sentence that has none of the first part's words is about another part. Only the parts left over are marked
+  const w0 = atlasN(ps[0] || "").split(" ").filter((x) => x.length >= 2 && !PART_STOP.has(x)), extra = body.split(/[.!?\n]+/).filter((x) => x.trim().length > 8 && !w0.some((y) => atlasN(x).includes(y))).length;
+  return miss.slice(0, Math.max(0, miss.length - extra));
 }
 // the member's instructions (לשון ורוח, 13.12.2026, הצעה-ASK_FORMS.md, f152a90; בודק א אישר): only at the start, after a mark, or after a verb of
 // answering ("תסביר לי בקצרה"), never "בקיצור שולחן ערוך", "מה מברכים לילד" or "אני מתחיל את הסעודה" (live: an instruction the member never gave)
