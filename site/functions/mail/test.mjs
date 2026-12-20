@@ -58,7 +58,7 @@ await t("a member's reply to it (as Gmail writes one) is still matched by mailbr
 // ---- long messages (Moshe, 11.2026): the whole function, loaded with stand-ins for Deno and its imports
 const whole = stripTypeScriptTypes(src.replace(/^import .*$/gm, ''), { mode: 'strip' }).replace('Deno.serve(', '(() => {})(');
 const env = { GMAIL_USER: ME, LOGIN_LINK_SECRET: 'test-secret-test-secret-test-secret-0123' };
-const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, reactionLetter, PART_BYTES, markToken, checkMarkToken, markTokens, loginToken, checkToken, personal, MARKS };')({ env: { get: (k) => env[k] } }, null, null);
+const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, reactionLetter, PART_BYTES, markToken, checkMarkToken, markTokens, loginToken, checkToken, personal, MARKS, offerToken, checkOfferToken, offerLetter, offerUrl, offerWords };')({ env: { get: (k) => env[k] } }, null, null);
 const bytesOf = (s) => Buffer.byteLength(s, 'utf8');
 const words = (n) => Array.from({ length: n }, (_, i) => 'מילה' + (i % 97)).join(' ');
 const brow = (posts) => ({ member_id: 'm', email: 'moshe@gmail.com', name: 'משה', prev: '2026-11-01', space_id: S, space_name: 'בית המדרש', space_kind: 'forum', thread_id: T, thread_title: 'מהו כבוד התורה', token: TOK, posts });
@@ -259,5 +259,36 @@ await t("simcha mail: the same head as the site card, no double מזל טוב, t
   assert.equal(dbl.subject, "לר׳ דודי אדלר ברכת מזל טוב לרגל החתונה");
   const old = fx.simchaLetter({ ...r, text: "" });
   assert.equal(old.subject, "מזל טוב לר׳ דודי אדלר");
+});
+
+// ---- update-288: the bridge offer (token, letter)
+const OM = '11111111-2222-4333-8444-555555555555';
+await t("the offer token: 50 characters, names only its member, and nothing else opens it (not a mark, not a sign-in), and it expires", async () => {
+  const k = await fx.offerToken(OM);
+  assert.match(k, /^[A-Za-z0-9_-]{50}$/);
+  assert.deepEqual(await fx.checkOfferToken(k), { member: OM });
+  assert.equal(await fx.checkOfferToken(k.slice(0, -1) + (k.at(-1) === 'A' ? 'B' : 'A')), null, 'a changed signature');
+  assert.equal(await fx.checkOfferToken(k.slice(0, 5) + (k[5] === 'A' ? 'B' : 'A') + k.slice(6)), null, 'a changed member');
+  assert.equal(await fx.checkOfferToken(await fx.offerToken(OM, -5)), null, 'expired');
+  assert.equal(await fx.checkOfferToken(await fx.markToken(OM, OM)), null, 'a mark token');
+  assert.equal(await fx.checkOfferToken(await fx.loginToken(OM)), null, 'a sign-in token');
+  assert.equal(await fx.checkMarkToken(k), null, 'the offer token is no mark');
+  assert.equal(await fx.checkToken(k), null, 'the offer token is no sign-in');
+  assert.equal(await fx.checkOfferToken(''), null);
+});
+await t("the offer letter: one link, the exposure said plainly, how it is stopped, no exclamation, no emoji, and the address is the member's", async () => {
+  const url = fx.offerUrl(await fx.offerToken(OM));
+  const m = fx.offerLetter({ member_id: OM, name: 'דודי אדלר', email: 'Dudi@Example.com' }, url);
+  assert.deepEqual(m.to, ['dudi@example.com']);
+  assert.equal(m.subject, 'אפשר לקבל את בית המדרש גם במייל');
+  assert.ok(m.text.startsWith('שלום דודי,'));
+  assert.equal(m.text.split(url).length - 1, 1, 'the link once in the text');
+  assert.ok(m.html.includes(url), 'the link in the page');
+  assert.match(m.text, /שיחות פרטיות מגיע לתיבת המייל/);
+  assert.match(m.text, /בשבת ובחג/);
+  assert.match(m.text, /להפסקת הגשר אחר כך אפשר לפנות להנהלה/);
+  assert.ok(!/[!\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(m.text), 'no exclamation mark or emoji');
+  const bare = fx.offerLetter({ member_id: OM, name: '', email: 'a@b.co' }, url);
+  assert.ok(bare.text.startsWith('שלום,'));
 });
 console.log(process.exitCode ? "some failed" : `all ${n} passed`);
