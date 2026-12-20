@@ -20,7 +20,7 @@ function markToken(secret, member, post, secs = 60 * 86400) {
   if (process.argv.includes("--install")) { await sql(STAGING, fs.readFileSync(path.join(ROOT, "site", "db", "update-286.sql"), "utf8")); console.log("update-286 הותקן באתר הניסיון"); }
   const [sp] = await sql(STAGING, `select id from spaces where kind = 'forum' and is_public and deleted_at is null order by created_at limit 1`);
   const people = await sql(STAGING, `select p.id, p.email, p.name from profiles p join auth.users u on u.id = p.id
-    where p.email like '%.invalid' and p.removed_at is null and not p.is_admin and public.bridge_sees(p.id, ${q(sp.id)})
+    where p.email like '%.invalid' and p.removed_at is null and not p.is_admin and not p.read_only and public.bridge_sees(p.id, ${q(sp.id)})
       and not exists (select 1 from auth.users x where x.id = p.id and x.banned_until > now()) order by u.created_at limit 3`);
   if (people.length < 3) { console.log("אין מספיק חברי בדיקה באתר הניסיון"); process.exit(1); }
   const [B, C, D] = people;   // B gets the mail and marks, C wrote the posts, D is another member
