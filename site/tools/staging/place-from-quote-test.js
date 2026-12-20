@@ -9,7 +9,7 @@ const ss = src.slice(src.indexOf("async function sefariaSearch("), src.indexOf("
 const onorm = src.split("\n").find((l) => l.startsWith("const otzNorm = "));
 const pre = onorm + "\nconst sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
 const tmp = path.join(os.tmpdir(), "place-from-quote-" + process.pid + ".mts");
-fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { sefCommentRead, otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
+fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { tanyaFromQuote, sefCommentRead, otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
 
 const CASES = [
@@ -59,7 +59,23 @@ const SHAS = [
   const sc0 = await m.sefCommentRead(["רש״י"], "Leviticus 99:99");
   const sc1 = await m.sefCommentRead(["רש״י", "מי שלא קיים"], "Leviticus 19:18");
   for (const [name, ok] of [["sefCommentRead Rashi+Ramban on 19:18 → " + sc.map((c) => c.ref + " (" + c.text.length + ")").join(", "), sc.length === 2 && sc.every((c) => /אהבת|רע/.test(c.text.replace(/[\u0591-\u05C7]/g, "")))], ["a verse that does not exist → none", sc0.length === 0], ["an unknown commentator is not written", sc1.length === 1 && sc1[0].name === "רש״י"]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
+  // round 4: the Tanya with no part named
+  const TANYA = [
+    ["מה זה תשובה עילאה ותתאה בתניא?", "אגרת התשובה פרק ד"],
+    ["מה זה ״שתי נפשות״ בתניא?", "ליקוטי אמרים"],
+    ["מה זה אתערותא דלתתא בתניא?", "ליקוטי אמרים פרק כז"],
+    ["מה פירוש ״שמע ישראל״ בזהר לפי התניא?", "שער היחוד והאמונה פרק ז"],
+    ["מה אומר התניא על ״מצות הצדקה״?", "אגרת הקודש"],
+    ["מה אומר התניא על ״ליתן נפשינו ממש עליה״?", "קונטרס אחרון"],
+    ["מה זה ״אלפים דובדבנים מרקדים בחצות״ בתניא?", null],
+    ["מה זה תשובה עילאה ותתאה באגרת התשובה פרק ב?", null],
+  ];
+  for (const [q, want] of TANYA) {
+    const r = await m.tanyaFromQuote(admin, q), ok = want === null ? r === null : !!r && r.place.startsWith(want);
+    if (!ok) bad++;
+    console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.place : "null") + (ok ? "" : " | expected " + want));
+  }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 9) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 17) + " passed");
   process.exit(bad ? 1 : 0);
 })();
