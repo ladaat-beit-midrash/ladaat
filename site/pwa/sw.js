@@ -17,7 +17,7 @@ var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/", PDFJS_FIL
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
 // the site's style and script, in their own files named by their content (site/tools/page-split.js stamps the names here on every build)
 var APP = ["__LADAAT_APP__"].filter(function (u) { return u.indexOf("app/") === 0; });
-var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "icon-192.png"];
+var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg"];   // icon-192.png: keepMore()
 var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 
 self.addEventListener("install", function (e) {
@@ -30,24 +30,37 @@ self.addEventListener("install", function (e) {
     return Promise.all(PRECACHE.map(function (u) { return c.add(new Request(u, { cache: "no-cache" })).catch(function () {}); }).concat(APP.map(function (u) {
       return fetch(new Request(u)).then(function (r) { if (ownApp(r, u)) return c.put(new URL(u, location.href).href, r); }).catch(function () {});
     })));
-  }).then(function () {
-    // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
-    return caches.open(STATIC).then(function (c) {
-      var keep = function (u) {
-        return c.match(u).then(function (hit) { return hit || fetch(u, { mode: "cors", credentials: "omit" }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () {});
-      };
-      // the fonts too, with every font file their stylesheet names, so even the first opening without a network looks like the site
-      var fonts = fetch(FONTS, { mode: "cors", credentials: "omit" }).then(function (r) {
-        if (!r.ok) return;
-        return c.put(FONTS, r.clone()).then(function () { return r.text(); }).then(function (css) {
-          var urls = [], re = /url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g, m;
-          while ((m = re.exec(css))) urls.push(m[1]);
-          return Promise.all(urls.map(keep));
-        });
-      }).catch(function () {});
-      return Promise.all([fonts].concat(PDFJS_FILES.map(keep)));
-    });
   }).then(function () { return self.skipWaiting(); }));
+});
+// ביצועים (20.12.2026): what is kept only for use without a network and is not needed to open the site (the fonts with every file their sheet names, the
+// PDF viewer, the big icon: ~540KB) is no longer fetched at install, where it shared a slow line with the member's first sign-in (measured, slow
+// 3G: a first small request right after the page opened took 7s, and 0.6s with nothing else on the line). The page asks for it once its own
+// downloads are quiet (site/src/js/01-core-switches.js, "ladaat-keep-more"). What the page really uses is kept on its first use in any case (keptFirst)
+function keepMore() {
+  // fetched and put by hand: cache.add refuses an answer it cannot read, and the CDN answers openly (CORS), so the copy is a real one
+  return caches.open(STATIC).then(function (c) {
+    var keep = function (u) {
+      return c.match(u).then(function (hit) { return hit || fetch(u, { mode: "cors", credentials: "omit" }).then(function (r) { if (r.ok) return c.put(u, r); }); }).catch(function () {});
+    };
+    // the fonts too, with every font file their stylesheet names, so even the first opening without a network looks like the site
+    var fonts = fetch(FONTS, { mode: "cors", credentials: "omit" }).then(function (r) {
+      if (!r.ok) return;
+      return c.put(FONTS, r.clone()).then(function () { return r.text(); }).then(function (css) {
+        var urls = [], re = /url\((https:\/\/fonts\.gstatic\.com\/[^)]+)\)/g, m;
+        while ((m = re.exec(css))) urls.push(m[1]);
+        return Promise.all(urls.map(keep));
+      });
+    }).catch(function () {});
+    return Promise.all([fonts].concat(PDFJS_FILES.map(keep)));
+  }).then(function () {
+    return caches.open(SHELL).then(function (c) { return c.match("icon-192.png").then(function (hit) { return hit || c.add(new Request("icon-192.png", { cache: "no-cache" })); }); }).catch(function () {});
+  });
+}
+var keptMore = false;
+self.addEventListener("message", function (e) {
+  if (!e.data || e.data.type !== "ladaat-keep-more" || keptMore) return;
+  keptMore = true;
+  e.waitUntil(keepMore().catch(function () { keptMore = false; }));
 });
 // a new version takes over the open pages at once, and tells them (the page reloads itself at a quiet moment: 01-core-switches);
 // a page in the background (or not in focus) is simply loaded again, so even a page from before this code learned to listen gets the new version
