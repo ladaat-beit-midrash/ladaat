@@ -6,9 +6,10 @@ const src = fs.readFileSync(path.join(__dirname, "../../functions/ai/index.ts"),
 const block = src.slice(src.indexOf("// place-from-quote begin"), src.indexOf("// place-from-quote end"));
 // the same sefariaSearch as in index.ts, without the cache table (admin is a stub that has no cache)
 const ss = src.slice(src.indexOf("async function sefariaSearch("), src.indexOf("// a whole place from Sefaria, not the search's 400"));
-const pre = "const sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
+const onorm = src.split("\n").find((l) => l.startsWith("const otzNorm = "));
+const pre = onorm + "\nconst sefSortOn = false; const wait = (ms: number) => new Promise((r) => setTimeout(r, ms)); const qk = async (s: string) => s;\n";
 const tmp = path.join(os.tmpdir(), "place-from-quote-" + process.pid + ".mts");
-fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
+fs.writeFileSync(tmp, pre + ss + "\n" + block + "\nexport { otzCleanPlace, commentaryFromQuote, shasFromQuote, otzPlaceFromQuote, otzQuoteOf, otzQuoteHit };\n");
 const admin = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }), upsert: async () => ({}) }) };
 
 const CASES = [
@@ -42,7 +43,14 @@ const SHAS = [
     if (!ok) bad++;
     console.log((ok ? "OK  " : "FAIL") + " | " + q + " | " + (r ? r.heRef + " → " + r.book + " " + r.place : "null") + (ok ? "" : " | expected " + book + " " + place));
   }
+  // part 3: a verse + a commentator; a router place that repeats the book
+  const c1 = await m.commentaryFromQuote(admin, "מה פירוש ״ואהבת לרעך כמוך״ לפי רש״י ורמב״ן?");
+  const ok1 = !!c1 && c1.book.replace(/["״]/g, "") === "רשי על ויקרא" && c1.place === "פרק יט";
+  const c2 = await m.commentaryFromQuote(admin, "מה פירש רש״י על ״שפופרת זהב מעופפת באוויר״?");
+  const CL = [["משנה תורה, הלכות תשובה", "פרק הלכות תשובה פרק ב", "פרק ב"], ["משנה תורה, הלכות תשובה פרק", "הלכות תשובה פרק ב", "פרק ב"], ["רמבם", "פרק ב", "פרק ב"], ["שולחן ערוך", "סימן שח", "סימן שח"]];
+  const clBad = CL.filter(([b, p, w]) => m.otzCleanPlace(b, p).place !== w);
+  for (const [name, ok] of [["verse+commentator → " + (c1 ? c1.book + " " + c1.place : "null"), ok1], ["verse not found → null", c2 === null], ["otzCleanPlace " + CL.length + " cases", !clBad.length]]) { if (!ok) bad++; console.log((ok ? "OK  " : "FAIL") + " | " + name); }
   fs.unlinkSync(tmp);
-  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length) + " passed");
+  console.log(bad ? bad + " failed" : "all " + (CASES.length + SHAS.length + 3) + " passed");
   process.exit(bad ? 1 : 0);
 })();
