@@ -1220,7 +1220,8 @@
         return row(x.t ? x.t.title : spaceTitle(x.s), (x.t ? "תגובה · " + spaceTitle(x.s) : "הודעה בצ'אט") + " · " + snippet(x.text, 70),
           function () { go(x.s.id, x.t ? x.t.id : null); }, function () { discard(["reply-" + x.key]); });
       }))) : null,
-      SHARED_DRAFTS ? h("div", { class: "panel" }, h("h4", null, "טיוטות משותפות"), h("div", { class: "main", style: "padding:0 16px 14px" },
+      // level 2 (Moshe 20.12): the panel only for whoever already has a shared draft; the way in stays in "⋯ עוד"
+      SHARED_DRAFTS && sdAll().length ? h("div", { class: "panel" }, h("h4", null, "טיוטות משותפות"), h("div", { class: "main", style: "padding:0 16px 14px" },
         h("p", { class: "ml-add-line" }, sdAll().length ? (sdAll().length === 1 ? "יש טיוטה אחת ששיתפת או ששיתפו איתך." : "יש " + sdAll().length + " טיוטות ששיתפת או ששיתפו איתך.") : "טיוטה שאפשר לשתף עם חבר או שניים, לחשוב יחד לפני הפרסום.",
           h("button", { class: "side-empty-link", type: "button", onclick: function () { ui.sdOpen = null; go("__sdrafts"); } }, "לטיוטות המשותפות")))) : null,
       d.n ? null : h("div", { class: "panel empty", text: "אין טיוטות. כל מה שתתחיל לכתוב ולא תשלח יישמר כאן." }));
