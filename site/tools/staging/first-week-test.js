@@ -66,6 +66,15 @@ const items = (m = B, anytime = true) => `(select ${dry(m, anytime)}->'items')`;
   // T.mine is born deleted (a member who wrote anywhere counts as having written, which the day 3 and 7 tests need to be false); here it comes alive, with B's own message, to show it is skipped
   let r = await run(`update threads set deleted_at = null where id = '${T.mine}';\n${posts(T.mine, FORUM, [[B, "1 hour"]])}`, `select jsonb_build_object('pick', (select to_jsonb(p) from public.first_week_pick('${B}') p), 'n_open', (select count(*) from public.first_week_pick('${B}')))`);
   ok(r.pick && r.pick.thread_id === T.good && r.pick.title === TITLE, "נבחר הדיון החי היחיד; לא נבחרו נשואים, תגית סגורה, קול אחד, ישן, נמחק, שהחבר כתב בו, שהחבר פתח, צ'אט והודעות מוסתרות" + (r.pick ? " (נבחר: " + r.pick.title + ")" : " (לא נבחר דבר)"));
+  // a title with a link or an address is never put in a mail in Moshe's name: the only live discussion has one, so nothing is picked
+  r = await run(`update threads set title = 'דיון https://example.org/x' where id = '${T.good}';`, `select to_jsonb(p) from public.first_week_pick('${B}') p`);
+  ok(r === null, "כותרת עם קישור: הדיון לא נבחר");
+  r = await run(`update threads set title = 'דיון www.example.org' where id = '${T.good}';`, `select to_jsonb(p) from public.first_week_pick('${B}') p`);
+  ok(r === null, "כותרת עם www: הדיון לא נבחר");
+  r = await run(`update threads set title = 'דיון לכתוב ל-a@b.co' where id = '${T.good}';`, `select to_jsonb(p) from public.first_week_pick('${B}') p`);
+  ok(r === null, "כותרת עם כתובת מייל: הדיון לא נבחר");
+  r = await run(`update spaces set fixed = true where id = '${FORUM}';`, `select to_jsonb(p) from public.first_week_pick('${B}') p`);
+  ok(r === null, "מקום קבוע (חבורה פנימית), גם אם פתוח: לא נבחר");
   r = await run(`update threads set deleted_at = now() where id = '${T.good}';`, `select to_jsonb(p) from public.first_week_pick('${B}') p`);
   ok(r === null, "בלי דיון חי אחד, לא נבחר כלום (ולא דיון אחר)");
   r = await run("", `select to_jsonb(p) from public.first_week_pick('${B}', '${T.good}') p`);

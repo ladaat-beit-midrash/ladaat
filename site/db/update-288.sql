@@ -53,7 +53,8 @@ begin
       and not exists (select 1 from auth.users u where u.id = p.id and u.banned_until > now())
       and public.member_last_seen(p.id) < now() - interval '14 days'
       -- the bridge is off and was never switched off on purpose: a row with enabled_at was on once and somebody turned it off
-      and not exists (select 1 from mail_bridge b where b.member_id = p.id and (b.enabled or b.enabled_at is not null))
+      -- (enabled_by too: admin_bridge_set writes it on every switch, so a bridge the management switched off before it was ever on has enabled_by and no enabled_at)
+      and not exists (select 1 from mail_bridge b where b.member_id = p.id and (b.enabled or b.enabled_at is not null or b.enabled_by is not null))
       -- once per absence, and 60 days after the last offer or refusal
       and (o.member_id is null
            or (o.offered_at is null and o.tries < 3)                -- a first offer whose mail was refused: tried again, three times at most
@@ -109,13 +110,15 @@ begin
   select * into b from mail_bridge where member_id = m;
   if pr.id is null or o.member_id is null then return jsonb_build_object('ok', false, 'reason', 'unknown'); end if;
   if ans not in ('on', 'off') then return jsonb_build_object('ok', false, 'reason', 'unknown'); end if;
+  -- the state at the time of the answer, not of the offer: a member who became management or read-only after the mail was sent does not get a bridge from it
   if pr.removed_at is not null then why := 'החבר לא נמצא';
+  elsif pr.is_admin or coalesce(pr.read_only, false) or coalesce(pr.no_rank, false) then why := 'ההצעה כבר לא בתוקף';
   elsif exists (select 1 from auth.users u where u.id = pr.id and u.banned_until > now()) then why := 'החבר חסום';
   elsif o.offered_at is null or o.offered_at < now() - interval '35 days' then why := 'ההצעה כבר לא בתוקף';
   elsif b.member_id is not null and b.enabled then
     if ans = 'on' then return jsonb_build_object('ok', true, 'already', true); end if;
     why := 'הגשר כבר פועל';
-  elsif b.member_id is not null and b.enabled_at is not null then why := 'הגשר כובה בידי ההנהלה';
+  elsif b.member_id is not null and (b.enabled_at is not null or b.enabled_by is not null) then why := 'הגשר כובה בידי ההנהלה';
   end if;
   if why is not null then return jsonb_build_object('ok', false, 'reason', why); end if;
   if dry then return jsonb_build_object('ok', true, 'dry', true); end if;

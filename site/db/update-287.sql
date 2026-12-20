@@ -47,8 +47,10 @@ language sql stable security definer set search_path = public as $$
   join spaces sp on sp.id = th.space_id
   join posts po on po.thread_id = th.id
   where th.deleted_at is null and th.kind = 'thread' and nullif(btrim(th.title), '') is not null
-    and sp.kind = 'forum' and sp.is_public and not sp.married_only and sp.circle is null and sp.deleted_at is null
+    and sp.kind = 'forum' and sp.is_public and not sp.fixed and not sp.married_only and sp.circle is null and sp.deleted_at is null
     and not public.tags_married(th.tags)
+    -- the title goes into a mail in Moshe's name: a member's title that holds an address or a link is never put there (a link in a title would be made a clickable link in the mail)
+    and char_length(th.title) <= 200 and th.title !~* '(://|www\.|@)'
     and not exists (select 1 from categories c where c.restricted and c.name = any(th.tags))
     and po.created_at >= now() - interval '14 days' and not po.deleted and po.hidden_at is null and not po.by_ai and po.author is not null
     and th.author is distinct from m
@@ -104,6 +106,8 @@ declare
   room int; m record; step text; how text; pk record; tx jsonb; ai_on boolean; ai_covers boolean; out jsonb := '[]'::jsonb; sent int := 0; mails int := 0;
 begin
   if coalesce((cfg->>'on')::boolean, false) is not true then return jsonb_build_object('on', false, 'sent', 0); end if;
+  -- one run at a time: a second run (by hand, while the hourly one is going) would not see what the first sent and could send the same mail twice
+  if not dry and not pg_try_advisory_xact_lock(hashtext('ladaat-first-week')) then return jsonb_build_object('busy', true, 'sent', 0); end if;
   if not anytime and (public.is_quiet() or hr < 9 or hr > 18) then return jsonb_build_object('quiet', true, 'sent', 0); end if;
   room := 95 - coalesce((select c.n from mail_count c where c.day = today), 0);
   ai_on := coalesce((select value->>'enabled' from settings where key = 'ai'), 'true') <> 'false'

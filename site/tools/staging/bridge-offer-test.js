@@ -58,6 +58,7 @@ const answer = (ans, dry = false) => `public.bridge_offer_answer('${B}', '${ans}
   const no = async (steps, why) => { const x = await run(AWAY() + steps, claim()); ok(names(x).length === 0, "לא מקבל: " + why); };
   await no(bridge(true, "now()"), "הגשר כבר פועל");
   await no(bridge(false, "now() - interval '5 days'"), "הגשר הופעל פעם וכובה (בידי ההנהלה), לא מציעים שוב");
+  await no(`insert into mail_bridge (member_id, enabled, cursor_at, enabled_by) values ('${B}', false, now(), '${C}');`, "ההנהלה כיבתה גשר שלא הופעל אף פעם (enabled_by בלי enabled_at)");
   await no(`insert into presence_beats (member_id, at) values ('${B}', now() - interval '10 days');`, "היה נוכח לפני 10 ימים");
   await no(`insert into reads (member_id, key, read_at) values ('${B}', 'offer-test', now() - interval '3 days') on conflict do nothing;`, "קרא משהו לפני 3 ימים");
   await no(`update profiles set removed_at = now() where id = '${B}';`, "הוסר");
@@ -130,6 +131,12 @@ const answer = (ans, dry = false) => `public.bridge_offer_answer('${B}', '${ans}
   ok(r.ok === false && r.reason === "ההצעה כבר לא בתוקף", "הצעה בת 36 יום: לא בתוקף");
   r = await run(AWAY() + offerRow("1 day", "20 days") + bridge(false, "now() - interval '3 days'"), answer("on"));
   ok(r.ok === false && r.reason === "הגשר כובה בידי ההנהלה", "גשר שההנהלה כיבתה: החבר לא מדליק אותו בחזרה");
+  r = await run(AWAY() + offerRow("1 day", "20 days") + `insert into mail_bridge (member_id, enabled, cursor_at, enabled_by) values ('${B}', false, now(), '${C}');`, answer("on"));
+  ok(r.ok === false && r.reason === "הגשר כובה בידי ההנהלה", "ההנהלה כיבתה גשר שלא הופעל אף פעם: החבר לא מדליק אותו");
+  r = await run(AWAY() + offerRow("1 day", "20 days") + `update profiles set read_only = true where id = '${B}';`, `jsonb_build_object('a', ${answer("on")}, 'br', (select count(*) from mail_bridge where member_id = '${B}'))`);
+  ok(r.a.ok === false && r.br === 0, "החבר הפך לצפייה בלבד אחרי ההצעה: ההפעלה לא נרשמת, והגשר לא נדלק");
+  r = await run(AWAY() + offerRow("1 day", "20 days") + `update profiles set is_admin = true where id = '${B}';`, `jsonb_build_object('a', ${answer("on")}, 'br', (select count(*) from mail_bridge where member_id = '${B}'))`);
+  ok(r.a.ok === false && r.br === 0, "החבר הפך להנהלה אחרי ההצעה: ההפעלה לא נרשמת, והגשר לא נדלק");
   r = await run(AWAY() + offerRow("1 day", "20 days") + bridge(true, "now()"), answer("off"));
   ok(r.ok === false && r.reason === "הגשר כבר פועל", "דחייה כשהגשר כבר פועל: לא נרשמת, והגשר נשאר");
   r = await run(AWAY() + offerRow("1 day", "20 days") + `update profiles set removed_at = now() where id = '${B}';`, answer("on"));
