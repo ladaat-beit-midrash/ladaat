@@ -5442,11 +5442,11 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 .bei-link:hover, .bei-link:focus-visible { text-decoration-color: var(--accent); }
 
 /* inside the discussion: the offer, the draft and its editor stand on the page with one gold line at their start; and the quiet line where a summary exists */
-.bei-box { margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
+.bei-box { max-width: 72ch; margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
 .bei-q { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.55; color: var(--ink); }
 .bei-note { margin: 5px 0 0; font-size: .86rem; line-height: 1.6; color: var(--muted); max-width: 62ch; }
 .bei-warn { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--ink); }
-.bei-act { gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
+.bei-act { justify-content: flex-start; gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
 .bei-line { margin: 4px 0 10px; font-size: .86rem; color: var(--muted); }
 .bei-edit { max-width: 70ch; }
 .bei-field { display: block; margin: 12px 0 0; }
@@ -6133,8 +6133,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
     // עוזר AI in the side bar (Moshe 24.11.2026, the site review, item 7: "ניצוץ"): four rays, and a small spark beside them
-    // ספריית הבירורים (Moshe 20.12.2026): three books standing on a shelf, one thin line
-    shelf: "M3.5 20.5h17M5.5 20.5v-12h3.4v12M10.3 20.5v-16h3.4v16M15.2 20.5v-10h3.3v10",
+    // ספריית הבירורים (Moshe 20.12.2026): three books on a shelf, the last one leaning, one thin line
+    shelf: "M3.5 20.5h17M3.8 20.5v-11h3.1v11M8.2 20.5v-15h3.1v15M14.2 20.3l3-.8-2.6-9.6-3 .8z",
     spark: "M12 4c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7zM19 3v3.4M17.3 4.7h3.4",
     wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",
@@ -27937,10 +27937,12 @@ function renderThreadBody(s, t) {
   }
 
   // ---------- the shelf ----------
+  // the discussion's title is shown under a question only when it says something else
+  function beiSame(d) { var a = String(d.title || "").replace(/[?؟\s]+$/, "").trim(), b = String(d.question || "").replace(/[?؟\s]+$/, "").trim(); return a === b; }
   function beiEntryRow(row) {
     var d = row.data;
     return h("li", null, h("button", { class: "bei-row", type: "button", onclick: function () { BEI.open = row.thread_id; renderMain(); toTop(); } },
-      h("span", { class: "bei-rq", text: d.question }), h("span", { class: "bei-rm", text: [d.title, beiWhen(row.approved_at)].filter(Boolean).join(" · ") })));
+      h("span", { class: "bei-rq", text: d.question }), h("span", { class: "bei-rm", text: [beiSame(d) ? "" : d.title, beiWhen(row.approved_at)].filter(Boolean).join(" · ") })));
   }
   function beiSection(dom, rows, bare) {
     return h("section", { class: "bei-dom" + (bare ? " bare" : "") },
@@ -27982,7 +27984,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { BEI.open = null; renderMain(); toTop(); } }, "לספריית הבירורים")),
       h("span", { class: "bei-kicker", text: dom.name }),
       h("h2", { class: "bei-title", text: d.question }),
-      h("p", { class: "bei-from", text: "מתוך הדיון ״" + d.title + "״" + (row.approved_at ? " · סוכם ב" + beiWhen(row.approved_at) : "") }),
+      h("p", { class: "bei-from", text: (beiSame(d) ? "" : "מתוך הדיון ״" + d.title + "״ · ") + (row.approved_at ? "סוכם ב" + beiWhen(row.approved_at) : "") }),
       h("h3", { class: "bei-h", text: "השיטות שנאמרו" }),
       h("ol", { class: "bei-meths" }, (d.methods || []).map(function (m) { return h("li", null, h("b", { text: m.name }), h("p", { text: m.text })); })),
       (d.sources || []).length ? h("div", null, h("h3", { class: "bei-h", text: "מקורות שהוזכרו בדיון" }),

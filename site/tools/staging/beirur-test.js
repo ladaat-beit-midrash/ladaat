@@ -75,7 +75,9 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
   else fail("ההצעה: " + JSON.stringify({ off, row0, note }));
   await sql(STAGING, `delete from beirur_library where state = 'declined' and thread_id::text not like '7e5b0000%'`);   // the other discussions are free again for the page
   // ---- the browser
-  const view = async (page, w, h, dsf, mobile) => { const c = await page.context().newCDPSession(page); await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dsf, mobile: !!mobile }); await wait(500); };
+  // a narrow width is what the page answers to; the "mobile" flag would scale it by its own viewport rules, so it is left off
+  const view = async (page, w, h, dsf, mobile) => { const c = await page.context().newCDPSession(page); await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dsf, mobile: false }); await wait(500); };
+  const under = (page) => page.evaluate(() => { var sc = document.getElementById("scroller"); if (sc) sc.scrollBy(0, -150); });
   const shot = async (page, name, o = {}) => { await page.addStyleTag({ content: "#key-note, #shared-ask, .toast { display: none !important }" }).catch(() => {}); await wait(700); await page.screenshot({ path: path.join(OUT, name + ".png"), ...o }); };
   const open = async (role, hash, w = 1440, h = 900, dsf = 2, mobile = false) => {
     const pg = await lib.pageAs(role, { hash });
@@ -93,7 +95,7 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
     if (!(await pm.locator(".bei-box .btn-main").count())) { fail("אצל הפותח אין תיבת הצעה. שגיאות: " + pm.errors.slice(0, 3).join(" ; ")); await shot(pm, "debug-הצעה"); }
     else {
       ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
-      await pm.locator(".bei-box").first().scrollIntoViewIfNeeded();
+      await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await under(pm);
       await shot(pm, "1-הצעה-מחשב");
       await view(pm, 390, 844, 2, true); await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await shot(pm, "m5-הצעה-נייד");
       await view(pm, 1440, 900, 2, false);
@@ -104,7 +106,7 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       else {
         const [dr] = await sql(STAGING, `select state, domain, model, data from beirur_library where thread_id = '${T1}'`);
         const d = dr && dr.data;
-        const hay = JSON.stringify(d || {});
+        const hay = [d && d.question, d && d.reached, ...(((d && d.methods) || []).flatMap((m) => [m.name, m.text])), ...((d && d.sources) || [])].join(" ");   // the draft's words, not its keys
         const names = (await sql(STAGING, `select distinct name from profiles where id in (select author from posts where thread_id = '${T1}')`)).flatMap((x) => String(x.name).split(/\s+/)).filter((t) => /^[\u05D0-\u05EA]{3,}$/.test(t));
         const nameHit = names.filter((t) => new RegExp("(^|[^\u05D0-\u05EA])[\u05D1\u05DC\u05DE\u05D5\u05D4\u05DB\u05E9]?" + t + "($|[^\u05D0-\u05EA])").test(hay));
         const material = (await sql(STAGING, `select text from posts where thread_id = '${T1}'`)).map((x) => x.text).join("\n");
@@ -115,7 +117,7 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
         if (nameHit.length) console.log("  ! בטיוטה מופיעים שמות של כותבים: " + nameHit.join(", ") + " (הפונקציה מזהירה את הפותח; מוצג בדוח)");
         else ok("בטיוטה אין שמות של כותבים");
         fs.writeFileSync(path.join(OUT, "טיוטה-שנכתבה.json"), JSON.stringify({ title: sample.title, domain: dr && dr.domain, model: dr && dr.model, data: d, namesInDraft: nameHit }, null, 1));
-        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
+        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await under(pm);
         await shot(pm, "2-טיוטה-לעריכה-מחשב");
         await view(pm, 390, 844, 2, true); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await shot(pm, "m6-טיוטה-נייד", { fullPage: true });
         await view(pm, 1440, 900, 2, false); await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();

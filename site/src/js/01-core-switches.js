@@ -580,8 +580,8 @@
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
     // עוזר AI in the side bar (Moshe 24.11.2026, the site review, item 7: "ניצוץ"): four rays, and a small spark beside them
-    // ספריית הבירורים (Moshe 20.12.2026): three books standing on a shelf, one thin line
-    shelf: "M3.5 20.5h17M5.5 20.5v-12h3.4v12M10.3 20.5v-16h3.4v16M15.2 20.5v-10h3.3v10",
+    // ספריית הבירורים (Moshe 20.12.2026): three books on a shelf, the last one leaning, one thin line
+    shelf: "M3.5 20.5h17M3.8 20.5v-11h3.1v11M8.2 20.5v-15h3.1v15M14.2 20.3l3-.8-2.6-9.6-3 .8z",
     spark: "M12 4c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7zM19 3v3.4M17.3 4.7h3.4",
     wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",

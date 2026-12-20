@@ -186,10 +186,12 @@
   }
 
   // ---------- the shelf ----------
+  // the discussion's title is shown under a question only when it says something else
+  function beiSame(d) { var a = String(d.title || "").replace(/[?؟\s]+$/, "").trim(), b = String(d.question || "").replace(/[?؟\s]+$/, "").trim(); return a === b; }
   function beiEntryRow(row) {
     var d = row.data;
     return h("li", null, h("button", { class: "bei-row", type: "button", onclick: function () { BEI.open = row.thread_id; renderMain(); toTop(); } },
-      h("span", { class: "bei-rq", text: d.question }), h("span", { class: "bei-rm", text: [d.title, beiWhen(row.approved_at)].filter(Boolean).join(" · ") })));
+      h("span", { class: "bei-rq", text: d.question }), h("span", { class: "bei-rm", text: [beiSame(d) ? "" : d.title, beiWhen(row.approved_at)].filter(Boolean).join(" · ") })));
   }
   function beiSection(dom, rows, bare) {
     return h("section", { class: "bei-dom" + (bare ? " bare" : "") },
@@ -231,7 +233,7 @@
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { BEI.open = null; renderMain(); toTop(); } }, "לספריית הבירורים")),
       h("span", { class: "bei-kicker", text: dom.name }),
       h("h2", { class: "bei-title", text: d.question }),
-      h("p", { class: "bei-from", text: "מתוך הדיון ״" + d.title + "״" + (row.approved_at ? " · סוכם ב" + beiWhen(row.approved_at) : "") }),
+      h("p", { class: "bei-from", text: (beiSame(d) ? "" : "מתוך הדיון ״" + d.title + "״ · ") + (row.approved_at ? "סוכם ב" + beiWhen(row.approved_at) : "") }),
       h("h3", { class: "bei-h", text: "השיטות שנאמרו" }),
       h("ol", { class: "bei-meths" }, (d.methods || []).map(function (m) { return h("li", null, h("b", { text: m.name }), h("p", { text: m.text })); })),
       (d.sources || []).length ? h("div", null, h("h3", { class: "bei-h", text: "מקורות שהוזכרו בדיון" }),

@@ -5,11 +5,11 @@
 .bei-link:hover, .bei-link:focus-visible { text-decoration-color: var(--accent); }
 
 /* inside the discussion: the offer, the draft and its editor stand on the page with one gold line at their start; and the quiet line where a summary exists */
-.bei-box { margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
+.bei-box { max-width: 72ch; margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
 .bei-q { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.55; color: var(--ink); }
 .bei-note { margin: 5px 0 0; font-size: .86rem; line-height: 1.6; color: var(--muted); max-width: 62ch; }
 .bei-warn { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--ink); }
-.bei-act { gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
+.bei-act { justify-content: flex-start; gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
 .bei-line { margin: 4px 0 10px; font-size: .86rem; color: var(--muted); }
 .bei-edit { max-width: 70ch; }
 .bei-field { display: block; margin: 12px 0 0; }
