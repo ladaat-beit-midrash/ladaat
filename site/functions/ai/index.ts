@@ -2181,15 +2181,21 @@ Deno.serve(async (req) => {
           if (ts) { cr = { material: ts.material, links: ts.links }; twoNote = ts.note; dbgQ += " | שני צדדים: " + two.a + " [" + ts.found[0].join("; ") + "] / " + two.b + " [" + ts.found[1].join("; ") + "]"; }
         }
         if (cr.material) {
-          try {
+          // (ספרינט 20.12, סבב 3) a central place was read and the writer said "לא מצאתי" or failed (the light model after a 429): one more try, and then
+          // the modest answer from what was read (conceptModest), never "no source" over places that were read
+          for (let attempt = 0; attempt < (cc.material ? 2 : 1); attempt++) try {
             const r = await PROVIDERS.gemini(turns, sys.replace(TRIAGE_NOTE, "") + "\n\nלפניך מקומות שנמצאו בספרים לשאלת החבר. ענה רק מתוכם, ובכל משפט שם המקום לידו, בלי ״[1]״.\n" +
               "• מקום שאינו מדבר על השאלה עצמה, אל תביא אותו, גם אם מופיעה בו אותה מילה. אם אף מקום אינו עונה, החזר רק ״לא מצאתי״.\n" +
               "• כשהמקומות חלוקים, כתוב שורה לכל שיטה, ״• לפי [מקום]: ״[ציטוט קצר]״״, ואל תכריע. שיטה אחת לבדה אינה ״התשובה״.\n" +
               "• כששואלים מה סבר אדם מסוים, והוא אינו מוזכר במקומות, פתח ב: ״לא מצאתי בדברי [שם] במה שקראתי. מה שמצאתי:״, ואחריו השיטות." + twoNote + "\n\n" + cr.material, false, { ...b, gate, writer: true });
             const t = dropFalseFix(String(r.text || "").trim());
             a = { text: a?.text || "", tin: (a?.tin || 0) + r.tin, tout: (a?.tout || 0) + r.tout };
-            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; }
+            if (t && !/^לא מצאתי/.test(t)) { a = { ...a, text: t + "\n\nמה שקראתי:\n" + cr.links }; readMat = cr.material; break; }
           } catch (e) { console.error("concept", (e as Error)?.message); }
+          if (!readMat && cc.material && !twoNote && !quoteAsk) {
+            const modest = conceptModest(cc.material, CONCEPT_CENTRAL.find(([re]) => re.test(String(dbgQ + " " + mineText).replace(/[֑-ׇ"״'׳]/g, "")))?.[2]);
+            if (modest) { a = { text: modest + "\n\nמה שקראתי:\n" + cc.links, tin: a?.tin || 0, tout: a?.tout || 0 }; readMat = cc.material; console.log("concept modest answer"); }
+          }
         }
         // nothing read: the router's own words, without any place, book or quote in them (״מקורות״, 29.11.2026: "שבת קב עמוד א" from memory, wrong,
         // after "בלי מקור"); a sentence that names one leaves, and if nothing is left, only the honest words
@@ -4113,6 +4119,26 @@ async function readTwoSides(admin: any, auth: string, two: { a: string; b: strin
   if (!all.length) return null;
   return { material: all.map((y) => "מקום: " + y.he + "\n" + y.text).join("\n\n"), links: all.map((y) => y.link).join("\n"), note: twoSidesNote(two, found), found };
 }
+// CONCEPT_MODEST_BEGIN (ספרינט 20.12, סבב 3; the unit test site/tools/staging/concept-modest-test.js runs this very block)
+// the modest answer from the central places that were read, when the writer found nothing in them: a line for each place, its name and a short quote, as it
+// is written, from the paragraph that holds the subject's words (the third item of the table's row); no interpretation of ours
+function conceptModest(material: string, re?: RegExp): string {
+  const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
+  const lines: string[] = [];
+  for (const blk of String(material || "").split(/\n\n(?=מקום: )/)) {
+    const m = blk.match(/^מקום: ([^\n]+)\n([\s\S]+)$/); if (!m) continue;
+    const paras = m[2].split("\n").map((x) => x.trim()).filter(Boolean); if (!paras.length) continue;
+    const para = (re && paras.find((x: string) => re.test(plain(x)))) || paras[0];
+    const at = re ? plain(para).search(re) : -1;
+    // a window of about 25 words around the subject's word, cut at word borders, from the paragraph's own words
+    const words = para.split(/\s+/); let from = 0;
+    if (at > 0) { let n = 0; for (let i = 0; i < words.length; i++) { n += plain(words[i]).length + 1; if (n > at) { from = Math.max(0, i - 8); break; } } }
+    const q = words.slice(from, from + 25).join(" ").replace(/\s+$/, "");
+    if (q.split(" ").length >= 3) lines.push("• " + m[1].replace(/[\[\]]/g, "") + ": ״" + q + (from + 25 < words.length ? "…" : "") + "״");
+  }
+  return lines.length ? "מצאתי את המקומות המרכזיים בעניין:\n" + lines.join("\n") : "";
+}
+// CONCEPT_MODEST_END
 async function conceptCentral(admin: any, q: string): Promise<{ material: string; links: string }> {
   const plain = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״'׳]/g, "");
   const row = CONCEPT_CENTRAL.find(([re]) => re.test(plain(q)));
