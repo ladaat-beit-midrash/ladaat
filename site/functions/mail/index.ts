@@ -213,7 +213,7 @@ function invitation(inv: Invite) {
 // so a plain reply goes to the site's own address (From) and the mail bridge finds the discussion and the member by In-Reply-To / References (bridge_reply_token) ----
 type BridgePost = { id?: string; by: string; text: string; at: string };
 type BridgeRow = { member_id: string; email: string; name: string; prev: string; space_id: string; space_name: string; space_kind: string;
-  thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[] };
+  thread_id: string | null; thread_title: string | null; token: string; posts: BridgePost[]; mk?: Record<string, string> };
 // a post's writing marks (## heading, **bold**, __underline__, *italic*, ||hidden||, [word](link), {{word|note}}, "> " quotes, list dashes) are not shown raw in mail
 const plain = (t: string) => String(t ?? "")
   .replace(/^[ \t]*#{1,6}[ \t]+/gm, "").replace(/^[ \t]*>[ \t]?/gm, "").replace(/^[ \t]*[•-][ \t]+/gm, "")
@@ -242,13 +242,20 @@ function bridgeLetters(r: BridgeRow) {
   const { subject, inReplyTo, references } = bridgeThread(r);
   const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
   const body = (t: string) => esc(t).replace(/\r?\n/g, "<br>");
+  // update-286: under each message (under its last part, when it is cut), one quiet line of marks, each a link to the confirm page. No gold, no button look: small, muted, like the line above it
+  const set = r.space_kind === "chat" ? MARKS_OF_CHAT : MARKS_OF_FORUM;
+  const tk = (u: { id?: string; more: boolean }) => (u.id && !u.more && r.mk && r.mk[u.id]) || "";
+  const marksHtml = (u: BridgeUnit) => { const t = tk(u); return !t ? "" : `<p style="margin:6px 0 0;font-family:${SANS};font-size:13px;line-height:2.1;color:${C.muted};text-align:right;">סימון: `
+    + set.map((m) => `<a href="${esc(markUrl(t, MARKS.indexOf(m) + 1))}" style="display:inline-block;margin:0 0 0 6px;padding:0 4px;color:${C.muted};text-decoration:none;white-space:nowrap;">${m} ${esc(MARK_NAMES[m])}</a>`).join(" ") + `</p>`; };
+  const marksText = (u: BridgeUnit) => { const t = tk(u); return !t ? "" : "סימון ההודעה (נפתח דף אישור קצר):\n" + set.map((m) => `${MARK_NAMES[m]}: ${markUrl(t, MARKS.indexOf(m) + 1)}`).join("\n") + "\n"; };
+  const anyMarks = !!(r.mk && Object.keys(r.mk).length);
   const row = (u: BridgeUnit) => `<div style="margin:0 0 18px;padding:0 14px 0 0;border-right:2px solid ${C.line};">
 <p style="margin:0 0 4px;font-family:${SANS};font-size:13px;color:${C.muted};text-align:right;"><b style="color:${C.accent};">${esc(u.by)}</b> · ${esc(stamp(u.at))}${u.cont ? " · המשך" : ""}</p>
 <p style="margin:0;font-family:${SANS};font-size:16px;line-height:1.75;color:${C.ink};text-align:right;">${body(u.text)}</p>`
-    + (u.more ? `<p style="margin:6px 0 0;font-family:${SANS};font-size:14px;color:${C.muted};text-align:right;">ההודעה ממשיכה בחלק הבא.</p>` : "") + `</div>`;
+    + (u.more ? `<p style="margin:6px 0 0;font-family:${SANS};font-size:14px;color:${C.muted};text-align:right;">ההודעה ממשיכה בחלק הבא.</p>` : "") + marksHtml(u) + `</div>`;
   const partHead = (i: number, n: number) => n > 1 ? para(`חלק ${i} מתוך ${n}`, C.muted) : "";
   const frame = (rows: string, head: string) => page(para(esc(intro)) + head + rows
-    + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום. לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.", C.muted) + button(SITE, "לכניסה לבית המדרש"),
+    + para("כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך, באותו מקום." + (anyMarks ? " לסימון הודעה, אפשר ללחוץ על אחד הסימונים שמתחתיה." : ""), C.muted) + button(SITE, "לכניסה לבית המדרש"),
     "המייל נשלח לפי הגדרת הנהלת בית המדרש. תוכן שיחות פרטיות מגיע לתיבת המייל שלך. כל מי שיש לו גישה לתיבה הזאת יכול לקרוא אותו.");
   // the room a part leaves for posts, measured with the longest part heading it could carry
   const room = PART_BYTES - bytes(frame("", partHead(999, 999)));
@@ -288,8 +295,8 @@ function bridgeLetters(r: BridgeRow) {
   return parts.map((list, i) => {
     const html = frame(list.map(row).join(""), partHead(i + 1, n));
     const text = [intro, ...(n > 1 ? [`חלק ${i + 1} מתוך ${n}`] : []), "",
-      ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}`),
-      "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", "לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.", SITE].join("\n");
+      ...list.map((u) => `${u.by} · ${stamp(u.at)}${u.cont ? " · המשך" : ""}\n${u.text}\n${u.more ? "(ההודעה ממשיכה בחלק הבא)\n" : ""}${marksText(u)}`),
+      "כדי להשיב, אפשר פשוט להשיב למייל הזה. התשובה תתפרסם באתר בשמך.", ...(anyMarks ? ["לסימון הודעה, אפשר ללחוץ על אחד הסימונים שמתחתיה."] : []), SITE].join("\n");
     // update-282: every mail has its own Message-ID, kept with the posts it carries (bridge_mails), so a mark can be an emoji reaction to the right mail
     // and a reaction in Gmail can be tied to the right post. The extra fields (ids, place) are not sent; mode "bridge" records them after the send.
     // update-283: no replyTo on purpose (a mail with one cannot be reacted to with an emoji in Gmail); a reply is tied to its place by In-Reply-To
@@ -450,6 +457,49 @@ async function personal<T extends { html: string; text: string }>(mail: T, membe
   return { ...mail, html: mail.html.replace(SITE_LINK, to), text: mail.text.replace(SITE_LINK, to) };
 }
 
+// <mark-link> update-286: the mark buttons under each message of a bridge mail. A button is a link to the site's own small page (mark.html) that carries a token for ONE member
+// and ONE message, signed with the same secret (HMAC-SHA256, 128 bits kept) but another purpose, so it can never be used as a sign-in link and a sign-in link can never mark.
+// 37 bytes (version, member, message, expiry 60 days on) + 16 bytes of signature, in base64url: 71 characters. The emoji is not in the token (the member may choose any of his marks);
+// it is the link's own number (e = 1..9, MARKS). Opening the link writes nothing: the page asks for one click, and only that POST (mode "mark") is checked and written (bridge_mark_link).
+const MARKS = ["👍", "🙏", "💡", "❤️", "😮", "💪", "😊", "😢", "🤝"];   // the link's e = the place here + 1; the nine marks of the site
+const MARK_NAMES: Record<string, string> = { "👍": "לייק", "🙏": "יישר כח", "💡": "חידוש", "❤️": "מסכים", "😮": "צריך עיון", "💪": "בריונות", "😊": "חיוך", "😢": "עצוב", "🤝": "ישר-כוח" };
+const MARKS_OF_FORUM = ["👍", "🙏", "💡", "❤️", "😮", "💪"], MARKS_OF_CHAT = ["👍", "💪", "😊", "😮", "😢", "🤝"];   // the sets the site shows in a forum and in a chat
+const MARK_DAYS = 60, UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuidBytes = (u: string) => Uint8Array.from(u.replace(/-/g, "").match(/../g)!.map((h) => parseInt(h, 16)));
+const bytesUuid = (b: Uint8Array) => { const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join(""); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+async function markMac(body: Uint8Array) {
+  linkKey = linkKey || await crypto.subtle.importKey("raw", enc.encode(LINK_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  const all = new Uint8Array(5 + body.length); all.set(enc.encode("mark|")); all.set(body, 5);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", linkKey, all)).slice(0, 16);
+}
+async function markToken(member: string, post: string, secs = MARK_DAYS * 86400) {
+  if (!LINK_SECRET || !UUID_RE.test(member) || !UUID_RE.test(post)) return "";
+  const b = new Uint8Array(37); b[0] = 2; b.set(uuidBytes(member), 1); b.set(uuidBytes(post), 17);
+  new DataView(b.buffer).setUint32(33, Math.floor(Date.now() / 1000) + secs);
+  const out = new Uint8Array(53); out.set(b); out.set(await markMac(b), 37);
+  return b64u(out);
+}
+// the member and the message it names, or null: a bad signature, an old token, another purpose
+async function checkMarkToken(t: string) {
+  if (!LINK_SECRET || typeof t !== "string" || !/^[A-Za-z0-9_-]{71}$/.test(t)) return null;
+  let all: Uint8Array;
+  try { all = unb64u(t); } catch { return null; }
+  if (all.length !== 53 || all[0] !== 2) return null;
+  const b = all.slice(0, 37), mac = await markMac(b);
+  let diff = 0; for (let i = 0; i < 16; i++) diff |= mac[i] ^ all[37 + i];
+  if (diff) return null;
+  if (new DataView(b.buffer).getUint32(33) <= Date.now() / 1000) return null;
+  return { member: bytesUuid(b.slice(1, 17)), post: bytesUuid(b.slice(17, 33)) };
+}
+// the links of one bridge row: a token per message, kept in row.mk (message id -> token). No secret, or an old row without message ids: no buttons, and the mail goes out as before
+async function markTokens(r: { member_id: string; posts: { id?: string }[] }) {
+  const mk: Record<string, string> = {};
+  for (const p of r.posts) if (p.id && !mk[p.id]) { const t = await markToken(r.member_id, p.id); if (t) mk[p.id] = t; }
+  return mk;
+}
+const markUrl = (t: string, e: number) => SITE + "mark.html?t=" + t + "&e=" + e;
+// </mark-link>
+
 // a call to the AI function, server to server, with the service key (only the functions hold it); null when it fails
 async function askAI(payload: unknown): Promise<Record<string, unknown> | null> {
   try {
@@ -506,6 +556,19 @@ Deno.serve(async (req) => {
     const { data: link, error: le } = await sb0.auth.admin.generateLink({ type: "magiclink", email: prof.email });
     if (le || !link?.properties?.hashed_token) { console.error("login link", le?.message || "no token"); return reply({ ok: false }); }
     return reply({ ok: true, member, token_hash: link.properties.hashed_token });
+  }
+  // update-286: one click on a mark button of a bridge mail (the confirm page, mark.html, posts here). The token names the member and the message and is checked first; nothing is
+  // written without it. Never a sign-in: the answer holds no session, only whether it was marked and the message's id (for the page's link back). The reasons stay in the bridge log.
+  if (mode === "mark") {
+    const b = body as { t?: string; e?: number };
+    const tk = await checkMarkToken(String(b.t || "")), ei = Number(b.e);   // a whole number only: 1.5 is no mark
+    if (!tk || !Number.isInteger(ei) || ei < 1 || ei > MARKS.length) return reply({ ok: false, code: "bad" });
+    const { data, error } = await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).rpc("bridge_mark_link", { m_id: tk.member, p_id: tk.post, em_in: MARKS[ei - 1] });
+    if (error) { console.error("mark", error.message); return reply({ ok: false, code: "error" }); }
+    const d = (data || {}) as { ok?: boolean; reason?: string; post?: string };
+    if (d.ok) return reply({ ok: true, code: "done", post: d.post });
+    const code = d.reason === "כבר מסומן" ? "already" : d.reason === "יותר מדי סימונים" ? "limit" : d.reason === "שבת וחג" ? "quiet" : "closed";
+    return reply({ ok: false, code, ...(code === "already" && d.post ? { post: d.post } : {}) });
   }
   // the personal paragraphs of the weekly mail (update-77), a few each run: the database names the members whose time slot came,
   // and the AI function writes them one by one on the free model. It sends no mail.
@@ -723,7 +786,7 @@ Deno.serve(async (req) => {
     const rows = (data || []) as BridgeRow[];
     // a place's posts may need several emails (parts); "of" says which row each email came from
     const mails: ReturnType<typeof bridgeLetters> = [], of: number[] = [];
-    for (let i = 0; i < rows.length; i++) for (const m of bridgeLetters(rows[i])) { mails.push(await personal(m, rows[i].member_id)); of.push(i); }
+    for (let i = 0; i < rows.length; i++) { rows[i].mk = await markTokens(rows[i]); for (const m of bridgeLetters(rows[i])) { mails.push(await personal(m, rows[i].member_id)); of.push(i); } }
     // bridge_claim counted one email per place: the extra parts are added to the day's count (update-75; quietly skipped without it)
     if (mails.length > rows.length) { const x = await sb.rpc("bridge_count_more", { key: body.key || "", n: mails.length - rows.length }); if (x.error) console.error("bridge_count_more", x.error.message); }
     const bad = await deliver(mails);

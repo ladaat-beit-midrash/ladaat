@@ -813,6 +813,37 @@ const T285 = {
   },
 };
 
+// update-286: bridge_mark_link, the one function behind the mark buttons of a bridge mail. The behaviour with real rows is site/tools/staging/bridge-link-mark-test.js.
+const SIG286 = "public.bridge_mark_link(uuid,uuid,text,boolean)";
+const T286 = {
+  "הפונקציה קיימת": async () => {
+    const [x] = await sql(STAGING, `select to_regprocedure('${SIG286}') is not null a`);
+    return x.a || JSON.stringify(x);
+  },
+  "רק לשרת: חבר מחובר ואורח לא מריצים אותה": async () => {
+    const [x] = await sql(STAGING, `select has_function_privilege('authenticated', '${SIG286}', 'execute') a, has_function_privilege('anon', '${SIG286}', 'execute') b, has_function_privilege('service_role', '${SIG286}', 'execute') c`);
+    return (!x.a && !x.b && x.c) || JSON.stringify(x);
+  },
+  "חבר מחובר מקבל שגיאת הרשאה, גם על חבר והודעה אמיתיים": async () => {
+    const [pst] = await sql(STAGING, `select id from posts where author <> '${B}' and not deleted and hidden_at is null limit 1`);
+    const r = await as(B, `select public.bridge_mark_link('${B}', '${pst.id}', '👍', true)`, "select 1");
+    return (r.error && /permission denied/.test(r.error)) || JSON.stringify(r);
+  },
+  "מזהים שלא קיימים: ״unknown״, בלי שורה ביומן הגשר": async () => {
+    const r = await as(null, `create temp table r on commit drop as select public.bridge_mark_link('00000000-0000-4000-8000-0000000286aa', '00000000-0000-4000-8000-0000000286bb', '👍') j`,
+      "select j->>'reason' reason, (select count(*)::int from bridge_events where reason like 'סימון מקישור%' and at = now()) e from r");
+    const x = one(r);
+    return (x.reason === "unknown" && x.e === 0) || JSON.stringify(r);
+  },
+  "הודעה שלא נשלחה לחבר במייל גשר: מסורבת, ונרשמת ביומן": async () => {
+    const [pst] = await sql(STAGING, `select p.id from posts p where p.author <> '${B}' and not p.deleted and p.hidden_at is null and not exists (select 1 from bridge_mails b where b.member_id = '${B}' and p.id = any(b.post_ids)) limit 1`);
+    const r = await as(null, `create temp table r on commit drop as select public.bridge_mark_link('${B}', '${pst.id}', '👍') j`,
+      "select j->>'reason' reason, (select count(*)::int from bridge_events where reason = 'סימון מקישור: ההודעה לא נשלחה לחבר במייל גשר' and at = now()) e, (select count(*)::int from reactions where post_id = (select id from posts where id = '" + pst.id + "') and member_id = '" + B + "' and emoji = '👍' and created_at = now()) w from r");
+    const x = one(r);
+    return (x.reason === "ההודעה לא נשלחה לחבר במייל גשר" && x.e === 1 && x.w === 0) || JSON.stringify(r);
+  },
+};
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -1150,6 +1181,17 @@ async function reapplyAll(label) {
     await sql(STAGING, file("update-285.sql")); await sql(STAGING, file("update-285.sql"));
     console.log("update-285 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T285);
+  }
+  else if (which === "286") {
+    await sql(STAGING, file("update-286.sql"));
+    console.log("update-286 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T286);
+    await sql(STAGING, file("update-286-revert.sql"));
+    const [gone] = await sql(STAGING, `select to_regprocedure('${SIG286}') is not null a`);
+    if (gone.a) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את bridge_mark_link"); } else console.log("עובר  קובץ ההחזרה הסיר את bridge_mark_link");
+    await sql(STAGING, file("update-286.sql")); await sql(STAGING, file("update-286.sql"));
+    console.log("update-286 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T286);
   }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),

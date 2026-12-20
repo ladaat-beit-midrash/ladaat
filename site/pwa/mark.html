@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<title>סימון הודעה · לדעת</title>
+<style>
+/* update-286: the page a mark button in a bridge mail opens. Opening it writes nothing (mail programs open links by themselves); only the one button does. */
+:root { --ink: #14202b; --muted: #55636d; --blue: #23405e; --blue-deep: #1b3350; --line: #d3dde1; --paper: #ffffff; }
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--paper); font: 16px/1.75 Assistant, "Segoe UI", Heebo, Arial, sans-serif; -webkit-text-size-adjust: 100%; }
+main { max-width: 440px; margin: 0 auto; padding: 56px 16px 40px; text-align: right; }
+.brand { margin: 0 0 28px; padding: 0 0 14px; border-bottom: 1px solid var(--line); font: 700 22px/1.2 "Frank Ruhl Libre", "David Libre", David, "Times New Roman", serif; color: var(--blue); }
+h1 { margin: 0 0 10px; font: 700 22px/1.45 "Frank Ruhl Libre", "David Libre", David, "Times New Roman", serif; color: var(--ink); }
+p { margin: 0 0 20px; color: var(--muted); }
+.mark { white-space: nowrap; }
+button.go { display: inline-block; min-width: 150px; min-height: 44px; padding: 8px 26px; border: 0; border-radius: 6px; background: var(--blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: background .2s ease; }
+button.go:hover { background: var(--blue-deep); }
+button.go:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button.go[disabled] { opacity: .65; cursor: default; }
+a { color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+#out { min-height: 1.75em; }
+.later { margin-top: 28px; font-size: 14px; }
+noscript p { color: var(--ink); }
+@media (prefers-reduced-motion: reduce) { button.go { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand" aria-hidden="true">לדעת</p>
+  <h1 id="head">סימון הודעה</h1>
+  <p id="sub">אפשר לאשר את הסימון כאן, והוא יירשם באתר בשמך.</p>
+  <div id="out" role="status" aria-live="polite"></div>
+  <p><button id="go" class="go" type="button" hidden>אישור הסימון</button></p>
+  <noscript><p>כדי לאשר את הסימון צריך להפעיל JavaScript בדפדפן. אפשר גם להיכנס לאתר ולסמן שם.</p></noscript>
+  <p class="later" id="site"><a href="./">לבית המדרש</a></p>
+</main>
+<script src="config.js"></script>
+<script>
+(function () {
+  // the nine marks of the site, in the order the mail's link numbers them (e = 1..9); the function (mail, mode "mark") holds the same list
+  var MARKS = [["👍", "לייק"], ["🙏", "יישר כח"], ["💡", "חידוש"], ["❤️", "מסכים"], ["😮", "צריך עיון"], ["💪", "בריונות"], ["😊", "חיוך"], ["😢", "עצוב"], ["🤝", "ישר-כוח"]];
+  var q = new URLSearchParams(location.search), t = q.get("t") || "", e = parseInt(q.get("e"), 10);
+  var $ = function (id) { return document.getElementById(id); };
+  var head = $("head"), sub = $("sub"), out = $("out"), go = $("go"), cfg = window.LADAAT_CONFIG || {};
+  function say(text) { out.textContent = text; }
+  function toMessage(post) {
+    if (!/^[A-Za-z0-9._~-]{1,64}$/.test(post || "")) return;
+    var a = document.createElement("a");
+    a.href = "./#m-" + post; a.textContent = "לצפייה בהודעה באתר";
+    var p = document.createElement("p"); p.appendChild(a); out.appendChild(p);
+  }
+  if (!/^[A-Za-z0-9_-]{71}$/.test(t) || !(e >= 1 && e <= MARKS.length) || !cfg.supabaseUrl) {
+    head.textContent = "הקישור אינו שלם";
+    sub.textContent = "אפשר להיכנס לאתר, לפתוח את ההודעה ולסמן שם.";
+    return;
+  }
+  var m = MARKS[e - 1];
+  head.textContent = "לסמן ״" + m[1] + "״ על ההודעה?";
+  var sym = document.createElement("span"); sym.className = "mark"; sym.textContent = " " + m[0];
+  head.appendChild(sym);
+  go.hidden = false;
+  go.addEventListener("click", function () {
+    go.disabled = true; say("רושם את הסימון…");
+    var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 20000);
+    fetch(cfg.supabaseUrl + "/functions/v1/mail", { method: "POST", signal: ctl.signal,
+      headers: { "Content-Type": "application/json", apikey: cfg.supabaseKey, Authorization: "Bearer " + cfg.supabaseKey },
+      body: JSON.stringify({ mode: "mark", t: t, e: e }) })
+      .then(function (r) { return r.json().catch(function () { return { code: "error" }; }); })
+      .then(function (j) {
+        clearTimeout(timer);
+        var code = (j && j.code) || "error";
+        if (j && j.ok) {
+          head.textContent = "הסימון נרשם"; sub.textContent = "הוא מופיע באתר בשמך, והכותב יקבל על כך הודעה.";
+          go.hidden = true; say(""); toMessage(j.post); return;
+        }
+        if (code === "already") {
+          head.textContent = "כבר סימנת"; sub.textContent = "ההודעה הזאת כבר מסומנת אצלך בסימון הזה.";
+          go.hidden = true; say(""); toMessage(j.post); return;
+        }
+        var words = {
+          bad: "הקישור כבר לא בתוקף. אפשר להיכנס לאתר ולסמן שם.",
+          closed: "אי אפשר לסמן את ההודעה הזאת מהקישור. אפשר להיכנס לאתר ולבדוק שם.",
+          quiet: "בשבת ובחג הגשר שקט, והסימון לא נרשם. אפשר לסמן אחריהם.",
+          limit: "סימנת הרבה הודעות בשעה האחרונה. אפשר לנסות שוב בעוד שעה."
+        };
+        if (words[code]) { head.textContent = "הסימון לא נרשם"; sub.textContent = ""; go.hidden = true; say(words[code]); return; }
+        go.disabled = false; say("הסימון לא נרשם. אפשר לנסות שוב.");
+      }, function () { clearTimeout(timer); go.disabled = false; say("הסימון לא נרשם. אפשר לנסות שוב."); });
+  });
+})();
+</script>
+</body>
+</html>

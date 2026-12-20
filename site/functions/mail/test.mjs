@@ -57,8 +57,8 @@ await t("a member's reply to it (as Gmail writes one) is still matched by mailbr
 });
 // ---- long messages (Moshe, 11.2026): the whole function, loaded with stand-ins for Deno and its imports
 const whole = stripTypeScriptTypes(src.replace(/^import .*$/gm, ''), { mode: 'strip' }).replace('Deno.serve(', '(() => {})(');
-const env = { GMAIL_USER: ME };
-const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, reactionLetter, PART_BYTES };')({ env: { get: (k) => env[k] } }, null, null);
+const env = { GMAIL_USER: ME, LOGIN_LINK_SECRET: 'test-secret-test-secret-test-secret-0123' };
+const fx = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { bridgeLetters, letter, clip, simchaLetter, reactionLetter, PART_BYTES, markToken, checkMarkToken, markTokens, loginToken, checkToken, personal, MARKS };')({ env: { get: (k) => env[k] } }, null, null);
 const bytesOf = (s) => Buffer.byteLength(s, 'utf8');
 const words = (n) => Array.from({ length: n }, (_, i) => 'מילה' + (i % 97)).join(' ');
 const brow = (posts) => ({ member_id: 'm', email: 'moshe@gmail.com', name: 'משה', prev: '2026-11-01', space_id: S, space_name: 'בית המדרש', space_kind: 'forum', thread_id: T, thread_title: 'מהו כבוד התורה', token: TOK, posts });
@@ -116,12 +116,104 @@ await t('bridge: every part, built by nodemailer as sent, keeps In-Reply-To and 
   const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
   for (const m of ms) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.equal(hd.has('reply-to'), false); assert.ok(!hd.get('from')[0].includes('+')); }
 });
-await t('bridge: the footer tells how to mark a post by an emoji reply (update-284), in the html and in the text of every part', async () => {
-  const sentence = 'לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.';
+await t('bridge: the old "reply with one emoji" sentence is gone (it does not work in Gmail); without the buttons the footer has no marking sentence', async () => {
+  const old = 'לסימון הודעה, אפשר לענות באימוג׳י אחד, למשל 👍.';
   const ms = fx.bridgeLetters(brow(Array.from({ length: 40 }, (_, i) => post(700, 'חבר ' + i))));
   assert.ok(ms.length >= 2);
-  for (const m of ms) { assert.ok(m.html.includes(sentence)); assert.ok(m.text.includes(sentence)); assert.ok(m.html.indexOf('כדי להשיב') < m.html.indexOf(sentence)); }
-  assert.ok(fx.bridgeLetters(brow([post(10, 'לוי')]))[0].html.includes(sentence));
+  for (const m of ms) { assert.ok(!m.html.includes(old) && !m.text.includes(old)); assert.ok(!m.html.includes('סימון:') && !m.html.includes('mark.html')); assert.ok(!m.text.includes('לסימון הודעה')); }
+});
+// ---- update-286: the mark buttons under each message
+const M1 = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa', P1 = 'bbbbbbbb-1111-4111-8111-bbbbbbbbbbbb', P2 = 'cccccccc-2222-4222-8222-cccccccccccc';
+const withIds = (n, extra = {}) => ({ ...brow(Array.from({ length: n }, (_, i) => ({ ...post(5, 'חבר ' + i), id: i === 0 ? P1 : i === 1 ? P2 : `dddddddd-${String(i).padStart(4, '0')}-4444-8444-dddddddddddd` }))), member_id: M1, ...extra });
+const tokOf = (url) => new URL(url).searchParams.get('t');
+await t('mark token: round trip, 71 characters, the member and the message it names', async () => {
+  const k = await fx.markToken(M1, P1);
+  assert.match(k, /^[A-Za-z0-9_-]{71}$/);
+  assert.deepEqual(await fx.checkMarkToken(k), { member: M1, post: P1 });
+  assert.notEqual(k, await fx.markToken(M1, P2)); assert.notEqual(k, await fx.markToken('eeeeeeee-1111-4111-8111-eeeeeeeeeeee', P1));
+});
+await t('mark token: a changed byte, an old one, a short or a long one, and a malformed id are all refused', async () => {
+  const k = await fx.markToken(M1, P1);
+  for (let i = 0; i < k.length; i += 5) { const x = k.slice(0, i) + (k[i] === 'A' ? 'B' : 'A') + k.slice(i + 1); assert.equal(await fx.checkMarkToken(x), null, 'position ' + i); }
+  assert.equal(await fx.checkMarkToken(await fx.markToken(M1, P1, -5)), null, 'expired');
+  assert.notEqual(await fx.checkMarkToken(await fx.markToken(M1, P1, 59 * 86400)), null, 'still good 59 days on');
+  const ok60 = await fx.markToken(M1, P1); assert.notEqual(ok60, '');
+  assert.equal(await fx.checkMarkToken(k.slice(1)), null); assert.equal(await fx.checkMarkToken(k + 'A'), null); assert.equal(await fx.checkMarkToken(''), null); assert.equal(await fx.checkMarkToken(null), null);
+  assert.equal(await fx.markToken('not-a-uuid', P1), ''); assert.equal(await fx.markToken(M1, "x'); drop table"), '');
+});
+await t('mark token and sign-in token are not interchangeable: neither opens the other', async () => {
+  const mk = await fx.markToken(M1, P1), login = await fx.loginToken(M1);
+  assert.ok(login && login.includes('.'));
+  assert.equal(await fx.checkToken(mk), null, 'a mark token is no sign-in');
+  assert.equal(await fx.checkMarkToken(login), null, 'a sign-in token marks nothing');
+});
+await t('mark token: a mail signed by another secret is refused', async () => {
+  const other = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { markToken, checkMarkToken };')({ env: { get: (k) => ({ GMAIL_USER: ME, LOGIN_LINK_SECRET: 'another-secret-another-secret-123456' }[k]) } }, null, null);
+  assert.equal(await fx.checkMarkToken(await other.markToken(M1, P1)), null);
+  assert.notEqual(await other.checkMarkToken(await other.markToken(M1, P1)), null);
+});
+await t('bridge buttons: one quiet line of marks under each message, links to mark.html with a token and a number, no sign-in in them', async () => {
+  const r = withIds(3); r.mk = await fx.markTokens(r);
+  assert.equal(Object.keys(r.mk).length, 3);
+  const [m] = fx.bridgeLetters(r);
+  assert.equal((m.html.match(/סימון: /g) || []).length, 3, 'a line under each of the three messages');
+  const urls = [...m.html.matchAll(/href="(https:\/\/[^"]*mark\.html[^"]*)"/g)].map((x) => x[1].replace(/&amp;/g, '&'));
+  assert.equal(urls.length, 18, 'six marks for each message');
+  for (const u of urls) { assert.ok(!/li=/.test(u)); assert.match(new URL(u).searchParams.get('e'), /^[1-9]$/); assert.ok(await fx.checkMarkToken(tokOf(u))); }
+  assert.deepEqual(new Set(urls.map((u) => tokOf(u))), new Set(Object.values(r.mk)));
+  assert.ok(m.html.includes('לסימון הודעה, אפשר ללחוץ על אחד הסימונים שמתחתיה.') && m.text.includes('לסימון הודעה, אפשר ללחוץ על אחד הסימונים שמתחתיה.'));
+  assert.ok(m.html.indexOf('כדי להשיב') < m.html.indexOf('לסימון הודעה, אפשר ללחוץ'));
+  for (const w of ['לייק', 'יישר כח', 'חידוש', 'מסכים', 'צריך עיון', 'בריונות']) assert.ok(m.html.includes(w), w);
+  assert.ok(!m.html.includes('#b08d3c') && !/#a3814c/i.test(m.html), 'no gold');
+  assert.ok(!m.html.includes('😊') && !m.html.includes('🤝'), 'the forum set, not the chat set');
+});
+await t('bridge buttons: a chat shows the chat set; the numbers are the nine marks of the site, in a fixed order', async () => {
+  const r = withIds(1, { space_kind: 'chat', thread_id: null, thread_title: null, space_name: '' }); r.mk = await fx.markTokens(r);
+  const [m] = fx.bridgeLetters(r);
+  for (const e of ['👍', '💪', '😊', '😮', '😢', '🤝']) assert.ok(m.html.includes(e), e);
+  assert.ok(!m.html.includes('🙏') && !m.html.includes('💡'));
+  assert.deepEqual(fx.MARKS, ['👍', '🙏', '💡', '❤️', '😮', '💪', '😊', '😢', '🤝']);
+  const e2 = [...m.html.matchAll(/&e=(\d)"[^>]*>(.) /gu)].map((x) => [x[1], x[2]]);   // number and emoji of each link
+  for (const [n, em] of e2) assert.equal(fx.MARKS[+n - 1].startsWith(em), true);
+});
+await t('bridge buttons: the plain-text part has each mark as a line with its link (nothing but the words and the link)', async () => {
+  const r = withIds(2); r.mk = await fx.markTokens(r);
+  const [m] = fx.bridgeLetters(r);
+  const lines = m.text.split('\n').filter((l) => /mark\.html\?t=/.test(l));
+  assert.equal(lines.length, 12);
+  assert.match(lines[0], /^לייק: https:\/\/\S+\/mark\.html\?t=[A-Za-z0-9_-]{71}&e=1$/);
+  assert.ok(m.text.includes('סימון ההודעה (נפתח דף אישור קצר):'));
+  assert.ok(!/li=/.test(m.text));
+});
+await t('bridge buttons: personal() turns the site links into the member\'s own sign-in, but never touches a mark link', async () => {
+  const r = withIds(2); r.mk = await fx.markTokens(r);
+  const [m] = fx.bridgeLetters(r), p = await fx.personal(m, M1);
+  assert.ok(p.html.includes('?li=') && p.text.includes('?li='), 'the main button is the member\'s own link, as before');
+  const before = [...m.html.matchAll(/mark\.html\?t=[^"]+/g)].map((x) => x[0]), after = [...p.html.matchAll(/mark\.html\?t=[^"]+/g)].map((x) => x[0]);
+  assert.deepEqual(after, before); assert.equal(before.length, 12);
+  assert.ok(!/mark\.html[^"]*li=/.test(p.html) && !/mark\.html\S*li=/.test(p.text));
+});
+await t('bridge buttons: a message cut across parts has its marks once, under its last part; every part stays under Gmail\'s clip after personal()', async () => {
+  const r = { ...brow([{ ...post(30000, 'דוד'), id: P1 }, { ...post(10, 'משה'), id: P2 }]), member_id: M1 }; r.mk = await fx.markTokens(r);
+  const ms = fx.bridgeLetters(r);
+  assert.ok(ms.length >= 2);
+  let withMarks = 0;
+  for (const m of ms) { const p = await fx.personal(m, M1); assert.ok(bytesOf(p.html) < 102 * 1024, 'part size ' + bytesOf(p.html)); withMarks += (m.html.match(/סימון: /g) || []).length; }
+  assert.equal(withMarks, 2, 'one line for each of the two messages, not one per part');
+  const tokenCount = (m) => (m.html.match(new RegExp(r.mk[P1], 'g')) || []).length;
+  assert.equal(ms.reduce((a, m) => a + tokenCount(m), 0), 6, 'the long message\'s six links appear once in all, not once per part');
+});
+await t('bridge buttons: a row with no message ids (an old claim) or no secret gets no buttons and no new sentence', async () => {
+  const r = { ...brow([post(5, 'דוד')]), member_id: M1 }; r.mk = await fx.markTokens(r);
+  assert.deepEqual(r.mk, {});
+  const [m] = fx.bridgeLetters(r); assert.ok(!m.html.includes('mark.html') && !m.html.includes('לסימון הודעה'));
+  const none = new Function('Deno', 'createClient', 'nodemailer', whole + '\nreturn { markTokens, bridgeLetters };')({ env: { get: (k) => ({ GMAIL_USER: ME }[k]) } }, null, null);
+  const r2 = withIds(2); r2.mk = await none.markTokens(r2); assert.deepEqual(r2.mk, {});
+  assert.ok(!none.bridgeLetters(r2)[0].html.includes('mark.html'));
+});
+await t('bridge buttons: every message email, built by nodemailer as sent, still has no Reply-To and keeps its threading', async () => {
+  const r = withIds(3); r.mk = await fx.markTokens(r);
+  for (const m of fx.bridgeLetters(r)) { const hd = head(await build(m)); assert.equal(hd.get('in-reply-to')[0], m.inReplyTo); assert.equal(hd.has('reply-to'), false); }
 });
 await t('react: the reaction mail goes out with no Reply-To, answers the one mail, and carries the reaction part', async () => {
   const r = fx.reactionLetter({ post_id: 'p', reactor: 'a', recipient: 'b', emoji: '👍', msgid: '<bridge.m.1@ladaat.bridge>', subject: 'מהו כבוד התורה · לדעת', email: 'moshe@gmail.com', reactor_name: 'דוד', author_name: 'לוי', snippet: 'שלום' });
