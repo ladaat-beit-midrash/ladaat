@@ -4416,6 +4416,43 @@ h3.disc-head::after { display: none !important; }
   .sp-rows .sp-tile.forum-tile .sp-top .unread-b { grid-area: unread; }
   .sp-rows .sp-tile.forum-tile .sp-meta { grid-area: meta; flex-wrap: wrap; white-space: normal; gap: 2px 10px; }
 }
+/* MOCK (Moshe 20.12.2026): the forums page as square tiles, 2 or 3 in a row (?forumgrid=2 / ?forumgrid=3). One hairline, a soft paper of the page's own blue, the faces
+   at the head, the name large in the display face under one short gold line, the facts at the foot. On the pointer: a small lift and the faces open a little */
+.sp-grid.sp-sq { display: grid; gap: 16px; }
+.sp-grid.sp-sq-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-grid.sp-sq-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sp-sq .sp-row { position: relative; display: flex; }
+.sp-sq-3 .sp-row { aspect-ratio: 1 / 1; }
+.sp-sq-2 .sp-row { aspect-ratio: 6 / 5; }
+.sp-sq .sp-tile.sq-tile { display: flex; flex-direction: column; align-items: stretch; gap: 0; width: 100%; height: 100%; padding: 18px 20px 16px; text-align: start;
+  background: color-mix(in srgb, var(--accent) 4%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 13%, transparent); border-radius: 10px; box-shadow: none;
+  transition: background-color var(--m-base) var(--m-hover), border-color var(--m-base) var(--m-hover), transform var(--m-base) var(--m-out), box-shadow var(--m-base) var(--m-out); }
+.sp-sq .sp-tile.sq-tile:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgb(20 36 58 / .08); }
+.sp-sq .sp-tile.sq-tile:active { transform: scale(.99); transition-duration: var(--m-press); }
+.sq-tile .sq-top { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.sq-tile .sq-top .spacer { flex: 1; }
+.sq-tile .sq-top .tr-people { padding-inline-start: 0; }
+.sq-tile .sq-top .tr-people .av { transition: margin var(--m-base) var(--m-out); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 4%, var(--bg)) !important; }
+.sq-tile:hover .sq-top .tr-people .av { margin-inline-start: -2px; }
+.sq-tile:hover .sq-top .tr-people .av:first-child { margin-inline-start: 0; }
+.sq-tile .sq-top .priv-mark { margin: 0; }
+.sq-tile .sq-top .unread-b { flex: none; }
+.sq-tile .sq-mid { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding-top: 14px; }
+.sq-tile .sq-name { font-family: var(--f-display); font-weight: 700; color: var(--ink); line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  transition: color var(--m-base) var(--m-hover); }
+.sq-tile .sq-name::before { content: ""; display: block; width: 26px; height: 0; border-top: 1.5px solid var(--gilt, #a3814c); margin-bottom: 12px; }
+.sq-tile:hover .sq-name { color: var(--accent); }
+.sp-sq-3 .sq-tile .sq-name { font-size: 1.3rem; -webkit-line-clamp: 3; }
+.sp-sq-2 .sq-tile .sq-name { font-size: 1.6rem; -webkit-line-clamp: 3; }
+.sq-tile .sq-snip { color: var(--muted); font-size: .84rem; line-height: 1.55; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.sq-tile .sq-foot { display: flex; flex-direction: column; gap: 2px; margin-top: 12px; padding-top: 10px; padding-inline-end: 26px; border-top: 1px solid color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--muted); font-size: .76rem; line-height: 1.5; }
+.sp-sq .sp-more-wrap { top: auto; bottom: 8px; inset-inline-end: 8px; transform: none; opacity: 0; transition: opacity var(--m-base) var(--m-hover); }
+.sp-sq .sp-row:hover .sp-more-wrap, .sp-sq .sp-row:focus-within .sp-more-wrap, .sp-sq .sp-more-wrap:has([aria-expanded="true"]) { opacity: 1; }
+.sp-sq .sp-menu { top: auto; bottom: calc(100% + 4px); }
+@media (prefers-reduced-motion: reduce) { .sp-sq .sp-tile.sq-tile, .sq-tile .sq-top .tr-people .av { transition: none; } .sp-sq .sp-tile.sq-tile:hover { transform: none; } }
+@media (max-width: 720px) { .sp-grid.sp-sq-2, .sp-grid.sp-sq-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sp-sq .sp-row { aspect-ratio: auto; min-height: 220px; } }
 .rsvp { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: transparent; box-shadow: none; border-radius: var(--r-s); }
 .tag-btn, .kind-chip, .pin-chip, .ml-add-btn { border: none !important; border-radius: var(--r-pill); color: var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent); }
@@ -9203,6 +9240,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function renderSpaceTiles(kind) {
     var forum = kind === "forum";
+    // MOCK, not for the live site (Moshe 20.12.2026, flag 9f7c7900): the forums page as square tiles, 2 or 3 in a row, behind ?forumgrid=2 / ?forumgrid=3
+    var SQ = forum ? (/[?&]forumgrid=([23])(&|$)/.exec(location.search) || [0, 0])[1] | 0 : 0;
     function lastOf(s) {
       if (!forum) return s.messages.length ? s.messages[s.messages.length - 1].ts : s.created || 0;
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
@@ -9223,6 +9262,19 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
+      if (SQ) {
+        var tsq = threadsOf(s.id), cnt = tsq.length + (tsq.length === 1 ? " דיון" : " דיונים");
+        var sqEl = h("button", { class: "sp-tile forum-tile sq-tile", type: "button", onclick: function () { go(s.id); } },
+          h("span", { class: "sq-top" }, forumFaces(s, 5), h("span", { class: "spacer" }), privMark(s),
+            n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
+          h("span", { class: "sq-mid" },
+            h("span", { class: "sq-name", text: spaceTitle(s) }),
+            h("span", { class: "sq-snip", text: snip })),
+          h("span", { class: "sq-foot" },
+            h("span", { text: [s.circle && !inGroup ? (s.circle === s.id ? "קבוצה" : "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״") : null, s.members.length + " חברים", cnt].filter(Boolean).join(" · ") }),
+            when ? h("span", { text: "פעילות אחרונה " + ago(when) }) : null));
+        return h("div", { class: "sp-row" }, sqEl, !(s.circle && s.circle === s.id) ? forumRowMore(s) : null);
+      }
       var tileEl = h("button", { class: "sp-tile" + (forum ? " forum-tile" : ""), type: "button", onclick: function () { go(s.id); } },
         // a private forum's preview opens with its members, and its quiet lock (Moshe 16.12.2026)
         forum ? h("span", { class: "sp-faceline" }, forumFaces(s, 6), h("span", { class: "spacer" }), privMark(s)) : null,
@@ -9240,13 +9292,13 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       var loose = all.filter(function (s) { return !s.circle; }), groups = {}, order = [];
       all.forEach(function (s) { if (!s.circle) return; if (!groups[s.circle]) { groups[s.circle] = []; order.push(s.circle); } groups[s.circle].push(s); });
       return h("div", { class: "sp-blocks" },
-        loose.length ? h("div", { class: "sp-grid sp-rows" }, loose.map(tile)) : null,
+        loose.length ? h("div", { class: SQ ? "sp-grid sp-sq sp-sq-" + SQ : "sp-grid sp-rows" }, loose.map(tile)) : null,
         order.map(function (c) {
           var xs = groups[c].sort(function (a, b) { return (b.id === c ? 1 : 0) - (a.id === c ? 1 : 0) || lastOf(b) - lastOf(a); }), g = space(c) || xs[0];
           return h("section", { class: "sp-group", "aria-label": "הקבוצה " + (g.name || "") },
             h("div", { class: "sp-group-head" }, h("span", { class: "bell-ic" }, icon("people")), h("h3", { text: g.name || "קבוצה" }),
               h("span", { class: "sp-group-n", text: (g.members || []).length + " חברים" })),
-            h("div", { class: "sp-grid sp-rows" }, xs.map(function (x) { return tile(x, true); })));
+            h("div", { class: SQ ? "sp-grid sp-sq sp-sq-" + SQ : "sp-grid sp-rows" }, xs.map(function (x) { return tile(x, true); })));
         }));
     }
     return h("div", { class: "main" },

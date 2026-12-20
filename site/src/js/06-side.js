@@ -184,6 +184,8 @@
   }
   function renderSpaceTiles(kind) {
     var forum = kind === "forum";
+    // MOCK, not for the live site (Moshe 20.12.2026, flag 9f7c7900): the forums page as square tiles, 2 or 3 in a row, behind ?forumgrid=2 / ?forumgrid=3
+    var SQ = forum ? (/[?&]forumgrid=([23])(&|$)/.exec(location.search) || [0, 0])[1] | 0 : 0;
     function lastOf(s) {
       if (!forum) return s.messages.length ? s.messages[s.messages.length - 1].ts : s.created || 0;
       return threadsOf(s.id).reduce(function (m, t) { return Math.max(m, lastTs(t)); }, s.created || 0);
@@ -204,6 +206,19 @@
         snip = !m ? "אין הודעות עדיין." : (m.author === state.me ? "אני" : m.author === AI ? aiCfg().name : first(m.author)) + ": " + (m.deleted ? "ההודעה נמחקה" : isBlocked(m.author) ? "הודעה מחבר שחסמת" : snippet(m.text || "", 90));
         meta = [others.length > 1 ? s.members.length + " משתתפים" : null, m ? ago(m.ts) : null];
       }
+      if (SQ) {
+        var tsq = threadsOf(s.id), cnt = tsq.length + (tsq.length === 1 ? " דיון" : " דיונים");
+        var sqEl = h("button", { class: "sp-tile forum-tile sq-tile", type: "button", onclick: function () { go(s.id); } },
+          h("span", { class: "sq-top" }, forumFaces(s, 5), h("span", { class: "spacer" }), privMark(s),
+            n ? h("span", { class: "unread-b", title: n + " הודעות שלא נקראו", text: String(n) }) : null),
+          h("span", { class: "sq-mid" },
+            h("span", { class: "sq-name", text: spaceTitle(s) }),
+            h("span", { class: "sq-snip", text: snip })),
+          h("span", { class: "sq-foot" },
+            h("span", { text: [s.circle && !inGroup ? (s.circle === s.id ? "קבוצה" : "בקבוצה ״" + ((circleOf(s) || {}).name || "") + "״") : null, s.members.length + " חברים", cnt].filter(Boolean).join(" · ") }),
+            when ? h("span", { text: "פעילות אחרונה " + ago(when) }) : null));
+        return h("div", { class: "sp-row" }, sqEl, !(s.circle && s.circle === s.id) ? forumRowMore(s) : null);
+      }
       var tileEl = h("button", { class: "sp-tile" + (forum ? " forum-tile" : ""), type: "button", onclick: function () { go(s.id); } },
         // a private forum's preview opens with its members, and its quiet lock (Moshe 16.12.2026)
         forum ? h("span", { class: "sp-faceline" }, forumFaces(s, 6), h("span", { class: "spacer" }), privMark(s)) : null,
@@ -221,13 +236,13 @@
       var loose = all.filter(function (s) { return !s.circle; }), groups = {}, order = [];
       all.forEach(function (s) { if (!s.circle) return; if (!groups[s.circle]) { groups[s.circle] = []; order.push(s.circle); } groups[s.circle].push(s); });
       return h("div", { class: "sp-blocks" },
-        loose.length ? h("div", { class: "sp-grid sp-rows" }, loose.map(tile)) : null,
+        loose.length ? h("div", { class: SQ ? "sp-grid sp-sq sp-sq-" + SQ : "sp-grid sp-rows" }, loose.map(tile)) : null,
         order.map(function (c) {
           var xs = groups[c].sort(function (a, b) { return (b.id === c ? 1 : 0) - (a.id === c ? 1 : 0) || lastOf(b) - lastOf(a); }), g = space(c) || xs[0];
           return h("section", { class: "sp-group", "aria-label": "הקבוצה " + (g.name || "") },
             h("div", { class: "sp-group-head" }, h("span", { class: "bell-ic" }, icon("people")), h("h3", { text: g.name || "קבוצה" }),
               h("span", { class: "sp-group-n", text: (g.members || []).length + " חברים" })),
-            h("div", { class: "sp-grid sp-rows" }, xs.map(function (x) { return tile(x, true); })));
+            h("div", { class: SQ ? "sp-grid sp-sq sp-sq-" + SQ : "sp-grid sp-rows" }, xs.map(function (x) { return tile(x, true); })));
         }));
     }
     return h("div", { class: "main" },
