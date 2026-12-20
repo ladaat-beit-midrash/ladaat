@@ -4023,7 +4023,7 @@ function fixSources(text: string, mat = "", halacha = false): string {
   // 2. only what the body names
   const named = [...body.matchAll(/\(([^()]{2,90})\)/g)].map((m) => srcNorm(m[1])).filter((p) => p.length > 1);
   const nb = srcNorm(body);
-  let kept = links.filter((k) => k.n && (nb.includes(k.n) || named.some((p) => k.n.includes(p) || p.startsWith(k.n))));
+  let kept = links.filter((k) => k.n && ((" " + nb + " ").includes(" " + k.n + " ") || named.some((p) => k.n.includes(p) || p.startsWith(k.n))));
   // (פניות י׳ f98b8f09, 15.12.2026: "מה שקראתי: ספריא, חומת אנך" under "כאן, במה אפשר לעזור?") never a link the body does not name, and, with
   // material read, only a link whose place is in that material: no link left, no heading
   if (mat) kept = kept.filter((k) => segOf(k));
