@@ -84,6 +84,13 @@
   // A tab now remembers the drafts as it last read or wrote them (draftsBase). On each save, and when the other tab writes, a draft this
   // tab did not change since takes the other tab's version; only what this tab itself changed is written over it
   var draftsBase = null;
+  // a reply draft that came back into its box by itself (from the server, from another tab, a message the filter or a failed save returned, or
+  // an old draft a new "השב" was added to) is marked here, and the writing box says so above itself; the first "שליחה" waits until the member
+  // has seen it (UX check 20.12.2026: "an old draft was sent with the reply, and the member never saw it")
+  function draftRestored(k) {
+    var v = ui.drafts && ui.drafts[k];
+    if (/^reply-/.test(k) && v && String(v).trim()) (ui.restored = ui.restored || {})[k] = String(v);
+  }
   function draftsTabMerge() {
     var me = state.me; state.drafts = state.drafts || {};
     var cur = state.drafts[me] = state.drafts[me] || {}, adopted = [];
@@ -136,6 +143,7 @@
     setTimeout(function () {
       var ad = draftsTabMerge();
       ad.forEach(function (k) {
+        draftRestored(k);
         var el = document.getElementById(k), a = document.activeElement;
         if (el && el !== a && !el.contains(a) && "value" in el) el.value = ui.drafts && ui.drafts[k] || "";
       });
@@ -180,19 +188,19 @@
         if (state.me !== me) return;
         if (!rows) { if (tries < 5) draftsMerge(tries + 1); return; }
         state.drafts = state.drafts || {};
-        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false;
+        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false, came = [];
         rows.forEach(function (r) {
           var was = sh[r.key];
           if (was && r.at <= was.at) return;                                   // nothing new on the server for this one
           var localEdited = was ? cur[r.key] !== (was.v == null ? undefined : was.v) : r.key in cur;
           if (localEdited && cur[r.key] !== r.value) return;                    // changed here since: this browser's version goes out
           if (r.value == null) { if (r.key in cur) { delete cur[r.key]; changed = true; } }
-          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; }
+          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; came.push(r.key); }
           sh[r.key] = { v: r.value, at: r.at };
         });
         draftsShadowSave(sh);
         draftsMerge.done = true;
-        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else if (draftsNoKeep()) saveLocal(); else draftsSyncSoon();   // "לא לשמור כאן": what the server holds leaves this browser now
+        if (changed) { ui.drafts = cur; came.forEach(draftRestored); saveLocal(); if (typeof render === "function") render(); } else if (draftsNoKeep()) saveLocal(); else draftsSyncSoon();   // "לא לשמור כאן": what the server holds leaves this browser now
       }, function () { if (tries < 5) draftsMerge(tries + 1); });
     }, tries ? 2000 : 1200);
   }

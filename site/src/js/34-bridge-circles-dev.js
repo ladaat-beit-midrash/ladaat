@@ -98,6 +98,11 @@
     else if (m.kind === "forum") { title = "פורום פרטי חדש"; intro = "בחר את מי להזמין. רק המוזמנים יראו את הפורום ואת השרשורים שבו."; cta = "פתיחת הפורום"; }
     else if (m.kind === "chat") { title = "צ'אט פרטי חדש"; intro = "בחר אדם אחד לשיחה פרטית, או כמה אנשים לקבוצה."; cta = "פתיחת הצ'אט"; }
     else { var core0 = s.circle && !s.sub; title = core0 ? "צירוף חברים לקבוצה" : "הזמנת משתתפים"; intro = (core0 ? "החברים שתצרף יראו מיד את הפורום והצ'אט של " : "המוזמנים יראו מיד את כל התוכן ב") + "\"" + spaceTitle(s) + "\"."; cta = core0 ? "צירוף" : "הזמנה"; }
+    // a private chat, level 1 (the UX check 20.12.2026): only "למי לכתוב?" and one member to pick. The group's name and several members wait
+    // behind one quiet "עוד" (level 2): the name field, "בחירת כולם", and any number of ticks
+    var simple = m.kind === "chat" && !m.group, multi = !simple;
+    var advText = { title: "שיחה עם כמה חברים", intro: "בחר כמה חברים, ואפשר לתת לקבוצה שם.", one: { title: "למי לכתוב?", intro: "בחר חבר, והשיחה נפתחת." } };
+    if (simple) { title = advText.one.title; intro = advText.one.intro; cta = "פתיחת השיחה"; }
     var err = h("div", { class: "err", "aria-live": "polite" });
     var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.group ? (m.kind === "chat" ? "לדוגמה: שיחה על הפרשה" : "לדוגמה: עצות בענייני תשובה") : m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
     var labels = {};
@@ -130,13 +135,18 @@
       var q = findIn.value.trim().toLowerCase();
       Object.keys(labels).forEach(function (id) { labels[id].style.display = !q || user(id).name.toLowerCase().indexOf(q) !== -1 ? "" : "none"; });
     }, onkeydown: function (e) { if (e.key === "Enter") e.preventDefault(); } });
+    // one member at a time while the chat is simple: ticking another takes the first off
+    picks.addEventListener("change", function (e) {
+      if (multi || !e.target.checked) return;
+      [].forEach.call(picks.querySelectorAll("input:checked"), function (i) { if (i !== e.target) i.checked = false; });
+    });
     function submit(e) {
       e.preventDefault();
       var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).filter(function (i) { return !i.parentNode.hidden; }).map(function (i) { return i.value; });
       var name = nameIn ? nameIn.value.trim() : "";
       var married = !!(marriedBox && marriedBox.checked);
       if ((m.kind === "forum" || circle || m.group) && !name) { err.textContent = circle ? "תן לקבוצה שם." : m.kind === "chat" ? "תן לצ'אט שם." : "תן לפורום שם."; return; }
-      if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחר לפחות אדם אחד להזמנה." : "בחר לפחות משתתף אחד."; return; }
+      if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחר לפחות אדם אחד להזמנה." : !multi ? "בחר חבר." : "בחר לפחות משתתף אחד."; return; }
       if (m.kind === "invite") {
         s.members = s.members.concat(chosen);
         var other = circlePartner(s); if (other) other.members = other.members.concat(chosen.filter(function (id) { return other.members.indexOf(id) === -1; }));
@@ -167,17 +177,39 @@
       save(); ui.modal = null; go(ns.id);
       toast(m.kind === "forum" ? "הפורום נפתח" : "הצ'אט נפתח");
     }
+    var h3El = h("h3", { text: title }), introEl = h("p", { text: intro }), submitBtn = h("button", { class: "btn", type: "submit" }, cta);
+    var nameField = nameIn ? h("label", { class: "field", for: "m-name" }, m.group ? (m.kind === "chat" ? "שם הצ'אט" : "שם הפורום") : m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null;
+    var partHead = h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
+      h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
+      h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה"));
+    // level 2: one quiet "עוד", the same idiom as the writing box's (extrasMenu); it opens the name and the choice of several members
+    var moreBtn = null;
+    if (simple) {
+      var paint = function () {
+        if (nameField) nameField.style.display = multi ? "" : "none";
+        partHead.style.display = multi ? "" : "none";
+        h3El.textContent = multi ? advText.title : advText.one.title; introEl.textContent = multi ? advText.intro : advText.one.intro;
+        submitBtn.textContent = multi ? "פתיחת הצ'אט" : "פתיחת השיחה";
+        moreBtn.setAttribute("aria-expanded", multi ? "true" : "false");
+        moreBtn.replaceChildren.apply(moreBtn, [h("span", { class: "more-dots", "aria-hidden": "true", text: "⋯" }), multi ? "חזרה לחבר אחד" : "עוד"].concat(multi ? [] : [h("span", { class: "more-hint", text: "קבוצה עם כמה חברים" })]));
+      };
+      moreBtn = h("button", { class: "more-toggle", type: "button", "aria-expanded": "false", onclick: function () {
+        multi = !multi;
+        if (!multi) { if (nameIn) nameIn.value = ""; [].slice.call(picks.querySelectorAll("input:checked")).slice(1).forEach(function (i) { i.checked = false; }); }
+        paint();
+      } });
+      paint();
+    }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
-      h("h3", { text: title }), h("p", { text: intro }),
-      nameIn ? h("label", { class: "field", for: "m-name" }, m.group ? (m.kind === "chat" ? "שם הצ'אט" : "שם הפורום") : m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
+      h3El, introEl,
+      nameField,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
-      h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
-        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
-        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה")), Object.keys(labels).length > 8 ? findIn : null, picks),
+      h("div", { class: "field" }, partHead, Object.keys(labels).length > 8 ? findIn : null, picks),
+      moreBtn,
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, cta)));
+        submitBtn));
   }
 
   // the owner of a circle sees its members and may take one out; the database takes them out of the forum and the chat together

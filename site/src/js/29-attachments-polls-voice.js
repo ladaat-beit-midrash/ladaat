@@ -1233,10 +1233,14 @@
     return h("div", { class: "vp" }, h("div", { class: "vp-row" }, btn, wave, time, speed, txBtn), box);
   }
 
-  function composerExtras(key, withSources) {
+  function srcToolBtn(key) { return h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור"); }
+  // a file, a recording and a poll: the three that few members reach for (the UX check 20.12.2026); the new-discussion form keeps them behind "עוד"
+  function mediaTools(key) {
     return h("span", { class: "tools-row" },
-      withSources ? h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור") : null,
       attachBtn(key), voiceBtn(key),
       h("button", { class: "act tool-poll", type: "button", onclick: function () { ui.pollOpen[key] = !ui.pollOpen[key]; renderMain(); } }, icon("chart"), "סקר"));
+  }
+  function composerExtras(key, withSources) {
+    return h("span", { class: "tools-row" }, withSources ? srcToolBtn(key) : null, mediaTools(key));
   }
 

@@ -1345,6 +1345,11 @@ div.spoiler.blk.open > .spoil-txt, div.spoiler.blk.closing > .spoil-txt { displa
 .rich-ask input { flex: 1; padding: 5px 8px !important; border-radius: var(--r-s) !important; }
 .md-list { margin: 4px 0; padding-inline-start: 22px; white-space: normal; }
 .draft-note { font-size: .78rem; color: var(--muted); min-height: 1em; }
+/* a draft that came back into the writing box by itself: one quiet line above the box (UX check 20.12.2026), the first "שליחה" waits for it */
+.draft-restored { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; padding: 7px 12px; font-size: .88rem; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 8px; }
+.draft-restored.flash { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .draft-restored { transition: border-color .25s ease; } }
 .ref-link { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: pointer; }
 .ref-link:hover { border-bottom-style: solid; }
 .sefaria { font-family: var(--f-body); font-weight: 600; font-size: .78rem; color: var(--accent); margin-inline-start: 8px; text-decoration: none; border-bottom: 1px dotted var(--accent); }
@@ -4474,6 +4479,9 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
    "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
+/* "פרסום" always in view (the UX check 20.12.2026, 1366x768): the last row of the form sticks to the bottom of the window, on the page's own
+   colour, with one thin line above it (no shadow, no card) */
+html body .publish-page .new-card.pub-flat > .pub-row { position: sticky; bottom: 0; z-index: 5; margin-top: 14px; padding: 10px 0 12px; background: var(--bg); border-top: 1px solid var(--line); }
 /* the tags' suggestion under the writing (item 23; Moshe 24.11.2026): a gentle box that belongs to the writing, the AI sign ✦ in place of a
    dot (no gold dots on the site), a simple warm line, the tags as the site's quiet tags (rule 16א), and two small real buttons, never filled */
 .tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 4px; padding: 10px 14px; font-size: .9rem; color: var(--ink);
@@ -6559,6 +6567,13 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // A tab now remembers the drafts as it last read or wrote them (draftsBase). On each save, and when the other tab writes, a draft this
   // tab did not change since takes the other tab's version; only what this tab itself changed is written over it
   var draftsBase = null;
+  // a reply draft that came back into its box by itself (from the server, from another tab, a message the filter or a failed save returned, or
+  // an old draft a new "השב" was added to) is marked here, and the writing box says so above itself; the first "שליחה" waits until the member
+  // has seen it (UX check 20.12.2026: "an old draft was sent with the reply, and the member never saw it")
+  function draftRestored(k) {
+    var v = ui.drafts && ui.drafts[k];
+    if (/^reply-/.test(k) && v && String(v).trim()) (ui.restored = ui.restored || {})[k] = String(v);
+  }
   function draftsTabMerge() {
     var me = state.me; state.drafts = state.drafts || {};
     var cur = state.drafts[me] = state.drafts[me] || {}, adopted = [];
@@ -6611,6 +6626,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     setTimeout(function () {
       var ad = draftsTabMerge();
       ad.forEach(function (k) {
+        draftRestored(k);
         var el = document.getElementById(k), a = document.activeElement;
         if (el && el !== a && !el.contains(a) && "value" in el) el.value = ui.drafts && ui.drafts[k] || "";
       });
@@ -6655,19 +6671,19 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         if (state.me !== me) return;
         if (!rows) { if (tries < 5) draftsMerge(tries + 1); return; }
         state.drafts = state.drafts || {};
-        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false;
+        var cur = state.drafts[me] = state.drafts[me] || {}, sh = draftsShadow(), changed = false, came = [];
         rows.forEach(function (r) {
           var was = sh[r.key];
           if (was && r.at <= was.at) return;                                   // nothing new on the server for this one
           var localEdited = was ? cur[r.key] !== (was.v == null ? undefined : was.v) : r.key in cur;
           if (localEdited && cur[r.key] !== r.value) return;                    // changed here since: this browser's version goes out
           if (r.value == null) { if (r.key in cur) { delete cur[r.key]; changed = true; } }
-          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; }
+          else if (cur[r.key] !== r.value) { cur[r.key] = r.value; changed = true; came.push(r.key); }
           sh[r.key] = { v: r.value, at: r.at };
         });
         draftsShadowSave(sh);
         draftsMerge.done = true;
-        if (changed) { ui.drafts = cur; saveLocal(); if (typeof render === "function") render(); } else if (draftsNoKeep()) saveLocal(); else draftsSyncSoon();   // "לא לשמור כאן": what the server holds leaves this browser now
+        if (changed) { ui.drafts = cur; came.forEach(draftRestored); saveLocal(); if (typeof render === "function") render(); } else if (draftsNoKeep()) saveLocal(); else draftsSyncSoon();   // "לא לשמור כאן": what the server holds leaves this browser now
       }, function () { if (tries < 5) draftsMerge(tries + 1); });
     }, tries ? 2000 : 1200);
   }
@@ -13936,7 +13952,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
     // the tags wait here (the site review 24.11.2026, item 23), and after the writing a line suggests them by itself (tagAsk, below)
     var moreBlock = extrasMenu("w-" + s.id, [tagsOn ? h("div", { class: "field tags-field", style: "font-weight:600" }, "תגיות", picks) : null, flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
-      weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
+      weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null, h("div", { class: "row media-tools" }, mediaTools(srcKey))], moreHint);
     return h("form", { class: "new-card composer" + (nav ? " pub-flat" : ""), onsubmit: function (e) {
       e.preventDefault();
       var titleEl = document.getElementById(titleId), title = titleEl ? titleEl.value.trim() : "", body = document.getElementById(bodyId).value.trim();
@@ -13995,8 +14011,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
-      h("div", { class: "row" },
-        composerExtras(srcKey, true), pv ? pv.btn : null,
+      // "פרסום" stays in view whatever the height of the page (the UX check 20.12.2026, 1366x768): the row sticks to the bottom of the window
+      h("div", { class: "row pub-row" },
+        srcToolBtn(srcKey), pv ? pv.btn : null,
         h("span", { class: "spacer" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));   // the keys: in "מדריך לאתר" (the site review, item 24)
   }
   // publishing has its own page; buttons elsewhere just lead here
@@ -15910,6 +15927,7 @@ function renderThreadBody(s, t) {
       if (!(sp && sp.kind === "chat" && !sp.public && sp.members.length <= 2)) {
         var dk = "reply-" + key, nm = "@" + user(p.author).name, cur = ui.drafts[dk] || "";
         if (cur.indexOf(nm) === -1) ui.drafts[dk] = nm + " " + cur;
+        if (replyDraftOf(thread(key) || { id: key })) draftRestored(dk);   // an older unsent draft in this box: the box says so before the new reply joins it
       }
     }
     renderMain();
@@ -16563,6 +16581,14 @@ function renderThreadBody(s, t) {
       s = space(s.id) || s; if (t) t = thread(t.id) || t;
       if (!t) keepDm(s.id);
       var box0 = ownBox(), text = box0 ? box0.value.trim() : "";
+      // a draft that came back into the box by itself (03a draftRestored) is read before it goes: the first "שליחה" only points at the note
+      var rsNote = ui.restored && ui.restored[id] && box0 && box0.closest("form") ? box0.closest("form").querySelector(".draft-restored") : null;
+      if (rsNote && text) {
+        delete ui.restored[id];
+        rsNote.classList.remove("flash"); void rsNote.offsetWidth; rsNote.classList.add("flash"); rsNote.scrollIntoView({ block: "nearest" });
+        toast("בתיבה יש טיוטה שחזרה מקודם. קרא אותה, ואז לחץ שליחה שוב.");
+        return;
+      }
       var srcs = ui.src[key] || [];
       if (!text && !srcs.length && !(ui.att[key] || []).length && !ui.poll[key]) return;
       if (attBusy(key)) return;
@@ -16586,7 +16612,7 @@ function renderThreadBody(s, t) {
       tagMails(state, msg, s, t);
       replyNote(state, msg, t ? t.posts : s.messages, s, t);
       if (t) { followNotes(t, msg); autoFollow(t); }
-      delete ui.drafts[id]; delete ui.reply[key];
+      delete ui.drafts[id]; delete ui.reply[key]; if (ui.restored) delete ui.restored[id];
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
       var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
@@ -16669,6 +16695,14 @@ function renderThreadBody(s, t) {
       }
     });
     ta.addEventListener("input", updatePop);
+    // the note over a restored draft: the member sees it, and may keep it or throw it away; writing in the box counts as having read it
+    var reDraw = function () { if (inDock) renderDock(); else renderMain(); };
+    if (ui.restored && ui.restored[id] && !String(ui.drafts[id] || "").trim()) delete ui.restored[id];
+    var restoredNote = ui.restored && ui.restored[id] ? h("div", { class: "draft-restored", role: "status" },
+      h("span", { text: "טיוטה שנשמרה קודם חזרה לתיבה. קרא אותה לפני השליחה." }),
+      h("button", { class: "act", type: "button", onclick: function () { delete ui.restored[id]; reDraw(); } }, "זו הטיוטה שלי"),
+      h("button", { class: "act", type: "button", onclick: function () { delete ui.drafts[id]; delete ui.restored[id]; saveSoon(); reDraw(); } }, "מחיקת הטיוטה")) : null;
+    ta.addEventListener("input", function () { if (ui.restored && ui.restored[id]) { delete ui.restored[id]; if (restoredNote) restoredNote.remove(); } });
     // a chat box grows with what is written in it, up to about six lines, and then scrolls (a long paste is seen before it is sent)
     // a forum reply past about 6,000 letters reads like an article: a quiet line under the box offers to carry it, with its sources, to a new article
     var artHint = t ? h("div", { class: "art-hint", hidden: true }, h("span", { text: "זה נראה כמו מאמר. לפרסם כמאמר?" }),
@@ -16717,6 +16751,7 @@ function renderThreadBody(s, t) {
       attChips(key), t ? pollChip(key) : null,
       t && ui.pollOpen[key] ? pollForm(key) : null,
       t && (ui.aiReq || {})[key] && aiOn(s) ? aiReqForm(s, t, key) : null,
+      restoredNote,
       t ? fmtBar(id) : null,
       h("div", { class: "ta-wrap" }, pop, ta),
       pv ? pv.box : null,
@@ -23305,11 +23340,15 @@ function renderThreadBody(s, t) {
     return h("div", { class: "vp" }, h("div", { class: "vp-row" }, btn, wave, time, speed, txBtn), box);
   }
 
-  function composerExtras(key, withSources) {
+  function srcToolBtn(key) { return h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור"); }
+  // a file, a recording and a poll: the three that few members reach for (the UX check 20.12.2026); the new-discussion form keeps them behind "עוד"
+  function mediaTools(key) {
     return h("span", { class: "tools-row" },
-      withSources ? h("button", { class: "act tool-src", type: "button", onclick: function () { ui.srcOpen[key] = !ui.srcOpen[key]; renderMain(); } }, "＋ הוספת מקור") : null,
       attachBtn(key), voiceBtn(key),
       h("button", { class: "act tool-poll", type: "button", onclick: function () { ui.pollOpen[key] = !ui.pollOpen[key]; renderMain(); } }, icon("chart"), "סקר"));
+  }
+  function composerExtras(key, withSources) {
+    return h("span", { class: "tools-row" }, withSources ? srcToolBtn(key) : null, mediaTools(key));
   }
 
   // ---------- chavruta board ----------
@@ -25239,6 +25278,11 @@ function renderThreadBody(s, t) {
     else if (m.kind === "forum") { title = "פורום פרטי חדש"; intro = "בחר את מי להזמין. רק המוזמנים יראו את הפורום ואת השרשורים שבו."; cta = "פתיחת הפורום"; }
     else if (m.kind === "chat") { title = "צ'אט פרטי חדש"; intro = "בחר אדם אחד לשיחה פרטית, או כמה אנשים לקבוצה."; cta = "פתיחת הצ'אט"; }
     else { var core0 = s.circle && !s.sub; title = core0 ? "צירוף חברים לקבוצה" : "הזמנת משתתפים"; intro = (core0 ? "החברים שתצרף יראו מיד את הפורום והצ'אט של " : "המוזמנים יראו מיד את כל התוכן ב") + "\"" + spaceTitle(s) + "\"."; cta = core0 ? "צירוף" : "הזמנה"; }
+    // a private chat, level 1 (the UX check 20.12.2026): only "למי לכתוב?" and one member to pick. The group's name and several members wait
+    // behind one quiet "עוד" (level 2): the name field, "בחירת כולם", and any number of ticks
+    var simple = m.kind === "chat" && !m.group, multi = !simple;
+    var advText = { title: "שיחה עם כמה חברים", intro: "בחר כמה חברים, ואפשר לתת לקבוצה שם.", one: { title: "למי לכתוב?", intro: "בחר חבר, והשיחה נפתחת." } };
+    if (simple) { title = advText.one.title; intro = advText.one.intro; cta = "פתיחת השיחה"; }
     var err = h("div", { class: "err", "aria-live": "polite" });
     var nameIn = m.kind !== "invite" ? h("input", { id: "m-name", type: "text", placeholder: m.group ? (m.kind === "chat" ? "לדוגמה: שיחה על הפרשה" : "לדוגמה: עצות בענייני תשובה") : m.kind === "chat" ? "שם לקבוצה (לא חובה)" : circle ? "לדוגמה: החברותא של יום שלישי" : "לדוגמה: חבורת לימוד גמרא" }) : null;
     var labels = {};
@@ -25271,13 +25315,18 @@ function renderThreadBody(s, t) {
       var q = findIn.value.trim().toLowerCase();
       Object.keys(labels).forEach(function (id) { labels[id].style.display = !q || user(id).name.toLowerCase().indexOf(q) !== -1 ? "" : "none"; });
     }, onkeydown: function (e) { if (e.key === "Enter") e.preventDefault(); } });
+    // one member at a time while the chat is simple: ticking another takes the first off
+    picks.addEventListener("change", function (e) {
+      if (multi || !e.target.checked) return;
+      [].forEach.call(picks.querySelectorAll("input:checked"), function (i) { if (i !== e.target) i.checked = false; });
+    });
     function submit(e) {
       e.preventDefault();
       var chosen = Array.prototype.slice.call(picks.querySelectorAll("input:checked:not(:disabled)")).filter(function (i) { return !i.parentNode.hidden; }).map(function (i) { return i.value; });
       var name = nameIn ? nameIn.value.trim() : "";
       var married = !!(marriedBox && marriedBox.checked);
       if ((m.kind === "forum" || circle || m.group) && !name) { err.textContent = circle ? "תן לקבוצה שם." : m.kind === "chat" ? "תן לצ'אט שם." : "תן לפורום שם."; return; }
-      if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחר לפחות אדם אחד להזמנה." : "בחר לפחות משתתף אחד."; return; }
+      if (!chosen.length) { err.textContent = m.kind === "invite" ? "בחר לפחות אדם אחד להזמנה." : !multi ? "בחר חבר." : "בחר לפחות משתתף אחד."; return; }
       if (m.kind === "invite") {
         s.members = s.members.concat(chosen);
         var other = circlePartner(s); if (other) other.members = other.members.concat(chosen.filter(function (id) { return other.members.indexOf(id) === -1; }));
@@ -25308,17 +25357,39 @@ function renderThreadBody(s, t) {
       save(); ui.modal = null; go(ns.id);
       toast(m.kind === "forum" ? "הפורום נפתח" : "הצ'אט נפתח");
     }
+    var h3El = h("h3", { text: title }), introEl = h("p", { text: intro }), submitBtn = h("button", { class: "btn", type: "submit" }, cta);
+    var nameField = nameIn ? h("label", { class: "field", for: "m-name" }, m.group ? (m.kind === "chat" ? "שם הצ'אט" : "שם הפורום") : m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null;
+    var partHead = h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
+      h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
+      h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה"));
+    // level 2: one quiet "עוד", the same idiom as the writing box's (extrasMenu); it opens the name and the choice of several members
+    var moreBtn = null;
+    if (simple) {
+      var paint = function () {
+        if (nameField) nameField.style.display = multi ? "" : "none";
+        partHead.style.display = multi ? "" : "none";
+        h3El.textContent = multi ? advText.title : advText.one.title; introEl.textContent = multi ? advText.intro : advText.one.intro;
+        submitBtn.textContent = multi ? "פתיחת הצ'אט" : "פתיחת השיחה";
+        moreBtn.setAttribute("aria-expanded", multi ? "true" : "false");
+        moreBtn.replaceChildren.apply(moreBtn, [h("span", { class: "more-dots", "aria-hidden": "true", text: "⋯" }), multi ? "חזרה לחבר אחד" : "עוד"].concat(multi ? [] : [h("span", { class: "more-hint", text: "קבוצה עם כמה חברים" })]));
+      };
+      moreBtn = h("button", { class: "more-toggle", type: "button", "aria-expanded": "false", onclick: function () {
+        multi = !multi;
+        if (!multi) { if (nameIn) nameIn.value = ""; [].slice.call(picks.querySelectorAll("input:checked")).slice(1).forEach(function (i) { i.checked = false; }); }
+        paint();
+      } });
+      paint();
+    }
     return h("form", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title, onsubmit: submit },
-      h("h3", { text: title }), h("p", { text: intro }),
-      nameIn ? h("label", { class: "field", for: "m-name" }, m.group ? (m.kind === "chat" ? "שם הצ'אט" : "שם הפורום") : m.kind === "chat" ? "שם הקבוצה" : circle ? "שם הקבוצה" : "שם הפורום", nameIn) : null,
+      h3El, introEl,
+      nameField,
       marriedBox ? h("label", { class: "pref", for: "m-married" }, marriedBox, h("span", { text: "לנשואים בלבד" })) : null,
-      h("div", { class: "field" }, h("span", { class: "row", style: "gap:10px" }, "משתתפים", h("span", { class: "spacer" }),
-        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = true; }); } }, "בחירת כולם"),
-        h("button", { class: "act", type: "button", onclick: function () { [].forEach.call(picks.querySelectorAll("input:not(:disabled)"), function (i) { i.checked = false; }); } }, "ניקוי הבחירה")), Object.keys(labels).length > 8 ? findIn : null, picks),
+      h("div", { class: "field" }, partHead, Object.keys(labels).length > 8 ? findIn : null, picks),
+      moreBtn,
       err,
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
-        h("button", { class: "btn", type: "submit" }, cta)));
+        submitBtn));
   }
 
   // the owner of a circle sees its members and may take one out; the database takes them out of the forum and the chat together
@@ -27874,6 +27945,7 @@ function renderThreadBody(s, t) {
       else keyName = "nt-body-general";
       mine[keyName] = mine[keyName] && String(mine[keyName]).trim() ? mine[keyName] + "\n\n" + b.text : b.text;
       if (ui.drafts !== mine && ui.drafts) ui.drafts[keyName] = mine[keyName];
+      draftRestored(keyName);   // the box shows a note, and the first "שליחה" waits until the member has read what joined it (03a)
       saveLocal();
       toast(b.why === "edited" ? "ההודעה נערכה בינתיים במקום אחר, והגרסה החדשה נשארה. הנוסח שלך שמור ב״הטיוטות שלי״."
         : "הדיון או המקום כבר לא פתוחים. מה שכתבת לא אבד: הוא שמור ב״הטיוטות שלי״.");

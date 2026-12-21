@@ -166,6 +166,7 @@
       else keyName = "nt-body-general";
       mine[keyName] = mine[keyName] && String(mine[keyName]).trim() ? mine[keyName] + "\n\n" + b.text : b.text;
       if (ui.drafts !== mine && ui.drafts) ui.drafts[keyName] = mine[keyName];
+      draftRestored(keyName);   // the box shows a note, and the first "שליחה" waits until the member has read what joined it (03a)
       saveLocal();
       toast(b.why === "edited" ? "ההודעה נערכה בינתיים במקום אחר, והגרסה החדשה נשארה. הנוסח שלך שמור ב״הטיוטות שלי״."
         : "הדיון או המקום כבר לא פתוחים. מה שכתבת לא אבד: הוא שמור ב״הטיוטות שלי״.");

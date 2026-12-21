@@ -564,6 +564,14 @@
       s = space(s.id) || s; if (t) t = thread(t.id) || t;
       if (!t) keepDm(s.id);
       var box0 = ownBox(), text = box0 ? box0.value.trim() : "";
+      // a draft that came back into the box by itself (03a draftRestored) is read before it goes: the first "שליחה" only points at the note
+      var rsNote = ui.restored && ui.restored[id] && box0 && box0.closest("form") ? box0.closest("form").querySelector(".draft-restored") : null;
+      if (rsNote && text) {
+        delete ui.restored[id];
+        rsNote.classList.remove("flash"); void rsNote.offsetWidth; rsNote.classList.add("flash"); rsNote.scrollIntoView({ block: "nearest" });
+        toast("בתיבה יש טיוטה שחזרה מקודם. קרא אותה, ואז לחץ שליחה שוב.");
+        return;
+      }
       var srcs = ui.src[key] || [];
       if (!text && !srcs.length && !(ui.att[key] || []).length && !ui.poll[key]) return;
       if (attBusy(key)) return;
@@ -587,7 +595,7 @@
       tagMails(state, msg, s, t);
       replyNote(state, msg, t ? t.posts : s.messages, s, t);
       if (t) { followNotes(t, msg); autoFollow(t); }
-      delete ui.drafts[id]; delete ui.reply[key];
+      delete ui.drafts[id]; delete ui.reply[key]; if (ui.restored) delete ui.restored[id];
       // a message written in the side panel redraws only the panel: the page the member is reading stays where it is
       var mine = function () { return [window.LADAAT_DB.rows.post(msg, t ? t.spaceId : s.id, t ? t.id : null)]; };
       var fromBox = ownBox(), fromTop = fromBox ? fromBox.getBoundingClientRect().top : null;
@@ -670,6 +678,14 @@
       }
     });
     ta.addEventListener("input", updatePop);
+    // the note over a restored draft: the member sees it, and may keep it or throw it away; writing in the box counts as having read it
+    var reDraw = function () { if (inDock) renderDock(); else renderMain(); };
+    if (ui.restored && ui.restored[id] && !String(ui.drafts[id] || "").trim()) delete ui.restored[id];
+    var restoredNote = ui.restored && ui.restored[id] ? h("div", { class: "draft-restored", role: "status" },
+      h("span", { text: "טיוטה שנשמרה קודם חזרה לתיבה. קרא אותה לפני השליחה." }),
+      h("button", { class: "act", type: "button", onclick: function () { delete ui.restored[id]; reDraw(); } }, "זו הטיוטה שלי"),
+      h("button", { class: "act", type: "button", onclick: function () { delete ui.drafts[id]; delete ui.restored[id]; saveSoon(); reDraw(); } }, "מחיקת הטיוטה")) : null;
+    ta.addEventListener("input", function () { if (ui.restored && ui.restored[id]) { delete ui.restored[id]; if (restoredNote) restoredNote.remove(); } });
     // a chat box grows with what is written in it, up to about six lines, and then scrolls (a long paste is seen before it is sent)
     // a forum reply past about 6,000 letters reads like an article: a quiet line under the box offers to carry it, with its sources, to a new article
     var artHint = t ? h("div", { class: "art-hint", hidden: true }, h("span", { text: "זה נראה כמו מאמר. לפרסם כמאמר?" }),
@@ -718,6 +734,7 @@
       attChips(key), t ? pollChip(key) : null,
       t && ui.pollOpen[key] ? pollForm(key) : null,
       t && (ui.aiReq || {})[key] && aiOn(s) ? aiReqForm(s, t, key) : null,
+      restoredNote,
       t ? fmtBar(id) : null,
       h("div", { class: "ta-wrap" }, pop, ta),
       pv ? pv.box : null,
