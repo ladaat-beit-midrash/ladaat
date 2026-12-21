@@ -621,6 +621,15 @@
       GLANCE ? glanceCardsPanel() : null);
   }
 
+  // the place a request was sent from, behind "⋯" (Moshe 21.12, flag d3f0f84c): the space and discussion the flag wrote in its technical details;
+  // none written (a request from the AI chat, an old one): no "⋯"
+  function wkWhere(c) {
+    var m = c && String(c.text || "").match(/מרחב: ([^\s·]+)(?: · דיון: ([0-9a-f-]{36}))?/);
+    if (!m) return null;
+    if (ui.wkMore !== c.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", title: "עוד", style: "margin-inline-start:auto",
+      onclick: function (e) { e.stopPropagation(); ui.wkMore = c.id; renderMain(); } }, icon("more"));
+    return h("button", { class: "act", type: "button", style: "margin-inline-start:auto", onclick: function () { ui.wkMore = null; m[2] ? go(m[1], m[2]) : go(m[1]); } }, "לראות איפה");
+  }
   // ---------- "השבוע בבית המדרש": Moshe's page once a week ----------
   function renderWeek() {
     var w = weekData(), dec = adminDecisions();
@@ -653,7 +662,8 @@
         return h("li", null, h("span", { class: "dec-kind", text: contactLabel(c.type) }),
           h("span", null, h("button", { class: "act", type: "button", title: "לפתוח את הפנייה", onclick: function () { go(c.type === "bug" ? "__bugs" : "__inbox"); } }, c.subject),
             who ? h("span", { class: "where", text: " · " + who }) : null,
-            ans ? h("div", { class: "where", text: "התשובה: " + ans }) : null));
+            ans ? h("div", { class: "where", text: "התשובה: " + ans }) : null),
+          wkWhere(full));
       })) : h("div", { class: "adm-calm", text: "לא היו פניות השבוע." + (w.contacts_new ? " " + w.contacts_new + " פתוחות אצל המנהל." : "") })),
       block("מה תוקן ונוסף באתר", fixes.length ? h("ul", { class: "wk-list" }, fixes.map(function (f) { return h("li", null, h("span", { text: f })); }))
         : h("div", { class: "adm-calm", text: "אין שינויים שנרשמו השבוע." })),
