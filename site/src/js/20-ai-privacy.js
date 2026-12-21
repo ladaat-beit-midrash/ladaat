@@ -104,53 +104,74 @@
       .reduce(function (t, k) { return t.split(k).join(names[k]); }, String(text || ""));
   }
   // ---------- one approval for a private chat (Moshe 21.12.2026) ----------
-  // In a private chat the member approves once for that chat: the window is asked the first time, and after it a quiet line beside the writing
-  // box says where the text goes, with "ביטול". The approval is the member's own and for that chat only (the key is member + chat), kept in this
-  // browser. It is asked again when a member joined or left the chat, or when the model that gets the text is another one (the members and the
-  // providers are kept with it and compared at every send). Only the questions to the assistant ("ask", "post"): a closed forum, married content,
-  // summaries and every other task ask each time, and the server asks for the member's consent in every call all the same
-  var CHAT_ASK_KINDS = ["ask", "post"];
+  // In a private chat one member approves, and the assistant is active for the whole chat: every member sees, beside the writing box, that it is
+  // (the line says nothing of who approved), but only the member who approved sees "ביטול", and it takes back his own approval only. A member who
+  // did not approve gets the full window the first time he asks. The approval is kept on the server (update-291: chat_ai_consent, read by the chat's
+  // members as {active, mine} and nothing more); a member who joins the chat cancels every approval, so the window comes again. It is asked again
+  // too when the model that gets the text is another one (an approval is per provider). Only the questions to the assistant ("ask", "post"): a closed
+  // forum, married content, summaries and every other task ask each time, and the server asks for the member's consent in every call all the same.
+  // Without the server (the demonstration, or before update-291) the approval is kept in the page only, so nothing is kept without a reason
+  var CHAT_ASK_KINDS = ["ask", "post"], CHAT_C = {}, CHAT_TRY = {}, CHAT_FRESH = 15000;
   function chatKeyOk(s, kind) { return !!s && !!state.me && s.kind === "chat" && !s.public && !isAiChat(s) && CHAT_ASK_KINDS.indexOf(kind) !== -1; }
   function chatProvider(kind) { return freeAI(kind) ? "gemini" : "claude"; }
   function chatWho(s) { return (s.members || []).slice().sort().join(","); }
-  function chatConsentKey(s) { return "ladaat-aichat|" + state.me + "|" + s.id; }
-  function chatConsentRead(s) {
-    try { var v = JSON.parse(localStorage.getItem(chatConsentKey(s)) || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; }
-  }
+  function chatKey(s, kind) { return s.id + "|" + chatProvider(kind); }
+  function chatDb() { return LIVE && window.LADAAT_DB && window.LADAAT_DB.client ? window.LADAAT_DB.client : null; }
+  // what is known now: the approval is the member's own, still fresh, and the chat's members are the same as when it was read
   function chatConsentOn(s, kind) {
     if (!chatKeyOk(s, kind)) return false;
-    var v = chatConsentRead(s);
-    return !!v && v.who === chatWho(s) && Array.isArray(v.p) && v.p.indexOf(chatProvider(kind)) !== -1;
+    var v = CHAT_C[chatKey(s, kind)];
+    return !!v && v.mine && v.who === chatWho(s) && Date.now() - v.at < CHAT_FRESH;
+  }
+  function chatConsentLoad(s, kind) {
+    var key = chatKey(s, kind), c = chatDb();
+    CHAT_TRY[key] = Date.now();
+    if (!c) return Promise.resolve(CHAT_C[key] || null);
+    return c.rpc("chat_ai_consent_state", { p_space: s.id, p_provider: chatProvider(kind) }).then(function (r) {
+      if (r && !r.error && r.data) { CHAT_C[key] = { active: !!r.data.active, mine: !!r.data.mine, who: chatWho(s), at: Date.now() }; chatConsentPaint(); }
+      return CHAT_C[key] || null;
+    }, function () { return CHAT_C[key] || null; });
   }
   function chatConsentSet(s, kind) {
-    var v = chatConsentRead(s), p = chatProvider(kind);
-    var rec = v && v.who === chatWho(s) && Array.isArray(v.p) ? v : { who: chatWho(s), p: [], at: Date.now() };
-    if (rec.p.indexOf(p) === -1) rec.p.push(p);
-    try { localStorage.setItem(chatConsentKey(s), JSON.stringify(rec)); } catch (e) {}
+    var key = chatKey(s, kind), c = chatDb();
+    CHAT_C[key] = { active: true, mine: true, who: chatWho(s), at: Date.now() };
     chatConsentPaint();
+    if (!c) return;
+    var undo = function () { delete CHAT_C[key]; chatConsentPaint(); };
+    c.rpc("chat_ai_consent_set", { p_space: s.id, p_provider: chatProvider(kind) }).then(function (r) { if (!r || r.error) undo(); }, undo);
   }
-  function chatConsentOff(s) {
-    try { localStorage.removeItem(chatConsentKey(s)); } catch (e) {}
+  // taking back his own approval (every provider): at once on the page, and the server tells who else still holds one
+  function chatConsentOff(s, kind) {
+    var c = chatDb();
+    Object.keys(CHAT_C).forEach(function (k) { if (k.indexOf(s.id + "|") === 0) { CHAT_C[k].mine = false; if (!c) CHAT_C[k].active = false; CHAT_C[k].at = Date.now(); } });
     chatConsentPaint();
+    if (c) c.rpc("chat_ai_consent_clear", { p_space: s.id, p_provider: chatProvider(kind) }).then(function (r) {
+      if (r && !r.error && r.data) { CHAT_C[chatKey(s, kind)] = { active: !!r.data.active, mine: !!r.data.mine, who: chatWho(s), at: Date.now() }; chatConsentPaint(); }
+    }, function () {});
   }
   function chatLineText(kind) {
-    return chatProvider(kind) === "gemini" ? "מה שנשלח לעוזר עובר ל-Gemini, ו-Google עשויה להשתמש בו"
-      : "מה שנשלח לעוזר עובר ל-Claude של Anthropic, שאינה מאמנת עליו את המודלים שלה";
+    return "העוזר פעיל בצ'אט הזה. כשפונים אליו, הודעות מהצ'אט עוברות " + (chatProvider(kind) === "gemini"
+      ? "ל-Gemini, ו-Google עשויה להשתמש בהן."
+      : "ל-Claude של Anthropic, שאינה מאמנת עליהן את המודלים שלה.");
   }
-  // the quiet line: no frame and no fill; shown only while the approval holds, and drawn again in place when it is given or taken back
+  // the quiet line: no frame and no fill; shown while any member's approval holds, "ביטול" only for the one who gave it
   function chatConsentLine(s, kind) {
     if (!chatKeyOk(s, kind)) return null;
     var el = h("div", { class: "ai-consent-line", role: "note" },
       h("span", { class: "acl-t" }), h("span", { class: "acl-dot", "aria-hidden": "true", text: "·" }),
-      h("button", { class: "acl-x", type: "button", title: "ביטול האישור לצ'אט הזה", onclick: function () { chatConsentOff(s); } }, "ביטול"));
+      h("button", { class: "acl-x", type: "button", title: "ביטול האישור שלך לצ'אט הזה", onclick: function () { chatConsentOff(s, kind); } }, "ביטול"));
     el.__s = s.id; el.__k = kind;
     chatLinePaint(el);
+    var key = chatKey(s, kind), v = CHAT_C[key];
+    if (!CHAT_TRY[key] || Date.now() - CHAT_TRY[key] > CHAT_FRESH) chatConsentLoad(s, kind);
     return el;
   }
   function chatLinePaint(el) {
-    var s = space(el.__s);
-    el.hidden = !s || !chatConsentOn(s, el.__k);
+    var s = space(el.__s), v = s ? CHAT_C[chatKey(s, el.__k)] : null;
+    el.hidden = !v || !v.active;
     el.querySelector(".acl-t").textContent = chatLineText(el.__k);
+    var mine = !!v && v.mine;
+    el.querySelector(".acl-dot").hidden = !mine; el.querySelector(".acl-x").hidden = !mine;
   }
   function chatConsentPaint() { [].forEach.call(document.querySelectorAll(".ai-consent-line"), chatLinePaint); }
 
@@ -161,8 +182,14 @@
     if (!priv.length) return run(spaces.some(function (s) { return isAiChat(s) || isAiForum(s); }));
     if (AI_AUTO.indexOf(kind) !== -1) return;
     var chat = priv.length === 1 && spaces.length === 1 && chatKeyOk(priv[0], kind) ? priv[0] : null;
-    if (chat && chatConsentOn(chat, kind)) return run(true);
-    openModal({ kind: "aiConsent", task: kind, where: priv, chat: chat, run: !chat ? run : function (c) { if (c) chatConsentSet(chat, kind); run(c); } });
+    function ask() { openModal({ kind: "aiConsent", task: kind, where: priv, chat: chat, run: !chat ? run : function (c) { if (c) chatConsentSet(chat, kind); run(c); } }); }
+    if (!chat) return ask();
+    if (chatConsentOn(chat, kind)) return run(true);
+    var v = CHAT_C[chatKey(chat, kind)];
+    // read a moment ago and not his own: the window at once. Not read, or not lately: the server first (a join may have cancelled it), with a sign if it is slow
+    if (v && Date.now() - v.at < CHAT_FRESH && v.who === chatWho(chat) && !v.mine) return ask();
+    var late = setTimeout(function () { toast("בודק את האישור…"); }, 400);
+    chatConsentLoad(chat, kind).then(function (w) { clearTimeout(late); if (w && chatConsentOn(chat, kind)) run(true); else ask(); });
   }
   function aiConsentModal(m) {
     var gem = freeAI(m.task);
@@ -174,7 +201,7 @@
         ? "הטקסט יישלח ל-Gemini של Google, בשירות החינמי. בשירות הזה Google רשאית להשתמש בטקסט לשיפור המוצרים שלה, ועובדים שלה עשויים לקרוא אותו."
         : "הטקסט יישלח ל-Claude של חברת Anthropic. לפי התנאים שלה, היא אינה מאמנת את המודלים שלה על טקסט שנשלח כך." }),
       aiCfg().maskNames ? h("p", { text: "שמות החברים מוחלפים בכינויים (״חבר 1״, ״חבר 2״) לפני השליחה, וחוזרים למקומם בתשובה." }) : null,
-      h("p", { class: "legend", text: m.chat ? "האישור חל על הצ'אט הזה, ואפשר לבטל אותו בכל רגע." : "האישור הוא לפעם הזו בלבד." }),
+      h("p", { class: "legend", text: m.chat ? "האישור חל על הצ'אט הזה, ואפשר לבטל אותו בכל רגע. שאר חברי הצ'אט יראו שהעוזר פעיל, בלי לדעת מי אישר." : "האישור הוא לפעם הזו בלבד." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "button", onclick: go }, "אישור ושליחה")));

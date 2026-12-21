@@ -1,5 +1,6 @@
 // אישור אחד לכל צ'אט פרטי (משה, 21.12.2026): בדיקה בדפדפן, באתר הניסיון בלבד.  node site/tools/staging/ai-chat-consent-test.js
 // הקריאה לפונקציה ai מיורטת בדפדפן (route) ומקבלת תשובה מדומה: שום דבר לא נשלח ל-Gemini או ל-Claude, והשרת לא נוגע בקוד.
+//   (אחרי update-291: האישור בשרת, משותף לחברי הצ'אט)
 //   1. בצ'אט פרטי: שאלה ראשונה פותחת את החלון (״האישור חל על הצ'אט הזה״), ואחרי האישור שורת תזכורת עם ״ביטול״.
 //   2. שאלה שנייה באותו צ'אט: בלי חלון, והקריאה נושאת consent: true.
 //   3. ״ביטול״: השורה נעלמת, והשאלה הבאה פותחת את החלון שוב.
@@ -78,7 +79,7 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
       insert into threads (id, space_id, kind, title, author, tags) values (${q(id.t)}, ${q(id.f)}, 'thread', 'בדיקת אישור: דיון', ${q(B.id)}, '{}');
       insert into posts (id, space_id, thread_id, author, text) values (${q(id.pf)}, ${q(id.f)}, ${q(id.t)}, ${q(B.id)}, 'בדיקת אישור: הודעה בפורום סגור');`);
 
-    // ---- single, chat 1
+    // ---- single (A), chat 1
     const page = await lib.pageAs("single");
     await stub(page);
     await openChat(page, id.p1, "s:" + id.c1);
@@ -87,41 +88,70 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     ok(r.modal && !r.called, "1. שאלה ראשונה בצ'אט פרטי: החלון נפתח, ושום דבר עוד לא נשלח (" + r.ms + " מילישניות עד החלון)");
     ok(r.ms < 800, "7. החלון נפתח מיד (פחות מ-800 מילישניות): " + r.ms);
     const legend = r.modal ? await page.locator(MODAL + " .legend").innerText() : "";
-    ok(/האישור חל על הצ'אט הזה, ואפשר לבטל אותו בכל רגע/.test(legend), "1. נוסח החלון: ״האישור חל על הצ'אט הזה…״ (" + legend + ")");
+    ok(/האישור חל על הצ'אט הזה, ואפשר לבטל אותו בכל רגע/.test(legend) && /שאר חברי הצ'אט יראו/.test(legend), "1. נוסח החלון (" + legend + ")");
     ok(!/לפעם הזו בלבד/.test(legend), "1. בצ'אט אין ״לפעם הזו בלבד״");
     if (r.modal) await approve(page);
-    if (!page.aiCalls.length) { console.log("   debug: " + (await page.evaluate(() => (document.querySelector("#overlay") || document.body).innerText.replace(/\s+/g, " ").slice(0, 300)))); await page.screenshot({ path: process.env.DBG || "/tmp/claude-0/s/669261915421/scratchpad/dbg.png" }); }
     ok(page.aiCalls.length === 1 && page.aiCalls[0].consent === true, "1. אחרי האישור נשלחה קריאה אחת עם consent: true " + JSON.stringify(page.aiCalls));
     ok(await shown(page), "2. שורת התזכורת מוצגת ליד תיבת הכתיבה");
     const line = (await lineOf(page).count()) ? await lineOf(page).innerText() : "";
-    ok(/מה שנשלח לעוזר עובר ל-(Gemini, ו-Google עשויה להשתמש בו|Claude של Anthropic)/.test(line) && /ביטול/.test(line), "2. נוסח השורה: " + line.replace(/\s+/g, " "));
-    if (await lineOf(page).count()) {
-      const st = await lineOf(page).evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, bw: c.borderTopWidth, fs: c.fontSize }; });
-      ok(st.bg === "rgba(0, 0, 0, 0)" && st.bw === "0px", "2. בלי מסגרת ובלי מילוי " + JSON.stringify(st));
-    }
+    ok(/העוזר פעיל בצ'אט הזה/.test(line) && /עוברות ל-Gemini, ו-Google עשויה להשתמש בהן/.test(line) && /ביטול/.test(line), "2. נוסח השורה אצל מי שאישר: " + line.replace(/\s+/g, " "));
+    ok(!/אישר|רווק|נשוי/.test(line), "5. השורה לא מציינת מי אישר");
+    const st = await lineOf(page).evaluate((e) => { const c = getComputedStyle(e); return { bg: c.backgroundColor, bw: c.borderTopWidth }; });
+    ok(st.bg === "rgba(0, 0, 0, 0)" && st.bw === "0px", "2. בלי מסגרת ובלי מילוי " + JSON.stringify(st));
+    const rows1 = await sql(STAGING, `select member_id, provider from chat_ai_consent where space_id = ${q(id.c1)}`);
+    ok(rows1.length === 1 && rows1[0].member_id === A.id && rows1[0].provider === "gemini", "6. האישור נשמר בשרת: שורה אחת, של החבר, ל-Gemini");
 
-    await page.waitForFunction(() => !window.__busy, null, { timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1500);
     r = await ask(page, "שאלה שנייה");
     ok(!r.modal && r.called && r.last.consent === true, "2. שאלה שנייה באותו צ'אט: בלי חלון, והקריאה עם consent: true");
 
-    // ---- cancel
+    // ---- the other member (B) of chat 1: sees the line without "ביטול", and gets the full window
+    const pageB = await lib.pageAs("married");
+    await stub(pageB);
+    await openChat(pageB, id.p1, "s:" + id.c1);
+    await pageB.waitForTimeout(1200);
+    ok(await shown(pageB), "1. חבר שלא אישר רואה את השורה מיד (העוזר פעיל בצ'אט)");
+    ok(!(await lineOf(pageB).locator(".acl-x").isVisible()), "2. ״ביטול״ לא מופיע אצל מי שלא אישר");
+    r = await ask(pageB, "שאלה של החבר השני");
+    ok(r.modal && !r.called, "3. חבר שלא אישר: מקבל את החלון המלא בפעם הראשונה");
+    if (r.modal) await approve(pageB);
+    ok(pageB.aiCalls.length === 1 && pageB.aiCalls[0].consent === true, "3. אחרי האישור שלו הקריאה נשלחת");
+    ok(await lineOf(pageB).locator(".acl-x").isVisible(), "2. עכשיו ״ביטול״ מופיע גם אצלו");
+
+    // ---- A cancels his own: the line stays (B's approval holds), and A is asked again
     await lineOf(page).locator(".acl-x").click();
-    await page.waitForTimeout(300);
-    ok(!(await shown(page)), "3. אחרי ״ביטול״ השורה נעלמת מיד");
+    await page.waitForTimeout(1200);
+    ok(await shown(page), "4. שני חברים אישרו ואחד ביטל: השורה נשארת");
+    ok(!(await lineOf(page).locator(".acl-x").isVisible()), "4. אצל מי שביטל אין יותר ״ביטול״");
+    const rows2 = await sql(STAGING, `select member_id from chat_ai_consent where space_id = ${q(id.c1)}`);
+    ok(rows2.length === 1 && rows2[0].member_id === B.id, "4. בשרת נמחק רק האישור של מי שביטל");
     await page.waitForTimeout(900);
     r = await ask(page, "שאלה אחרי ביטול");
-    ok(r.modal && !r.called, "3. השאלה הבאה אחרי הביטול פותחת שוב את החלון");
+    ok(r.modal && !r.called, "4. מי שביטל: השאלה הבאה פותחת שוב את החלון");
     if (r.modal) await approve(page);
     await page.waitForTimeout(800);
 
     // ---- another chat
     await openChat(page, id.p2, "s:" + id.c2);
+    await page.waitForTimeout(800);
     ok(!(await shown(page)), "4. בצ'אט אחר אין שורת תזכורת");
     r = await ask(page, "שאלה בצ'אט אחר");
     ok(r.modal && !r.called, "4. צ'אט אחר: החלון נפתח (האישור לא עובר בין צ'אטים)");
     if (r.modal) await approve(page);
     await page.waitForTimeout(800);
+
+    // ---- not in the chat: sees nothing, writes nothing
+    const rpcAs = (who, fn, args) => fetch(lib.SB + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: lib.anonKey(), Authorization: "Bearer " + who.s.access_token, "content-type": "application/json" }, body: JSON.stringify(args) }).then(async (x) => ({ status: x.status, j: await x.json().catch(() => ({})) }));
+    const st3 = await rpcAs(C, "chat_ai_consent_state", { p_space: id.c1, p_provider: "gemini" });
+    ok(st3.status === 200 && st3.j.active === false && st3.j.mine === false, "5. מי שאינו בצ'אט: ״אין אישור״ ו״לא שלי״, בלי לדעת שיש (" + JSON.stringify(st3.j) + ")");
+    const set3 = await rpcAs(C, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
+    ok(set3.status >= 400, "5. מי שאינו בצ'אט לא יכול לכתוב אישור (" + set3.status + ")");
+    const cl3 = await rpcAs(C, "chat_ai_consent_clear", { p_space: id.c1, p_provider: "gemini" });
+    ok(cl3.status >= 400, "5. מי שאינו בצ'אט לא יכול למחוק אישור (" + cl3.status + ")");
+    const direct = await lib.rest("admin", "chat_ai_consent?select=*");
+    ok(!direct.ok || !Array.isArray(direct.body) || !direct.body.length, "5. הטבלה עצמה סגורה לחבר (" + direct.status + ")");
+    const rowsAfter = await sql(STAGING, `select count(*)::int n from chat_ai_consent where space_id = ${q(id.c1)}`);
+    ok(rowsAfter[0].n === 2, "5. הניסיונות של מי שאינו בצ'אט לא שינו כלום");
 
     // ---- closed forum: a window each time, and no line
     await openChat(page, id.pf, "t:" + id.t);
@@ -135,31 +165,34 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     r = await ask(page, "שאלה בפורום סגור 2");
     ok(r.modal && !r.called, "6. פורום סגור, שאלה שנייה: שוב חלון");
     if (r.modal) await approve(page);
+    const nf = await sql(STAGING, `select count(*)::int n from chat_ai_consent where space_id = ${q(id.f)}`);
+    ok(nf[0].n === 0, "6. פורום סגור: שום אישור לא נשמר בשרת");
 
-    // ---- a member joined chat 1 (the page opens again, so it reads the new members)
-    await openChat(page, id.p1, "s:" + id.c1);
-    await page.waitForTimeout(500);
-    ok(await shown(page), "5. לפני ההצטרפות: צ'אט 1 עדיין מאושר (השורה מוצגת)");
+    // ---- a member joined chat 1: every approval is cancelled, and the window comes again (the page reads it anew)
+    const before = await sql(STAGING, `select count(*)::int n from chat_ai_consent where space_id = ${q(id.c1)}`);
+    ok(before[0].n >= 1, "5. לפני ההצטרפות יש אישורים בצ'אט 1");
     await sql(STAGING, `insert into space_members (space_id, member_id) values (${q(id.c1)}, ${q(C.id)}) on conflict do nothing`);
+    const after = await sql(STAGING, `select count(*)::int n from chat_ai_consent where space_id = ${q(id.c1)}`);
+    ok(after[0].n === 0, "4. הצטרפות חבר מבטלת את כל האישורים בשרת");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 });
     await lib.closeOverlays(page);
     await openChat(page, id.p1, "s:" + id.c1);
-    await page.waitForTimeout(800);
-    ok(!(await shown(page)), "5. אחרי שחבר הצטרף: השורה לא מוצגת, האישור כבר לא תקף");
+    await page.waitForTimeout(1200);
+    ok(!(await shown(page)), "4. אחרי ההצטרפות השורה לא מוצגת");
     r = await ask(page, "שאלה אחרי הצטרפות");
-    ok(r.modal && !r.called, "5. חבר הצטרף לצ'אט: החלון נפתח שוב");
+    ok(r.modal && !r.called, "4. חבר הצטרף לצ'אט: החלון נפתח שוב");
     if (r.modal) await approve(page);
-    // the model that gets the text changed (the member chose Claude): the window again, even in a chat he approved for Gemini
-    await openChat(page, id.p1, "s:" + id.c1);
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(800);
+
+    // ---- the model that gets the text changed (the member chose Claude): the window again, even in a chat approved for Gemini
     ok(await shown(page), "5. לפני החלפת הספק: צ'אט 1 מאושר ל-Gemini (השורה מוצגת)");
     await setPrefs(A.id, prefsA);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 });
     await lib.closeOverlays(page);
     await openChat(page, id.p1, "s:" + id.c1);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1200);
     ok(!(await shown(page)), "5. הספק הוחלף ל-Claude: השורה לא מוצגת");
     r = await ask(page, "שאלה אחרי החלפת ספק");
     ok(r.modal && !r.called, "5. הספק הוחלף: החלון נפתח שוב");
@@ -167,16 +200,8 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     ok(/Claude של חברת Anthropic/.test(pl), "5. החלון מזכיר את הספק החדש (Claude)");
     page.errs = page.errors.filter((e) => !/ResizeObserver|favicon/.test(e));
     ok(!page.errs.length, "אין שגיאות בדף " + page.errs.join(" | ").slice(0, 200));
-    const ctx1 = page.context();
-
-    // ---- the other member, the same chat 1: his own approval
-    const pageB = await lib.pageAs("married");
-    await stub(pageB);
-    await openChat(pageB, id.p1, "s:" + id.c1);
-    ok(!(await shown(pageB)), "4. חבר אחר באותו צ'אט: אין שורת תזכורת (האישור אישי)");
-    r = await ask(pageB, "שאלה של החבר השני");
-    ok(r.modal && !r.called, "4. חבר אחר באותו צ'אט: החלון נפתח (האישור אישי)");
-    await ctx1.close().catch(() => {});
+    await pageB.context().close().catch(() => {});
+    await page.context().close().catch(() => {});
   } finally {
     await setPrefs(A.id, prefsA).catch(() => {}); await setPrefs(B.id, prefsB).catch(() => {});
     await sql(STAGING, `delete from posts where space_id in (${spaces.map(q).join(",")}); delete from threads where space_id in (${spaces.map(q).join(",")}); delete from space_members where space_id in (${spaces.map(q).join(",")}); delete from spaces where id in (${spaces.map(q).join(",")})`).catch((e) => console.log("ניקוי: " + String(e.message).slice(0, 200)));
