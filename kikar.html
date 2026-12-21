@@ -4917,6 +4917,10 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .recent-posts .rp-row .last-msg { color: var(--muted); font-size: .86rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .recent-posts .rp-cut { display: flex; align-items: center; gap: 10px; margin: 6px 18px; font-size: .78rem; color: var(--gilt); }
 .recent-posts .rp-cut::before, .recent-posts .rp-cut::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 45%, transparent); }
+/* "נושאים" in the side bar: one line, and under it three small quiet words (Moshe 21.12.2026, contact 9da06f40, option ב) */
+#side .topics-words { display: flex; gap: 14px; padding: 0 44px 6px 0; font-size: .8rem; }
+#side .topics-word { background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0 0 1px; color: var(--muted); font: inherit; cursor: pointer; }
+#side .topics-word:hover, #side .topics-word:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -8240,6 +8244,18 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function quoteSaid(q) { return q && (q.voice || /^\s*הקלטה קולית \(\d+:\d{2}\)\s*$/.test(String(q.text || ""))) ? "אמר:" : "כתב:"; }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
+  // two members with the same two initials, the one with a longer name (three words or more) gets a third letter: the first letters of his
+  // first, second and last name (Moshe 21.12.2026, contact dcadc687: "יש שני שמות אכ"). The others keep their two letters
+  var sealMap = null, sealKey = "";
+  function sealLetters(u) {
+    var us = (state && state.users) || [], key = us.length + ":" + us.map(function (x) { return x.name; }).join("|").length;
+    if (!sealMap || key !== sealKey) {
+      sealMap = {}; sealKey = key;
+      us.forEach(function (x) { var k = initials(x.name || ""); sealMap[k] = (sealMap[k] || 0) + 1; });
+    }
+    var name = u.name || "", w = String(name).trim().split(/\s+/), k = initials(name);
+    return w.length > 2 && sealMap[k] > 1 ? w[0].charAt(0) + w[1].charAt(0) + w[w.length - 1].charAt(0) : k;
+  }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
   var PROFILE_PHOTOS = false;
   // the site's photos: a WebP stands beside each JPG that passed the quality check (SSIM >= 0.98, at least 10% lighter);
@@ -8283,7 +8299,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
     var pres = isHere(id) ? " on" : "";
     if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
-    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: (function () { var hu = avHue(id); return "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"); })(), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
+    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: (function () { var hu = avHue(id); return "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"); })(), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : sealLetters(u) });   // the full name on the pointer
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
@@ -9347,11 +9363,24 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
     side.replaceChildren();
     side.classList.add("side-cats");
+    // "נושאים": one line, and under it three small quiet words (Moshe 21.12.2026, contact 9da06f40, option ב): the latest messages, all the
+    // discussions, and the list of topics (tags) in this same side bar
+    function topicsRow() {
+      function word(t, title, fn) { return h("button", { class: "topics-word", type: "button", title: title, onclick: fn }, t); }
+      return h("li", { class: "topics-row" },
+        h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__articles" ? "true" : "false", onclick: function () { go("__articles"); } },
+          icon("textlines"), h("span", { class: "nm", text: "נושאים" })),
+        h("div", { class: "topics-words" },
+          FORUM_RECENT && space("general") ? word("אחרונים", "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", function () { ui.forumRecent = "general"; go("general"); }) : null,
+          word("הכול", "כל המאמרים והדיונים", function () { go("__articles"); }),
+          FEATURES.tags ? word("לפי תגית", "רשימת הנושאים, בהמשך הסרגל", function () { foldSave("tags", true); renderSide(); var f = document.getElementById("fold-tags"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "center" }); }) : null));
+    }
     var mainList = h("ul", { class: "navlist" },
       navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", unreadAll()),   // unread messages, = "הפורום" + "בית המדרש" in the top bar (the numbers rule)
+      topicsRow(),
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
