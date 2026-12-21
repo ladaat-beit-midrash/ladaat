@@ -5064,8 +5064,9 @@ html body .chat-panel .bubble .bx .edited.done-mark { position: absolute; bottom
 html body .chat-panel .bubble .bx .edited.done-mark .ic { width: 11px; height: 11px; fill: none !important; stroke: #7f93a8 !important; stroke-width: 1.8 !important; }
 .chat-panel .bubble:has(.done-mark) { margin-bottom: 12px; }
 /* Moshe 21.12.2026: the approval for the chat, a quiet line beside the writing box: no frame, no fill, small and grey, with a plain word to take it back */
-.ai-consent-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.ai-consent-line { display: block; font-size: .78rem; line-height: 1.5; color: var(--muted); }
 .ai-consent-line[hidden] { display: none; }
+.ai-consent-line .acl-dot { margin: 0 .35em; }
 .ai-consent-line .acl-x { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; transition: color .2s ease; }
 .ai-consent-line .acl-x:hover, .ai-consent-line .acl-x:focus-visible { color: var(--accent); }
 .chat-panel .composer .ai-consent-line { flex-basis: 100%; order: 3; padding: 0 12px; }
