@@ -19734,7 +19734,8 @@ function renderThreadBody(s, t) {
       contactTalk(c),
       h("div", { class: "row end" },
         h("button", { class: "act", type: "button", onclick: function () { dmWith(c.by, "שלום " + first(c.by) + ", בהמשך לפנייתך (" + contactLabel(c.type) + "): "); } }, icon("chat"), "תשובה בשיחה פרטית"),
-        c.status !== "done"
+        c.status !== "done" && LIVE && c.by && c.by !== state.me ? null   // a member's request is closed only with an answer (Moshe 21.12: "למה יש פניות שלא נענו? תגדיר שזה לא יקרה")
+        : c.status !== "done"
           ? h("button", { class: "act", type: "button", onclick: function () {
               c.status = "done"; c.handledAt = Date.now(); c.handledBy = state.me;
               if (!LIVE) notify(state, c.by, "admin", "הדיווח שלך טופל: " + cleanPaste(c.subject || c.text || "").replace(/\s+/g, " ").trim().slice(0, 60), { ct: c.id });
@@ -20084,7 +20085,7 @@ function renderThreadBody(s, t) {
     if (!m) return null;
     if (ui.wkMore !== c.id) return h("button", { class: "act", type: "button", "aria-label": "פעולות נוספות", title: "עוד", style: "margin-inline-start:auto",
       onclick: function (e) { e.stopPropagation(); ui.wkMore = c.id; renderMain(); } }, icon("more"));
-    return h("button", { class: "act", type: "button", style: "margin-inline-start:auto", onclick: function () { ui.wkMore = null; m[2] ? go(m[1], m[2]) : go(m[1]); } }, "לראות איפה");
+    return h("button", { class: "act", type: "button", style: "margin-inline-start:auto", onclick: function () { ui.wkMore = null; m[2] ? go(m[1], m[2]) : go(m[1]); } }, "מיקום");
   }
   // ---------- "השבוע בבית המדרש": Moshe's page once a week ----------
   function renderWeek() {
