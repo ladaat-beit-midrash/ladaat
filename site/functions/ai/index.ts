@@ -835,7 +835,7 @@ function systemFor(kind: string, route: string, json: boolean, own: Record<strin
   // the member's length comes last, after the management's own texts too, so a "שורה עד שלוש" above never wins over "תפרט" (Moshe 27.11.2026)
   // "מה עוד פתוח" (Moshe approved 27.11.2026, the fourth of the six tools): one closing line, only on a complex answer and only from what was read
   const open = kind === "post" || kind === "postChat" ? "מה עוד פתוח: בסוף תשובה מורכבת, שיש בה כמה דעות או מקור שלא ברור, הוסף שורה אחת אחרונה שנפתחת ב״מה עוד פתוח:״, " +
-    "על מה שלא הוכרע או לא ברור, רק מתוך מה שקראת. בתשובה פשוטה, או כשהכול ברור, אל תוסיף אותה. היא לעולם אינה הצעה או שאלה אל החבר.\n" : "";
+    "על מה שלא הוכרע או לא ברור, רק מתוך מה שקראת, ולעולם לא על דבר שהציטוט שהבאת כבר עונה עליו. בתשובה פשוטה, או כשהכול ברור, אל תוסיף אותה. היא לעולם אינה הצעה או שאלה אל החבר.\n" : "";
   const last = kind === "post" || kind === "postChat" ? open + "אורך, לפני הכול: אם החבר ביקש קצר או ארוך, עשה כפי שביקש, גם אם כתוב למעלה אחרת." : "";
   return [pick("base"), ALWAYS, pick(kind), pick(route), last, json ? "Return only valid JSON, with no other text before or after it." : ""]
     .filter(Boolean).join("\n\n");
@@ -2553,7 +2553,7 @@ Deno.serve(async (req) => {
           return t && !OA_NONE.test(t) ? { text: t + "\n\n(מתוך ספריית אוצריא: " + dc.names.join(" ו") + where.slice(tr.length) + ")", tin: r!.tin, tout: r!.tout, mat: dc.mat } : null;
         };
         let oa: Oa = noRead ? { text: noRead, tin: 0, tout: 0 }
-          : await withComm(ob, refKey || otzPlaceKey("תלמוד בבלי/", op) || "") || await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso, alsoRef: cqRef }, pkind === "postChat");
+          : await withComm(ob, refKey || otzPlaceKey("תלמוד בבלי/", op) || "") || await otzAnswer(auth, ob, op, turns, oSys, { ...b, gate, writer: true, focus, ref: refKey, also: cqAlso, alsoRef: cqRef, asked: follow ? "" : mineText }, pkind === "postChat");
         if (/^לא מצאתי באוצריא ספר בשם/.test(oa.text) && /\s+חלק\s+[א-ת]["״׳']?$/.test(ob)) oa = await otzAnswer(auth, ob.replace(/\s+חלק\s+[א-ת]["״׳']?$/, ""), op, turns, oSys, { ...b, gate, writer: true }, pkind === "postChat");
         // (ספרינט 20.12) a book without a place, but the question quotes the text: the place from Sefaria's search, and read as if the member wrote it
         const noPlaceM = oa.text.match(/^מצאתי את ״([^״]+)״ באוצריא, אבל לא הבנתי/);
@@ -2822,6 +2822,7 @@ Deno.serve(async (req) => {
       }
       // (לשון ורוח, 13.12.2026) a heading line before the answer, on every route: six words at most, no stop, and a body after it
       { const ls = ckText.split("\n"); if (ls.length > 1 && ls[0].trim() && ls[0].trim().split(/\s+/).length <= 6 && !/[.!?:״"),]/.test(ls[0]) && !/(?:^|\s)[ובש]?(?:חוזר|חוזרת|חוזרים|לחזור|יצא|יצאת|יצאה|יוצא|יוצאים|מברך|מברכת|מברכים|לברך|יברך|צריך|צריכה|צריכים|אסור|אסורה|מותר|מותרת|אינו|אינה|אינך|אין|חייב|חייבת|פטור|פטורה|כן|לא|נכון|עליך|אתה|רשאי|יכול|נוהגים|ההלכה|הדין|זמן|נמשך|מקיים)(?=\s|$)/.test(ls[0]) && !/^\s*(?:[-•*]|\d+[.)])/.test(ls[0]) && !answerLike(ls[0]) && ls.slice(1).join(" ").trim().length > 20) ckText = ls.slice(1).join("\n").replace(/^\s+/, ""); }
+      if (ckText !== "לא מצאתי מקור לזה.") ckText = LOOK.openLine(LOOK.opening(LOOK.reason(LOOK.ownMark(ckText, readMat), readMat)));
       // (כנות ואימות, 13.12.2026, 28 on 194; שלמות והוראות, 20.12.2026: every part, not only a second one after a comma) a question in several parts:
       // a part with words of its own, none of which is in the answer, gets its own honest line
       for (const part of unansweredParts(mineText, ckText)) {
@@ -3801,6 +3802,35 @@ function rambamPlace(q: string): { book: string; place: string } | null {
   return { book: "משנה תורה, הלכות " + hl, place: "פרק " + m[1].replace(/["״׳']/g, "") + (m[2] ? " הלכה " + m[2].replace(/["״׳']/g, "") : "") };
 }
 // RAMBAM_HIL_END
+// VERSE_PART_BEGIN (צוות המחשב, 21.12.2026)
+// a commentator's own words on one verse, out of his chapter: the lines under "פסוק יח" up to the next verse. (Ramban on ויקרא יט:יח: the verse stands first in a
+// midrash he brings at the head of the chapter, that was read, and "he brings only a midrash" came out.) null: the file has no such headings; "": it has, and not this verse
+const verseHe = (n: number): string => { let o = ""; for (const [v, c] of [[400, "ת"], [300, "ש"], [200, "ר"], [100, "ק"], [90, "צ"], [80, "פ"], [70, "ע"], [60, "ס"], [50, "נ"], [40, "מ"], [30, "ל"], [20, "כ"], [10, "י"], [9, "ט"], [8, "ח"], [7, "ז"], [6, "ו"], [5, "ה"], [4, "ד"], [3, "ג"], [2, "ב"], [1, "א"]] as [number, string][]) while (n >= v) { if (n === 15 || n === 16) { o += n === 15 ? "טו" : "טז"; n = 0; break; } o += c; n -= v; } return o; };
+function versePart(text: string, verse: number): string | null {
+  const ls = String(text || "").replace(/<[^>]+>/g, "").replace(/[֑-ׇ]/g, "").split("\n"), head = (l: string) => (l.replace(/["״׳']/g, "").trim().match(/^פסוק\s+([א-ת]{1,3})[.:]?$/) || [])[1] || "";
+  if (!verse || !ls.some(head)) return null;
+  const i = ls.findIndex((l) => head(l) === verseHe(verse)); if (i < 0) return "";
+  let j = i + 1; while (j < ls.length && !head(ls[j])) j++;
+  return ls.slice(i + 1, j).join("\n").trim();
+}
+// the line of the source that says the member's own words ("מה היא התשובה?" and the Rambam's "ומה היא התשובה. הוא שיעזב החוטא חטאו", תשובה ב:ב, when ב:א was
+// answered): a run of three words and more of his question, one of them a word of content. The first line of the text needs no pointing at: ""
+function askedLine(text: string, ask: string): string {
+  const pl = (x: string) => String(x || "").replace(/[֑-ׇ]/g, "").replace(/["״׳']/g, "").replace(/[^א-ת ]/g, " ").replace(/\s+/g, " ").trim();
+  const ls = String(text || "").split("\n").filter((l) => l.trim()), W = ls.map((l) => " " + pl(l).replace(/(^| )ו(?=(?:מה|מי|איזה|איזו|אי|כיצד|מתי|מפני) )/g, "$1") + " ");
+  const small = /^(?:מה|מי|היא|הוא|זה|זו|של|על|את|לפי|אומר|אומרת|כתוב|כותב|הלכות|הלכה|פרק|סימן|סעיף|דף|עמוד|מסכת|ספר|רבי|רמבם|הרמבם|גמרא|בגמרא|משנה|במשנה)$/;
+  let best = "", len = 2;
+  for (const cl of String(ask || "").split(/[,.:;?!\n]+/)) {
+    const q = pl(cl).split(" ").filter(Boolean);
+    for (let i = 0; i < q.length; i++) for (let j = q.length; j - i > len; j--) {
+      const run = q.slice(i, j); if (!run.some((w) => w.length > 3 && !small.test(w))) continue;
+      const hit = W.map((l, k) => l.includes(" " + run.join(" ") + " ") ? k : -1).filter((k) => k >= 0);
+      if (hit.length === 1) { best = hit[0] ? ls[hit[0]] : ""; len = j - i; }
+    }
+  }
+  return best;
+}
+// VERSE_PART_END
 async function otzAnswer(auth: string, book: string, place: string, turns: Turn[], sys: string, opts: any, chat: boolean): Promise<{ text: string; tin: number; tout: number; mat?: string }> {
   const none = (t: string) => ({ text: t, tin: 0, tout: 0 });
   const [B, cat] = await Promise.all([otzBooks(), otzCatalog()]);
@@ -3850,6 +3880,13 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
     words = (wa ? "[עמוד א]\n" + wa : "") + (wb ? "\n[עמוד ב]\n" + wb : "");
   }
   if (!words.trim()) return none("לא הצלחתי לקרוא כרגע מספריית אוצריא. אפשר לנסות שוב בעוד רגע.");
+  // (21.12.2026) a commentator on a verse whose place is known: his words on that verse only, and Sefaria's when his file has nothing under it
+  const verseN = Number((String(opts?.alsoRef || "").match(/:(\d+)$/) || [])[1] || 0);
+  if (verseN && / על /.test(title)) {
+    const vp = versePart(words, verseN);
+    if (vp) words = vp;
+    else if (vp === "") { const sc = await sefCommentRead([title.split(" על ")[0]], String(opts.alsoRef)).catch(() => []); if (sc.length) words = sc[0].text; }
+  }
   // (הקשר 7, 30.11.2026: עירובין יג: was read, and the start of the page was summed up) the passage the question before quoted goes first
   let focusNote = "";
   if (opts?.focus) {
@@ -3872,8 +3909,9 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
           const r2 = await fetch((Deno.env.get("SUPABASE_URL") || "") + "/functions/v1/sources", { method: "POST",
             headers: { Authorization: auth, apikey: Deno.env.get("SUPABASE_ANON_KEY") || "", "Content-Type": "application/json" },
             body: JSON.stringify({ action: "piece", path: "אוצריא/" + p2, ref }), signal: AbortSignal.timeout(20000) });
-          const t2 = plainF(String((await r2.json().catch(() => ({})))?.text || "")), at2 = t2.indexOf(fq);
-          if (at2 >= 0) { const tt = p2.split("/").pop()!.replace(/\.txt$/, ""); got.push("[" + tt + "]\n" + t2.slice(Math.max(0, at2 - 100), at2 + 3500)); names.push(tt); ok = true; }
+          const raw2 = String((await r2.json().catch(() => ({})))?.text || ""), vp2 = versePart(raw2, verseN), t2 = vp2 === null ? plainF(raw2) : "", at2 = vp2 === null ? t2.indexOf(fq) : -1;
+          if (vp2) { const tt = p2.split("/").pop()!.replace(/\.txt$/, ""); got.push("[" + tt + "]\n" + vp2.slice(0, 3500)); names.push(tt); ok = true; }
+          else if (at2 >= 0) { const tt = p2.split("/").pop()!.replace(/\.txt$/, ""); got.push("[" + tt + "]\n" + t2.slice(Math.max(0, at2 - 100), at2 + 3500)); names.push(tt); ok = true; }
         } catch { /* Sefaria, below */ }
       }
       if (!ok && opts?.alsoRef) {
@@ -3889,6 +3927,10 @@ async function otzAnswer(auth: string, book: string, place: string, turns: Turn[
     }
     if (unread.length) extraNote += " " + unread.join(" ו") + " לא נקרא כאן: כתוב רק ״לא מצאתי את " + unread.join(" ו") + " על הפסוק בקטעים שקראתי״, ולעולם אל תכתוב שהמפרש אינו מביא את הפסוק או שאין לו דברים עליו.";
     if (got.length) extraNote += " אם בקטע של מפרש אין דברים על הפסוק, כתוב ״לא מצאתי בקטע שקראתי״, ולא שהמפרש אינו מביא אותו.";
+  }
+  if (!opts?.focus && opts?.asked) {
+    const al = askedLine(words, String(opts.asked));
+    if (al) { words = al + "\n\n" + words; focusNote = " הקטע הראשון בלשון הוא המקום שבו המקור עצמו עוסק במילות השאלה: ענה ממנו תחילה, וצטט ממנו."; }
   }
   const where = where0 + ", " + place.trim();
   const ask = "\n\nלפניך לשון המקור עצמה, " + where + ", מתוך ספריית אוצריא. ענה על בקשת החבר מתוכה בלבד: מה כתוב שם, ומה זה אומר. " +
@@ -4040,6 +4082,45 @@ async function wikiRead(lang: string, q: string, ask = ""): Promise<{ title: str
     .map((p: any) => ({ title: String(p.title), url: "https://" + lang + ".wikipedia.org/wiki/" + encodeURIComponent(String(p.title).replace(/ /g, "_")), text: String(p.extract).slice(0, 6000) }));
 }
 // ---------- בודק את עצמו (משה 27.11.2026, ״לא ממציאים״ הוא הקו האדום; המנהל: ״ג׳תקי״ט״ שהומצא בתשובה) ----------
+// LAST_LOOK_BEGIN (צוות המחשב, 21.12.2026) the last look at the wording of an answer, against what was read. Pure code
+const LOOK = (() => {
+  const SMALL = /^(?:[ושכהבלמ]{0,2}(?:של|את|אשר|הוא|היא|הם|הן|זה|זו|זאת|אם|כי|גם|אף|או|על|אל|לו|לה|בו|בה|עם|מי|מה|יש|כאשר|כדי|כן|לא|אין|אינו|אינה|רק|אלא|כל|עוד|האם|לפי|מפני|משום|יותר|אחר|אחרי|לפני|בין|כמו|כך|שבו|שבה|היה|היו|יהיה|כתב|כותב|כתוב|אומר|אמר|מובא|נמצא|נמצאת))$/;
+  const stem = (w: string) => { let x = w.replace(/ם/g, "מ").replace(/ן/g, "נ").replace(/ך/g, "כ").replace(/ף/g, "פ").replace(/ץ/g, "צ").replace(/^[ושכהבלמ](?=[א-ת]{4})/, "").replace(/^[הש](?=[א-ת]{4})/, "").replace(/(?:ותיו|ותיה|ימ|ינ|ות|יו|ה|ו|ת)$/, ""); x = x[0] + x.slice(1).replace(/[וי]/g, ""); return x; };
+  const flat = (t: string) => String(t || "").replace(/[֑-ׇ]/g, "").replace(/["״׳']/g, "").replace(/[^א-ת ]/g, " ").replace(/\s+/g, " ").trim();
+  const words = (t: string) => [...new Set(flat(t).split(" ").filter((w) => w.length > 2 && !SMALL.test(w)).map(stem).filter((w) => w.length > 1))];
+  // how much of a sentence's own words stand in a text: [found, all]
+  const share = (sen: string, set: Set<string>): [number, number] => { const w = words(sen); return [w.filter((x) => set.has(x)).length, w.length]; };
+  const foot = (l: string) => /^(?:מה שקראתי:|•\s*\[|\(מתוך |למעשה, כדאי לשאול רב|מה עוד פתוח:|מידע כללי מהרשת:)/.test(l.trim());
+  // "(– המידע לא אומת)" is the model's own remark, never the code's: beside a sentence whose words were read it leaves, beside another it is the site's mark
+  const OWN = /\s*\(\s*[–-]?\s*(?:ה?מידע\s+(?:זה\s+|הזה\s+)?)?(?:לא|אינו)\s+(?:אומת|מאומת)\s*\)/;
+  function ownMark(text: string, mat: string): string {
+    if (!OWN.test(text) || !mat.trim()) return text; const set = new Set(words(mat));
+    return text.split("\n").map((l) => l.split(/(?<=[.!?])(\s+)/).map((sen) => { if (!OWN.test(sen)) return sen; const bare = sen.replace(OWN, ""), [n, all] = share(bare, set); return n * 2 >= all ? bare : sen.replace(OWN, " (לא בדקתי)"); }).join("")).join("\n");
+  }
+  // "מה עוד פתוח" that asks what a sentence of the answer already ruled ("האם מיגו מועיל במקום שיש עדים", under "מיגו במקום עדים לא אמרינן"): the line leaves
+  const RULED = /(?:^|\s)[ושד]?(?:לא|אין|אינו|אינה|אינם|מותר|אסור|חייב|פטור|צריך|נאמן|מועיל|כשר|פסול|הלכה)(?=\s|$)/;
+  function openLine(text: string): string {
+    const ls = text.split("\n"), body = ls.filter((l) => !foot(l)).join("\n").split(/(?<=[.!?:])\s+|\n/).filter((x) => RULED.test(flat(x))).map((x) => new Set(words(x)));
+    return ls.filter((l) => {
+      const m = l.trim().match(/^מה עוד פתוח:\s*(.+)$/); if (!m) return true;
+      return !m[1].split(/\s+או\s+/).some((p) => body.some((b) => { const [n, all] = share(p, b); return n >= 3 && n * 2 >= all; }));
+    }).join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+  // an answer whose first sentence left never starts in its middle: "כלומר, …"
+  const opening = (text: string) => text.replace(/^(\s*(?:@\S+(?: \S+)? )?)(?:כלומר|דהיינו|לכן|ולכן|לפיכך|אם כן|אי לכך)\s*,?\s+(?=[א-ת״])/, "$1");
+  // a reason with no source of its own ("כך נמצא האדם מוקף במצוות כשנכנס לביתו", not in the סימן that was read): marked. Only a sentence that opens as a reason
+  // or an outcome, with no quote and no place in it, and most of its words nowhere in what was read
+  const WHY = /^(?:[-•*]\s*)?(?:וכך|כך|ובכך|בכך|על ידי כך|ועל ידי כך|הטעם|והטעם|טעם הדבר|הסיבה|והסיבה|זאת משום|זאת כדי|זה משום|זה כדי|משום ש|מפני ש|כדי ש|נמצא ש|יוצא ש)/;
+  function reason(text: string, mat: string): string {
+    if (!mat.trim()) return text; const set = new Set(words(mat));
+    return text.split("\n").map((l) => foot(l) ? l : l.split(/(?<=[.!?])(\s+)/).map((sen) => {
+      if (!WHY.test(sen.trim()) || /["״“(]/.test(sen.replace(/[א-ת]["״][א-ת]/g, ""))) return sen;
+      const [n, all] = share(sen, set); return all >= 3 && n * 2 < all ? sen.replace(/([.!?]?)$/, " (לא בדקתי)$1") : sen;
+    }).join("")).join("\n");
+  }
+  return { ownMark, openLine, opening, reason, share, words };
+})();
+// LAST_LOOK_END
 // READ_MARK_BEGIN
 // ---------- a mark only on what was not read (כנות ואימות, 20.12.2026; site/tools/staging/unchecked-mark-test.js) ----------
 // "(לא בדקתי)" is put by a model's list, or beside a place written another way, so it landed on sentences that were read, in another spelling
