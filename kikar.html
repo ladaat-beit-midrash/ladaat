@@ -27772,7 +27772,7 @@ function renderThreadBody(s, t) {
     // once in two minutes at most; where the table is not there yet (the site before update-289) the page is quiet and asks again in ten minutes
     if (!force && BEI.at && Date.now() - BEI.at < (BEI.off ? 600000 : 120000)) { if (then) then(); return; }
     BEI.busy = true; BEI.at = Date.now();
-    window.LADAAT_DB.client.from("beirur_library").select("thread_id, space_id, state, offered_to, owner_route, domain, data, approved_at")
+    window.LADAAT_DB.client.from("beirur_library").select("thread_id, space_id, state, domain, data, approved_at")
       .order("approved_at", { ascending: false, nullsFirst: false }).limit(500).then(function (r) {
         BEI.busy = false;
         if (!r || r.error) { BEI.off = true; if (!BEI.rows) BEI.rows = []; if (then) then(); return; }
@@ -27797,6 +27797,7 @@ function renderThreadBody(s, t) {
     var m = String((e && e.message) || e || "");
     if (/not an open place/.test(m)) return "הדיון כבר לא במקום פתוח, ולכן אי אפשר להכניס אותו לספרייה";
     if (/needed/.test(m)) return "חסרות השאלה או לאן הגיע הדיון";
+    if (/message was removed/.test(m)) return "הודעה בדיון נמחקה או הוסתרה מאז שנכתבה הטיוטה. לחץ ״כתיבה מחדש״";
     if (/does not fit/.test(m)) return "הסיכום ארוך מדי או לא תקין. קצר אותו ונסה שוב";
     if (/read only/.test(m)) return "החשבון שלך פתוח לצפייה בלבד";
     return "לא נשמר. נסה שוב בעוד רגע";
@@ -27836,7 +27837,7 @@ function renderThreadBody(s, t) {
         } }, "הורדה מהמדף ועריכה")) : null);
     }
     if (!mine || isReadOnly()) return null;
-    var other = row.owner_route || t.author !== state.me;   // the words are about "the opener" when it is not he who reads
+    var other = t.author !== state.me;   // the words are about "the opener" when it is not he who reads (the table does not tell whether he was active: that is not for members to read)
     if (BEI.ai[t.id] === "work") {
       return h("section", { class: "bei-box", "aria-live": "polite" }, h("span", { class: "bei-kicker", text: "ספריית הבירורים" }),
         h("p", { class: "bei-q", text: "עוזר AI כותב טיוטה מתוך הדיון…" }), h("p", { class: "bei-note", text: "זה לוקח כחצי דקה. אפשר להמשיך לקרוא." }));
