@@ -216,3 +216,6 @@ img.av { object-fit: cover; }
 :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select):focus-visible {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(61 106 153 / .14);
 }
+
+/* marked text in the site's own blue, soft, not the browser's (a member, 16.12.2026) */
+::selection { background: color-mix(in srgb, var(--accent) 20%, transparent); }

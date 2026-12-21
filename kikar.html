@@ -234,6 +234,9 @@ img.av { object-fit: cover; }
 :where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=submit], [type=button], [type=reset], [type=image]), textarea, select):focus-visible {
   outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(61 106 153 / .14);
 }
+
+/* marked text in the site's own blue, soft, not the browser's (a member, 16.12.2026) */
+::selection { background: color-mix(in srgb, var(--accent) 20%, transparent); }
 /* academic reading: serif bodies, measured line length */
 .thread-title { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .thread-title h2 { font-size: 1.75rem; font-weight: 700; }
@@ -1474,6 +1477,9 @@ html.sw-still .gl-card.gl-flash { animation: none; outline: 2px solid color-mix(
 .qp-text { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.7; color: var(--ink); }
 .qp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .qp-who { font-size: .85rem; color: var(--muted); }
+.qp-foot .q-like { margin-inline-start: auto; align-self: center; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: .84rem; color: var(--muted); cursor: pointer; }
+.qp-foot .q-like svg { width: 15px; height: 15px; }
+.qp-foot .q-like.on, .qp-foot .q-like:hover, .qp-foot .q-like:focus-visible { color: var(--accent); }
 .qp-go { background: none; border: 0; padding: 0; font: inherit; font-size: .88rem; color: var(--accent); cursor: pointer; }
 .qp-go:hover, .qp-go:focus-visible { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent); text-underline-offset: 3px; }
 .qp-off { display: block; margin-top: 4px; background: none; border: 0; padding: 0; font-size: .74rem; color: var(--muted); opacity: .65; cursor: pointer; }
@@ -5845,9 +5851,14 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
     return true;
   }
+  // a writer whose box lost the focus in the middle goes on typing: the next "ב" (KeyC) opened a new discussion, "ר" a reply, "." the search
+  // (a member, 10.12.2026). For a few seconds after writing, and while keys keep coming, the one-key shortcuts stay silent
+  var typedAt = 0, TYPED_QUIET = 5000;
+  if (KEY_SHORTCUTS) document.addEventListener("input", function (e) { var t = e.target; if (t && (/^(INPUT|TEXTAREA)$/.test(t.tagName || "") || t.isContentEditable)) typedAt = Date.now(); }, true);
   if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
     if (!state || !state.me || !myPref("keys")) return;
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable, mods = e.ctrlKey || e.metaKey || e.altKey;
+    if (!typing && !mods && e.key && e.key.length === 1 && Date.now() - typedAt < TYPED_QUIET) { typedAt = Date.now(); return; }
     if (((e.ctrlKey || e.metaKey) && (e.code === "KeyK" || e.key === "k" || e.key === "K" || e.key === "ל")) || ((e.key === "/" || e.code === "Slash") && !e.shiftKey && !typing && !mods)) {
       if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
     }
@@ -5879,12 +5890,13 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     document.addEventListener("mouseup", function (e) {
       if (e.target === pill) return;
       setTimeout(function () {
-        if (!state || !state.me || !myPref("floatQuote") || !ui.thread) return hide();
+        if (!state || !state.me || !myPref("floatQuote")) return hide();
         var sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
         if (!text || !sel.rangeCount) return hide();
         var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-        var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
-        if (!post) return hide();
+        var body = box && box.closest("#main .body, .bubble .body"), post = body && body.closest("[data-post]");
+        // in a discussion, and in a chat bubble too, the side chat as well (a member, 16.12.2026)
+        if (!post || (!ui.thread && !body.closest(".bubble"))) return hide();
         if (typeof mnTarget === "function" && mnTarget(sel)) return hide();   // the margin-note bubble (16-postmodern) carries "ציטוט" itself
         var r = sel.getRangeAt(0).getBoundingClientRect();
         picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };
@@ -8687,11 +8699,13 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
         var whoOf = function (x) { return x.from ? user(x.from).name : String(x.text).split(" סימן ")[0]; };
         var markOf = function (x) { var t = String(x.text), a = t.indexOf(" סימן "), b = t.indexOf(" על ההודעה שלך"); return a !== -1 && b > a ? t.slice(a + " סימן ".length, b) : ""; };
-        var people = [], marks = [];
-        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) people.push(p); if (k && marks.indexOf(k) === -1) marks.push(k); });
+        var people = [], names = [], marks = [];
+        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) { people.push(p); names.push(whoOf(x)); } if (k && marks.indexOf(k) === -1) marks.push(k); });
         var who = whoOf(g.n), at = g.n.text.indexOf(" על ההודעה שלך"), rest = at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "";
         if (people.length === 1) g.text = who + " סימן " + (marks.length > 1 ? marks.slice(0, -1).join(", ") + " ו" + marks[marks.length - 1] : marks[0] || "את ההודעה שלך") + (marks.length ? " על ההודעה שלך" : "") + rest;
-        else g.text = who + (people.length === 2 ? " ועוד אחד" : " ועוד " + (people.length - 1)) + " סימנו את ההודעה שלך" + rest;
+        // who they are, by name, not "ועוד אחד" (a member, 20.12.2026); past three, two names and the number of the others
+        else g.text = (names.length === 2 ? names[0] + " ו" + names[1] : names.length === 3 ? names[0] + ", " + names[1] + " ו" + names[2]
+          : names[0] + ", " + names[1] + " ועוד " + (names.length - 2)) + " סימנו את ההודעה שלך" + rest;
       }
     });
     return out;
@@ -19133,9 +19147,11 @@ function renderThreadBody(s, t) {
     var ids = [];
     t.posts.forEach(function (p) { if (!p.deleted && !p.pending && ids.indexOf(p.author) === -1 && blockLevel(p.author) !== "full") ids.push(p.author); });
     if (!ids.length) return null;
+    // the AI helper has no circle of its own in the row (a member, 27.11 and 16.12.2026): its square mark stood out; its name stays on the pointer
+    var faces = ids.filter(function (id) { return id !== AI; });
     return h("span", { class: "tr-people", title: ids.slice(0, 12).map(function (id) { return user(id).name; }).join(", ") + (ids.length > 12 ? " ועוד" : "") },
-      ids.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
-      ids.length > 4 ? h("span", { class: "tr-more", text: "+" + (ids.length - 4) }) : null);
+      faces.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
+      faces.length > 4 ? h("span", { class: "tr-more", text: "+" + (faces.length - 4) }) : null);
   }
   // a discussion of a private forum shows a small quiet lock, "מנוי סגור" (Moshe 16.12.2026); one of an open forum shows nothing at all
   function isPrivForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed; }
@@ -25252,6 +25268,7 @@ function renderThreadBody(s, t) {
       h("p", { class: "qp-text", text: "״" + text + "״" }),
       h("div", { class: "qp-foot" },
         h("span", { class: "qp-who", text: x.author_name || "" }),
+        quoteLike(x.post_id),   // a like right here (a member, 16.12.2026); the same 👍 as on the message itself
         h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון")),
       h("button", { class: "qp-off", type: "button", onclick: function () { prefsOf(state.me).quotePopOff = true; save(); close(); } }, "לא להציג"));
     document.body.appendChild(card);
@@ -28183,7 +28200,7 @@ function renderThreadBody(s, t) {
     });
     // what the database has not taken yet stays visible until it has (the queue in db.js). A short wait for the connection is normal and shows nothing;
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
-    var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
+    var SAVE_QUIET = 10000, saveQuietT = null, dropAsked = false;
     // in a chat, a bubble that did not go out is marked softly, and a click on it sends it again (Moshe 23.11.2026)
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest(".bubble.unsent");

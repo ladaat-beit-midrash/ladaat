@@ -186,6 +186,7 @@
       h("p", { class: "qp-text", text: "״" + text + "״" }),
       h("div", { class: "qp-foot" },
         h("span", { class: "qp-who", text: x.author_name || "" }),
+        quoteLike(x.post_id),   // a like right here (a member, 16.12.2026); the same 👍 as on the message itself
         h("button", { class: "qp-go", type: "button", onclick: function () { close(); guardGo(x); } }, "לדיון")),
       h("button", { class: "qp-off", type: "button", onclick: function () { prefsOf(state.me).quotePopOff = true; save(); close(); } }, "לא להציג"));
     document.body.appendChild(card);

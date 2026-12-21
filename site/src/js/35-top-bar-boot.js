@@ -34,7 +34,7 @@
     });
     // what the database has not taken yet stays visible until it has (the queue in db.js). A short wait for the connection is normal and shows nothing;
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
-    var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
+    var SAVE_QUIET = 10000, saveQuietT = null, dropAsked = false;
     // in a chat, a bubble that did not go out is marked softly, and a click on it sends it again (Moshe 23.11.2026)
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest(".bubble.unsent");

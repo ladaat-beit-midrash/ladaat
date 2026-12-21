@@ -243,11 +243,13 @@
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
         var whoOf = function (x) { return x.from ? user(x.from).name : String(x.text).split(" סימן ")[0]; };
         var markOf = function (x) { var t = String(x.text), a = t.indexOf(" סימן "), b = t.indexOf(" על ההודעה שלך"); return a !== -1 && b > a ? t.slice(a + " סימן ".length, b) : ""; };
-        var people = [], marks = [];
-        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) people.push(p); if (k && marks.indexOf(k) === -1) marks.push(k); });
+        var people = [], names = [], marks = [];
+        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) { people.push(p); names.push(whoOf(x)); } if (k && marks.indexOf(k) === -1) marks.push(k); });
         var who = whoOf(g.n), at = g.n.text.indexOf(" על ההודעה שלך"), rest = at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "";
         if (people.length === 1) g.text = who + " סימן " + (marks.length > 1 ? marks.slice(0, -1).join(", ") + " ו" + marks[marks.length - 1] : marks[0] || "את ההודעה שלך") + (marks.length ? " על ההודעה שלך" : "") + rest;
-        else g.text = who + (people.length === 2 ? " ועוד אחד" : " ועוד " + (people.length - 1)) + " סימנו את ההודעה שלך" + rest;
+        // who they are, by name, not "ועוד אחד" (a member, 20.12.2026); past three, two names and the number of the others
+        else g.text = (names.length === 2 ? names[0] + " ו" + names[1] : names.length === 3 ? names[0] + ", " + names[1] + " ו" + names[2]
+          : names[0] + ", " + names[1] + " ועוד " + (names.length - 2)) + " סימנו את ההודעה שלך" + rest;
       }
     });
     return out;
