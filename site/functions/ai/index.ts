@@ -1088,7 +1088,9 @@ function fixQuoteTypos(text: string, mat: string): string {
     }
     if (hits.size !== 1) return q;   // no run, or two runs that disagree
     const w = cw[bad], s = src[at + bad];
-    if (w.length < 4 || have.has(w) || (bad > 0 && TITLE.test(cw[bad - 1])) || dist(w, s) > (w.length >= 6 ? 2 : 1)) return q;
+    // (ספרינט 20.12, המחשב 12: ״גומל בלבו״ for ״יגמור בלבו״) a quote of four words and more that is one run of the reading but for one word is
+    // that run: the word goes back to the source, however far it is, since a quote is copied letter by letter (rule 7ג). Shorter: only a typo
+    if (w.length < 4 || have.has(w) || (bad > 0 && TITLE.test(cw[bad - 1])) || (n < 4 && dist(w, s) > (w.length >= 6 ? 2 : 1))) return q;
     toks[bad] = toks[bad].replace(w, s);
     return toks.join(" ");
   };
