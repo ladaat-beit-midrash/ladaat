@@ -97,6 +97,8 @@ async function fixtures() {
     `insert into reactions (post_id, member_id, emoji) values (${q(F.forumP)}, ${A}, '💡') on conflict do nothing;`,
     space(F.dm, "chat", ""), members(F.dm, [ppl.admin, ppl.married]),
     post(F.dmP, F.dm, null, MARK + "-DM a message between two"),
+    // an approval of the assistant in a closed chat (update-291): the single member, who is not in the chat, must learn nothing of it, not even that it exists
+    `insert into chat_ai_consent (space_id, member_id, provider) values (${q(F.dm)}, ${M}, 'gemini') on conflict do nothing;`,
     space(F.aichat, "chat", "עוזר AI"), members(F.aichat, [ppl.married]),
     post(F.aichatP, F.aichat, null, MARK + "-AICHAT the married member's own talk with the representative", { by_ai: true }),
     space(F.circle, "forum", MARK + "-CIRCLENAME", "circle=" + q(F.circle)), space(F.circleChat, "chat", MARK + "-CIRCLENAME", "circle=" + q(F.circle)),

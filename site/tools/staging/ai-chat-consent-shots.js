@@ -15,6 +15,8 @@ async function shoot(label, ctxOpts) {
   const c = uid(), p = uid();
   const prefsA = (await sql(STAGING, `select prefs from profiles where id = ${q(A.id)}`))[0].prefs || {};
   await sql(STAGING, `update profiles set prefs = ${q(JSON.stringify({ ...prefsA, aiEngine: "gemini" }))}::jsonb where id = ${q(A.id)}`);
+  const prefsB = (await sql(STAGING, `select prefs from profiles where id = ${q(B.id)}`))[0].prefs || {};
+  await sql(STAGING, `update profiles set prefs = ${q(JSON.stringify({ ...prefsB, aiEngine: "gemini" }))}::jsonb where id = ${q(B.id)}`);
   await sql(STAGING, `insert into spaces (id, kind, is_public, name, owner) values (${q(c)}, 'chat', false, '', ${q(A.id)});
     insert into space_members (space_id, member_id) values (${q(c)}, ${q(A.id)}), (${q(c)}, ${q(B.id)});
     insert into posts (id, space_id, author, text) values (${q(p)}, ${q(c)}, ${q(B.id)}, 'שלום, מתי נוח לך ללמוד היום?')`);
@@ -55,10 +57,32 @@ async function shoot(label, ctxOpts) {
     await page.evaluate(() => { const b = document.querySelector(".ai-toggle"); if (b && b.getAttribute("aria-pressed") === "true") b.click(); });
     await page.waitForTimeout(900);
     await page.screenshot({ path: path.join(OUT, label + "-3-תזכורת-בתיבת-הכתיבה.png") });
-    console.log(label + ": נשמרו 3 צילומים; שורה מוצגת בתיבת הכתיבה: " + ((await page.locator("#main .ai-consent-line:visible").count()) > 0));
+    // the other member of the chat, who did not approve: the same line, with no "ביטול", and the full window when he asks
+    const sB = (await lib.session("married", true)).s;
+    const ctxB = await browser.newContext({ locale: "he-IL", ...ctxOpts });
+    await ctxB.addInitScript(([k, v]) => { if (!sessionStorage.getItem("e2e-set")) { localStorage.setItem(k, v); sessionStorage.setItem("e2e-set", "1"); } }, ["sb-" + lib.REF + "-auth-token", JSON.stringify(sB)]);
+    const pb = await ctxB.newPage();
+    await pb.goto(lib.STAGING_URL, { waitUntil: "domcontentloaded" });
+    await pb.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 });
+    await lib.closeOverlays(pb);
+    await pb.locator("#shared-ask button", { hasText: "לא, הוא שלי" }).click({ timeout: 4000 }).catch(() => {});
+    await pb.evaluate((h) => { location.hash = h; }, "#m-" + p);
+    for (let i = 0; i < 20 && !(await pb.locator(sel).count()); i++) {
+      await pb.evaluate(() => { const b = document.querySelector(".ai-toggle"); if (b && b.getAttribute("aria-pressed") !== "true") b.click(); });
+      await pb.waitForTimeout(500);
+    }
+    await pb.waitForTimeout(1800);
+    await pb.screenshot({ path: path.join(OUT, label + "-4-החבר-השני-רואה-את-השורה.png") });
+    await pb.locator(sel).fill("אפשר לשאול גם אני?");
+    await pb.locator(sel).press("Enter");
+    await pb.waitForSelector(MODAL, { timeout: 5000 });
+    await pb.waitForTimeout(500);
+    await pb.screenshot({ path: path.join(OUT, label + "-5-החבר-השני-מקבל-חלון.png") });
+    console.log(label + ": נשמרו 5 צילומים; שורה מוצגת בתיבת הכתיבה: " + ((await page.locator("#main .ai-consent-line:visible").count()) > 0));
   } finally {
     await browser.close().catch(() => {});
     await sql(STAGING, `update profiles set prefs = ${q(JSON.stringify(prefsA))}::jsonb where id = ${q(A.id)}`).catch(() => {});
+    await sql(STAGING, `update profiles set prefs = ${q(JSON.stringify(prefsB))}::jsonb where id = ${q(B.id)}`).catch(() => {});
     await sql(STAGING, `delete from posts where space_id = ${q(c)}; delete from space_members where space_id = ${q(c)}; delete from spaces where id = ${q(c)}`).catch(() => {});
   }
 }
