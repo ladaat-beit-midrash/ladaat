@@ -16,7 +16,7 @@
 -- Off with settings.ai.features.beirur.on = false (or the whole AI off). Revert: update-289-revert.sql
 -- privacy: ההצעה נשלחת רק לפותח הדיון (או לחשבון של משה); הדיון נבחר רק אם beirur_place_ok (פורום פתוח, לא נשואים, תגית סגורה, חוג, מוצמד או נמחק), והמדף נקרא רק כשהכלל הזה מתקיים גם ברגע הקריאה (עוד member_sees_space ו-thread_open_to אינם נחוצים: אין כאן מקום פרטי כלל)
 -- privacy-test: site/tools/tests/privacy-leaks.js, beirurim() (הצעה ומדף ממקומות סגורים, טיוטה של אחר, אורח), ובדיקות SQL 289 ב-site/tools/staging/sql-tests.js
--- privacy-review: PENDING
+-- privacy-review: אבטחה ופרטיות, 21.12.2026 (ענף claude/beirurim-security-review). נבדק: חבר קורא רק סיכום מאושר, ורק מדיון שעדיין בפורום פתוח (סגור, נשואים, תגית סגורה, חוג, מוצמד, נמחק, וגם דיון שהפך לסגור או נמחק אחרי האישור); הטיוטה נשלפת רק מהודעות חיות של חברים בדיון עצמו; אין שמות; כל פונקציית security definer בודקת הרשאה או סגורה ל-service_role; RLS ו-grant בשתי הטבלאות; קובץ ההחזרה. תוקן: (1) חבר קרא בסיכום מאושר גם owner_route, offered_to, approved_by, edited_by, model ו-posts_seen, ומהם אפשר לדעת שהפותח לא היה פעיל 21 יום, ולכן grant לפי עמודות המדף בלבד; (2) beirur_approve נחסם כשהודעה נמחקה או הוסתרה אחרי כתיבת הטיוטה. בדיקות: sql-tests 289 (כולן עוברות, כולל החזרה והרצה כפולה), privacy-leaks.js --api (אין דליפה), וקריאה דרך ה-REST כחבר רגיל. דוח: משרד/מנהל/מסירות-עובדים-15-12/אבטחה-בירורים.md
 
 create table if not exists public.beirur_owners (
   member_id uuid primary key references public.profiles(id) on delete cascade,
