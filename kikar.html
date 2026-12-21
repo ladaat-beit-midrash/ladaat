@@ -20103,7 +20103,13 @@ function renderThreadBody(s, t) {
           h("span", { class: "where", text: t.n + " הודעות · " + t.writers + " כותבים" }));
       })) : h("div", { class: "adm-calm", text: "השבוע היה שקט בפורומים הפתוחים." })),
       block("פניות שהמנהל טיפל בהן", done.length ? h("ul", { class: "wk-list" }, done.map(function (c) {
-        return h("li", null, h("span", { class: "dec-kind", text: contactLabel(c.type) }), h("span", { text: c.subject }));
+        // who asked and what was answered, and a click opens the request itself (Moshe 21.12, flag 968c047a: "מה דיווח ועל מה?")
+        var at = c.at ? new Date(c.at).getTime() : 0, full = (state.contacts || []).find(function (x) { return x.type === c.type && x.status === "done" && Math.abs((x.handledAt || 0) - at) < 3000; });
+        var who = full && full.by ? (user(full.by) || {}).name : "", ans = full && full.reply ? String(full.reply).replace(/\s+/g, " ").slice(0, 110) : "";
+        return h("li", null, h("span", { class: "dec-kind", text: contactLabel(c.type) }),
+          h("span", null, h("button", { class: "act", type: "button", title: "לפתוח את הפנייה", onclick: function () { go(c.type === "bug" ? "__bugs" : "__inbox"); } }, c.subject),
+            who ? h("span", { class: "where", text: " · " + who }) : null,
+            ans ? h("div", { class: "where", text: "התשובה: " + ans }) : null));
       })) : h("div", { class: "adm-calm", text: "לא היו פניות השבוע." + (w.contacts_new ? " " + w.contacts_new + " פתוחות אצל המנהל." : "") })),
       block("מה תוקן ונוסף באתר", fixes.length ? h("ul", { class: "wk-list" }, fixes.map(function (f) { return h("li", null, h("span", { text: f })); }))
         : h("div", { class: "adm-calm", text: "אין שינויים שנרשמו השבוע." })),
