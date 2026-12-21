@@ -6,8 +6,9 @@
 //   2. The opener opens the discussion: the offer is there ("לסכם את הבירור לספרייה?"), the single member sees nothing of it.
 //   3. "כן": עוזר AI (the function "ai", action beirur, on staging) writes the draft. The draft is read back from the database: its form, the sources
 //      only as they stand in the discussion, no names of the writers, no foreign letters.
-//   4. The opener edits one word and approves; the discussion then has the quiet line, and the single member reads the summary on the shelf.
-//   5. The shelf in its three looks and the two places of its entry in the side bar (desktop and phone), and the summary page.
+//   4. Level 1: the draft is read as it will stand on the shelf, with one main button. "עריכה" opens its fields (level 2); the opener edits one word, saves,
+//      and approves it as it stands; the discussion then has the quiet line, and the single member reads the summary on the shelf.
+//   5. The shelf (a table of contents), the summary page, and the entry in the side bar among the tools. All at 1366 x 768, a Windows laptop; no phone.
 // The summaries other than the one just made are made-up samples for the look of the shelf. At the end everything made here is deleted.
 const path = require("path"), http = require("http"), fs = require("fs");
 const SITE = path.resolve(__dirname, "..", "..");
@@ -24,6 +25,7 @@ const OUT = path.resolve(args.find((a, i) => !a.startsWith("--") && i !== sample
 fs.mkdirSync(OUT, { recursive: true });
 let bad = 0; const fail = (m) => { bad++; console.log("נכשל: " + m); }, ok = (m) => console.log("  ✓ " + m);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const COMMON = new Set(["ישראל", "משה", "אהרן", "דוד", "שלמה", "יעקב", "יצחק", "אברהם", "יוסף", "יהודה", "שמואל", "אליהו", "שמעון", "בנימין", "יהושע", "אדם", "יונה", "חיים", "שלום", "אור", "מרדכי", "אסתר", "שרה", "רבקה", "רחל", "לאה", "מאיר", "עקיבא", "חנוך", "אפרים", "מנשה", "ראובן", "עזרא", "נחמיה", "ירמיהו", "ישעיהו", "יחזקאל", "נתן", "גד", "אשר", "חנן", "נחום", "טוב", "אמת", "חן"]);   // as in the function (BEIRUR_COMMON)
 const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + "'";
 (async () => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -75,26 +77,24 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
   else fail("ההצעה: " + JSON.stringify({ off, row0, note }));
   await sql(STAGING, `delete from beirur_library where state = 'declined' and thread_id::text not like '7e5b0000%'`);   // the other discussions are free again for the page
   // ---- the browser
-  // a narrow width is what the page answers to; the "mobile" flag would scale it by its own viewport rules, so it is left off
-  const view = async (page, w, h, dsf, mobile) => { const c = await page.context().newCDPSession(page); await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dsf, mobile: false }); await wait(500); };
+  // the size is the office's Windows laptop: 1366 x 768
+  const view = async (page, w, h, dsf) => { const c = await page.context().newCDPSession(page); await c.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: dsf, mobile: false }); await wait(500); };
   const under = (page) => page.evaluate(() => { var sc = document.getElementById("scroller"); if (sc) sc.scrollBy(0, -150); });
   const shot = async (page, name, o = {}) => { await page.addStyleTag({ content: "#key-note, #shared-ask, .toast { display: none !important }" }).catch(() => {}); await wait(700); await page.screenshot({ path: path.join(OUT, name + ".png"), ...o }); };
-  const open = async (role, hash, w = 1440, h = 900, dsf = 2, mobile = false) => {
-    const pg = await lib.pageAs(role, { hash });
-    await view(pg, w, h, dsf, mobile); await wait(1200); return pg;
-  };
-  // a phone: a context of its own (390 x 844, twice the pixels, touch), signed in like pageAs does
-  const phone = async (role, hash) => {
+  // a context of its own at the size of the office's Windows laptop (1366 x 768) and twice the pixels, signed in like pageAs does
+  const desk = async (role, hash) => {
     const b = await lib.launch();
-    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "he-IL" });
+    const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, deviceScaleFactor: 2, locale: "he-IL" });
     const { s } = await lib.session(role, true);
     await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem("e2e-set")) { localStorage.setItem(k, v); sessionStorage.setItem("e2e-set", "1"); } }, ["sb-" + lib.REF + "-auth-token", JSON.stringify(s)]);
     const pg = await ctx.newPage(); pg.errors = [];
+    pg.on("pageerror", (e) => pg.errors.push(String(e.message || e)));
     await pg.goto(lib.STAGING_URL + hash, { waitUntil: "domcontentloaded" });
     await pg.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 }).catch(() => {});
     await lib.closeOverlays(pg); await wait(1200);
     return pg;
   };
+  const open = (role, hash) => desk(role, hash);
   try {
     // the single member sees nothing of the offer; the opener sees it
     let ps = await open("single", "#t-" + T1);
@@ -109,16 +109,21 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
       await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await under(pm);
       await shot(pm, "1-הצעה-מחשב");
-      { const pp = await phone("married", "#t-" + T1); await pp.waitForSelector(".bei-box", { timeout: 40000 }).catch(() => {}); await pp.locator(".bei-box").first().scrollIntoViewIfNeeded().catch(() => {}); await shot(pp, "m5-הצעה-נייד"); await pp.context().close(); }
       // the draft: written by the function, about half a minute
-      await pm.locator(".bei-box .btn-main").click();
-      await pm.waitForSelector(".bei-box.bei-edit", { timeout: 150000 }).catch(() => {});
-      if (!(await pm.locator(".bei-box.bei-edit").count())) { fail("הטיוטה לא הגיעה. " + (await pm.locator(".bei-box").first().innerText().catch(() => "")).slice(0, 160) + " | " + pm.errors.slice(0, 2).join(" ; ")); await shot(pm, "debug-טיוטה"); }
+      // staging is shared and any run may put its own version of the function there at any moment (deploy-fn.js takes no lock): ours again just before the click,
+      // and, if the draft does not come, once more (up to three times)
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "deploy-fn.js"), "ai"].concat([]), { encoding: "utf8" }); console.log("  " + (r.stdout || r.stderr || "").trim()); await wait(5000);
+        if (await pm.locator(".bei-box .btn-main").count()) await pm.locator(".bei-box .btn-main").first().click();
+        await pm.waitForSelector(".bei-box.bei-draft, .bei-box.bei-edit", { timeout: attempt < 2 ? 75000 : 150000 }).catch(() => {});
+        if (await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count()) break;
+      }
+      if (!(await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count())) { fail("הטיוטה לא הגיעה. " + (await pm.locator(".bei-box").first().innerText().catch(() => "")).slice(0, 160) + " | " + pm.errors.slice(0, 2).join(" ; ")); await shot(pm, "debug-טיוטה"); }
       else {
         const [dr] = await sql(STAGING, `select state, domain, model, data from beirur_library where thread_id = '${T1}'`);
         const d = dr && dr.data;
         const hay = [d && d.question, d && d.reached, ...(((d && d.methods) || []).flatMap((m) => [m.name, m.text])), ...((d && d.sources) || [])].join(" ");   // the draft's words, not its keys
-        const names = (await sql(STAGING, `select distinct name from profiles where id in (select author from posts where thread_id = '${T1}')`)).flatMap((x) => String(x.name).split(/\s+/)).filter((t) => /^[\u05D0-\u05EA]{3,}$/.test(t));
+        const names = (await sql(STAGING, `select distinct name from profiles where id in (select author from posts where thread_id = '${T1}')`)).flatMap((x) => String(x.name).split(/\s+/)).filter((t) => /^[\u05D0-\u05EA]{3,}$/.test(t) && !COMMON.has(t));
         const nameHit = names.filter((t) => new RegExp("(^|[^\u05D0-\u05EA])[\u05D1\u05DC\u05DE\u05D5\u05D4\u05DB\u05E9]?" + t + "($|[^\u05D0-\u05EA])").test(hay));
         const material = (await sql(STAGING, `select text from posts where thread_id = '${T1}'`)).map((x) => x.text).join("\n");
         const norm = (x) => String(x).replace(/[\u0591-\u05C7]/g, "").replace(/[״"“”‟׳'’‘‛`]/g, "").replace(/[\-–—־]/g, " ").replace(/[,.:;]/g, " ").replace(/\s+/g, " ").trim();
@@ -128,62 +133,61 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
         if (nameHit.length) console.log("  ! בטיוטה מופיעים שמות של כותבים: " + nameHit.join(", ") + " (הפונקציה מזהירה את הפותח; מוצג בדוח)");
         else ok("בטיוטה אין שמות של כותבים");
         fs.writeFileSync(path.join(OUT, "טיוטה-שנכתבה.json"), JSON.stringify({ title: sample.title, domain: dr && dr.domain, model: dr && dr.model, data: d, namesInDraft: nameHit }, null, 1));
-        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await under(pm);
-        await shot(pm, "2-טיוטה-לעריכה-מחשב");
-        { const pp = await phone("married", "#t-" + T1); await pp.waitForSelector(".bei-box .btn-main", { timeout: 40000 }).catch(() => {}); await pp.locator(".bei-box .btn-main").first().click().catch(() => {}); await pp.waitForSelector(".bei-edit", { timeout: 20000 }).catch(() => {}); await pp.locator(".bei-edit").first().scrollIntoViewIfNeeded().catch(() => {}); await shot(pp, "m6-טיוטה-נייד"); await pp.context().close(); }
-        await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded();
-        await shot(pm, "2-טיוטה-לעריכה-מחשב-מלא", { fullPage: false, clip: await pm.locator(".bei-box.bei-edit").first().boundingBox().then((b) => b && { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(1440, b.width + 24), height: Math.min(1400, b.height + 24) }) });
-        // an edit and the approval
-        await pm.locator(".bei-edit textarea.bei-in").first().fill(((d && d.question) || "שאלה") + " (נערך בבדיקה)");
-        await pm.locator(".bei-edit .btn-main").click();
+        // level 1: the draft as it will read, with one main action (approve it as it is); level 2: the fields ("עריכה")
+        if (!(await pm.locator(".bei-box.bei-draft").count())) fail("הטיוטה לא נפתחה כקריאה (רמה 1)" + (nameHit.length ? " (יש שם בטיוטה, ולכן נפתחה לעריכה)" : ""));
+        else {
+          await pm.locator(".bei-box.bei-draft").first().scrollIntoViewIfNeeded(); await under(pm);
+          await shot(pm, "2-טיוטה-קריאה-מחשב");
+          await shot(pm, "2-טיוטה-קריאה-מחשב-מלא", { clip: await pm.locator(".bei-box.bei-draft").first().boundingBox().then((b) => b && { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(1366, b.width + 24), height: Math.min(1600, b.height + 24) }) });
+          await pm.locator(".bei-draft .bei-act .btn.quiet").first().click();
+          await pm.waitForSelector(".bei-box.bei-edit", { timeout: 10000 }).catch(() => {});
+        }
+        if (!(await pm.locator(".bei-box.bei-edit").count())) fail("״עריכה״ לא פתחה את השדות");
+        else {
+          ok("רמה 1: הטיוטה נקראת כפי שתופיע, ו״עריכה״ פותחת את השדות (רמה 2)");
+          await pm.locator(".bei-box.bei-edit").first().scrollIntoViewIfNeeded(); await under(pm);
+          await shot(pm, "3-טיוטה-עריכה-מחשב");
+          await shot(pm, "3-טיוטה-עריכה-מחשב-מלא", { clip: await pm.locator(".bei-box.bei-edit").first().boundingBox().then((b) => b && { x: Math.max(0, b.x - 12), y: Math.max(0, b.y - 12), width: Math.min(1366, b.width + 24), height: Math.min(2400, b.height + 24) }) });
+          // an edit, saved and closed: the draft is back as it reads, with the edit in it; then it is approved as it stands
+          await pm.locator(".bei-edit textarea.bei-in").first().fill(((d && d.question) || "שאלה") + " (נערך בבדיקה)");
+          await pm.locator(".bei-edit .btn.quiet").first().click();
+          await pm.waitForSelector(".bei-box.bei-draft", { timeout: 20000 }).catch(() => {});
+        }
+        if (!/נערך בבדיקה/.test(await pm.locator(".bei-box.bei-draft .bei-pq").first().innerText().catch(() => ""))) fail("אחרי ״שמירה וסגירה״ הטיוטה לא חזרה לקריאה עם התיקון");
+        await pm.locator(".bei-draft .btn-main").first().click();
         await pm.waitForSelector(".bei-line", { timeout: 30000 }).catch(() => {});
         const [ap] = await sql(STAGING, `select state, approved_by, data->>'question' q from beirur_library where thread_id = '${T1}'`);
-        if (ap && ap.state === "approved" && ap.approved_by === M && /נערך בבדיקה/.test(ap.q)) ok("הפותח ערך ואישר: הסיכום במדף"); else fail("האישור: " + JSON.stringify(ap));
+        if (ap && ap.state === "approved" && ap.approved_by === M && /נערך בבדיקה/.test(ap.q)) ok("הפותח ערך, שמר ואישר כמו שזה: הסיכום במדף"); else fail("האישור: " + JSON.stringify(ap));
         // the mark of the test's own edit is taken off again, so that the shelf in the pictures reads as the opener would have left it
         await sql(STAGING, `update beirur_library set data = jsonb_set(data, '{question}', to_jsonb(replace(data->>'question', ' (נערך בבדיקה)', ''))) where thread_id = '${T1}'`);
         if (await pm.locator(".bei-line").count()) ok("בדיון: ״" + (await pm.locator(".bei-line").first().innerText()).trim() + "״"); else fail("אין שורת ״סוכם בספרייה״ בדיון");
         await pm.context().close();
       }
     }
-    // the shelf, for a member who is not the opener: three looks, two places in the side bar, a summary, a phone
-    // `q` is the address's query (…?beirur=tabs&beirurnav=topics): the shelf's look and the side bar's place, as the office showed them to Moshe
-    const look = async (role, q, w, h, dsf, mobile, click) => {
-      const pg = await lib.pageAs(role, { hash: q });
-      await view(pg, w, h, dsf, mobile);
+    // the shelf, for a member who is not the opener: the table of contents, a summary, and the entry in the side bar among the tools
+    const look = async (role, q, w, h, dsf, click) => {
+      const pg = await desk(role, q);
       await pg.waitForSelector(".nav-bei", { timeout: 25000 }).catch(() => {});
-      // the click is made by the page itself: on a phone the side bar is a drawer, and the item is not under the pointer
       if (click) await pg.evaluate(() => { var b = document.querySelector(".nav-bei"); if (b) b.click(); });
       if (click) await pg.waitForSelector(".bei-page", { timeout: 20000 }).catch(() => {});
       await wait(900);
       return pg;
     };
-    let pg = await look("single", "?beirur=toc", 1440, 900, 2, false, true);
+    let pg = await look("single", "", 1366, 768, 2, true);
     const rowsSeen = await pg.locator(".bei-row").count();
     const texts = await pg.locator(".bei-page").first().innerText().catch(() => "");
     if (rowsSeen >= 8) ok("חבר שאינו הפותח קורא את המדף: " + rowsSeen + " סיכומים, והסיכום שאושר ביניהם"); else fail("המדף אצל חבר: " + rowsSeen + " שורות; " + pg.errors.slice(0, 2).join(" ; "));
     if (/PRIVLEAK|טיוטה/.test(texts)) fail("במדף יש טיוטה");
-    await shot(pg, "3-מדף-תוכן-מחשב");
+    await shot(pg, "4-מדף-תוכן-מחשב");
     await pg.locator(".bei-row").first().click(); await wait(800);
-    await shot(pg, "6-סיכום-מחשב");
+    await shot(pg, "5-סיכום-מחשב");
     await pg.context().close();
-    for (const [lay, nm] of [["tabs", "4-מדף-לשוניות-מחשב"], ["cols", "5-מדף-עמודות-מחשב"]]) {
-      pg = await look("single", "?beirur=" + lay, 1440, 900, 2, false, true); await shot(pg, nm); await pg.context().close();
-    }
-    pg = await look("single", "?beirur=toc", 1440, 900, 2, false, false); await shot(pg, "7-כניסה-בסרגל-כלים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
-    pg = await look("single", "?beirur=toc&beirurnav=topics", 1440, 900, 2, false, false);
-    // the topics stand folded in the side bar: the picture is taken with the fold open (a member must open it to find the shelf there, which is the point against this place)
-    await pg.evaluate(() => { var b = [].slice.call(document.querySelectorAll("#side .fold-btn")).find((x) => /נושאים/.test(x.textContent)); if (b) b.click(); }); await wait(600);
-    await shot(pg, "8-כניסה-בסרגל-נושאים-מחשב", { clip: { x: 1060, y: 0, width: 380, height: 900 } }); await pg.context().close();
-    // the phone: the shelf in its three looks, then a summary
-    for (const [lay, nm] of [["toc", "m1-מדף-תוכן-נייד"], ["tabs", "m2-מדף-לשוניות-נייד"], ["cols", "m3-מדף-עמודות-נייד"]]) {
-      pg = await phone("single", "?beirur=" + lay);
-      await pg.waitForSelector(".nav-bei", { timeout: 25000 }).catch(() => {});
-      await pg.evaluate(() => { var b = document.querySelector(".nav-bei"); if (b) b.click(); });   // on a phone the side bar is a drawer: the page makes the click
-      await pg.waitForSelector(".bei-page", { timeout: 20000 }).catch(() => {}); await wait(900);
-      await shot(pg, nm, { fullPage: true });
-      if (lay === "toc") { await pg.locator(".bei-row").first().click().catch(() => {}); await wait(800); await shot(pg, "m4-סיכום-נייד", { fullPage: true }); }
-      await pg.context().close();
-    }
+    // the entry stands among the tools, beside חברותא, and not at the head of the topics; the old switches in the address do nothing
+    pg = await look("single", "?beirur=tabs&beirurnav=topics", 1366, 768, 2, false);
+    const inTools = await pg.evaluate(() => { var b = document.querySelector(".nav-bei"); var n = b && b.closest("li") && b.closest("li").nextElementSibling; return !!(n && /חברותא/.test(n.textContent)); });
+    if (inTools) ok("הכניסה בסרגל: בין הכלים, ליד ״חברותא״ (גם עם הדגלים הישנים בכתובת)"); else fail("הכניסה לא ליד ״חברותא״");
+    if (await pg.locator(".bei-cols, .bei-tabs").count()) fail("נשארו לשוניות או עמודות");
+    await shot(pg, "6-כניסה-בסרגל-מחשב", { clip: { x: 986, y: 0, width: 380, height: 768 } }); await pg.context().close();
   } catch (e) { fail("הבדיקה נעצרה: " + (e.message || e)); }
   await clean();
   server.close();

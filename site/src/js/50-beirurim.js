@@ -10,16 +10,11 @@
     { id: "halacha", name: "הלכה", note: "מה מותר, חובה או אסור למעשה" },
     { id: "machshava", name: "מחשבה", note: "אמונה, השקפה, פרשנות והבנה" },
     { id: "avoda", name: "עבודת ה׳", note: "תפילה, מידות, יראה ואהבה" }];
-  // the shelf's look (the three the office showed Moshe, 20.12.2026): "toc" a table of contents, the three domains one under the other;
-  // "tabs" one domain at a time; "cols" three columns side by side. And where its entry stands in the side bar: "tools" beside חברותא, or "topics"
-  // at the head of the topics, as "שאלות פתוחות". The recommended ones are the defaults; …?beirur=tabs and …?beirurnav=topics show the others
-  var BEI_LAYOUT = "toc", BEI_NAV = "tools";
-  try {
-    var beiQ = new URLSearchParams(location.search);
-    if (/^(toc|tabs|cols)$/.test(beiQ.get("beirur") || "")) BEI_LAYOUT = beiQ.get("beirur");
-    if (/^(tools|topics)$/.test(beiQ.get("beirurnav") || "")) BEI_NAV = beiQ.get("beirurnav");
-  } catch (e) { /* no address to read */ }
-  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, warn: {}, open: null, tab: "halacha", editing: {} };
+  // The shelf is a table of contents (the three domains one under the other), and its entry stands in the side bar among the tools, beside חברותא
+  // (Moshe 20.12.2026, from the three looks and the two places the office showed him; the others were taken out).
+  // editing[id] false: the draft as it will read in the library (level 1: read it and approve it as it is); true: its fields (level 2: change what is wrong).
+  // more[id]: the two rare actions of the draft ("כתיבה מחדש", "ביטול הטיוטה"), kept behind "עוד"
+  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, warn: {}, open: null, editing: {}, more: {} };
   function beiDomain(id) { return BEI_DOMAINS.find(function (d) { return d.id === id; }) || BEI_DOMAINS[1]; }
   function beiLoad(force, then) {
     if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client || BEI.busy) { if (then) then(); return; }
@@ -66,8 +61,8 @@
 
   // ---------- the entry in the side bar: only when there is something to show (an approved summary, a waiting offer, or the management) ----------
   function beiShown() { return LIVE && !BEI.off && (beiApproved().length > 0 || beiPending().length > 0 || isAdmin()); }
-  function beiSideItem(where) {
-    if (!beiShown() || BEI_NAV !== where) return null;
+  function beiSideItem() {
+    if (!beiShown()) return null;
     var n = beiApproved().length, w = beiPending().length;
     return h("li", null, h("button", { class: "navitem nav-bei", type: "button", "aria-current": ui.space === "__beirurim" ? "true" : "false",
       title: w ? "יש בירור שמחכה לסיכום שלך" : "בירורים מסוכמים מהדיונים, לפי תחום",
@@ -114,7 +109,7 @@
     window.LADAAT_DB.ai({ action: "beirur", thread: t.id }).then(function (x) {
       delete BEI.ai[t.id];
       if (x && x.skip) toast("אין בדיון מספיק חומר לסיכום" + (x.why ? ": " + x.why : ""));
-      else { BEI.warn[t.id] = x && x.warn ? x.warn : null; BEI.editing[t.id] = true; }
+      else { BEI.warn[t.id] = x && x.warn ? x.warn : null; BEI.editing[t.id] = !!(x && x.warn); BEI.more[t.id] = false; }
       beiRefresh();
     }, function (e) { delete BEI.ai[t.id]; toast((e && e.message) || "הטיוטה לא נכתבה. נסה שוב בעוד רגע"); renderMain(); });
   }
@@ -134,13 +129,7 @@
   }
   function beiDraftEl(t, row, other) {
     var f = beiFormOf(t, row), open = !!BEI.editing[t.id];
-    if (!open) {
-      return h("section", { class: "bei-box", "aria-label": "ספריית הבירורים" }, h("span", { class: "bei-kicker", text: "ספריית הבירורים" }),
-        h("p", { class: "bei-q", text: "יש טיוטה של סיכום לבירור הזה, והיא מחכה לעריכה ולאישור." }),
-        h("div", { class: "row bei-act" },
-          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { BEI.editing[t.id] = true; renderMain(); } }, "לעריכה ולאישור"),
-          h("button", { class: "btn quiet sm", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")));
-    }
+    if (!open) return beiPreview(t, row);
     function field(label, el) { return h("label", { class: "bei-field" }, h("span", { class: "bei-lbl", text: label }), el); }
     function area(key, rows, hint) {
       var ta = h("textarea", { class: "bei-in", rows: rows, "aria-label": hint || "" }); ta.value = f[key];
@@ -168,12 +157,34 @@
             beiCall("beirur_approve", { p_thread: t.id }, "הסיכום נכנס לספריית הבירורים").then(function (ok) { if (ok) { BEI.form[t.id] = null; BEI.editing[t.id] = false; beiRefresh(); } });
           });
         } }, "אישור לספרייה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () { beiSave(t, row, f, function () { BEI.editing[t.id] = false; toast("הטיוטה נשמרה"); beiRefresh(); }); } }, "שמירה וסגירה"),
-        h("button", { class: "btn quiet sm", type: "button", onclick: function () {
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { beiSave(t, row, f, function () { BEI.form[t.id] = null; BEI.editing[t.id] = false; toast("הטיוטה נשמרה"); beiRefresh(); }); } }, "שמירה וסגירה"),
+        h("span", { class: "spacer" }),
+        h("button", { class: "act", type: "button", onclick: function () {
           beiSave(t, row, f, function () { BEI.form[t.id] = null; beiMake(t); });
         } }, "כתיבה מחדש"),
-        h("span", { class: "spacer" }),
         h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")));
+  }
+  // The draft as it will read on the shelf (level 1): the question, the views, the sources, where it reached. One main action: approve it as it is.
+  // "עריכה" opens the fields (level 2); the two rare ones, to write it again or to throw it away, are behind "עוד"
+  function beiPreview(t, row) {
+    var d = row.data || {}, dom = beiDomain(row.domain);
+    return h("section", { class: "bei-box bei-draft", "aria-label": "טיוטת הסיכום" }, h("span", { class: "bei-kicker", text: "ספריית הבירורים · טיוטה" }),
+      h("p", { class: "bei-note", text: "עוזר AI כתב את הטיוטה מתוך הדיון בלבד, בלי שמות ובלי פסק. קרא אותה. אם היא מדויקת, אשר אותה והיא תעלה לספרייה. אם לא, לחץ ״עריכה״." }),
+      h("p", { class: "bei-q bei-pq", text: d.question || "" }),
+      h("ol", { class: "bei-meths" }, (d.methods || []).map(function (m) { return h("li", null, h("b", { text: m.name }), h("p", { text: m.text })); })),
+      (d.sources || []).length ? h("p", { class: "bei-ps" }, h("span", { class: "bei-h2", text: "מקורות שהוזכרו: " }), (d.sources || []).join(" · ")) : null,
+      h("p", { class: "bei-ps" }, h("span", { class: "bei-h2", text: "לאן הגיע הדיון: " }), d.reached || ""),
+      h("p", { class: "bei-note", text: "היא תופיע בתחום ״" + dom.name + "״." }),
+      h("div", { class: "row bei-act" },
+        h("button", { class: "btn btn-main sm", type: "button", onclick: function () {
+          beiCall("beirur_approve", { p_thread: t.id }, "הסיכום נכנס לספריית הבירורים").then(function (ok) { if (ok) { BEI.form[t.id] = null; BEI.editing[t.id] = false; BEI.more[t.id] = false; beiRefresh(); } });
+        } }, "אישור לספרייה"),
+        h("button", { class: "btn quiet sm", type: "button", onclick: function () { BEI.editing[t.id] = true; renderMain(); } }, "עריכה"),
+        h("span", { class: "spacer" }),
+        BEI.more[t.id] ? [
+          h("button", { class: "act", type: "button", onclick: function () { BEI.form[t.id] = null; beiMake(t); } }, "כתיבה מחדש"),
+          h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")]
+          : h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () { BEI.more[t.id] = true; renderMain(); } }, "עוד")));
   }
   function beiCancel(t) {
     beiCall("beirur_decline", { p_thread: t.id }, "הטיוטה בוטלה").then(function (ok) { if (ok) { BEI.form[t.id] = null; BEI.editing[t.id] = false; beiRefresh(); } });
@@ -193,9 +204,9 @@
     return h("li", null, h("button", { class: "bei-row", type: "button", onclick: function () { BEI.open = row.thread_id; renderMain(); toTop(); } },
       h("span", { class: "bei-rq", text: d.question }), h("span", { class: "bei-rm", text: [beiSame(d) ? "" : d.title, beiWhen(row.approved_at)].filter(Boolean).join(" · ") })));
   }
-  function beiSection(dom, rows, bare) {
-    return h("section", { class: "bei-dom" + (bare ? " bare" : "") },
-      bare ? null : h("h3", { class: "bei-dh" }, h("span", { text: dom.name }), h("span", { class: "bei-dc", text: rows.length ? String(rows.length) : "" })),
+  function beiSection(dom, rows) {
+    return h("section", { class: "bei-dom" },
+      h("h3", { class: "bei-dh" }, h("span", { text: dom.name }), h("span", { class: "bei-dc", text: rows.length ? String(rows.length) : "" })),
       h("p", { class: "bei-dn", text: dom.note }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
@@ -213,16 +224,11 @@
     if (!BEI.rows) body = h("p", { class: "legend", text: "טוען…" });
     else if (!rows.length) body = h("div", { class: "bei-none" }, h("p", { text: "המדף עוד ריק." }),
       h("p", { class: "legend", text: "כשבירור בדיון נרגע, העוזר מציע לפותח הדיון לסכם אותו. אחרי שהפותח מאשר, הסיכום עולה לכאן." }));
-    else if (BEI_LAYOUT === "tabs") {
-      body = h("div", { class: "bei-tabs" }, h("div", { class: "bei-pick", role: "tablist" }, BEI_DOMAINS.map(function (d) {
-        return h("button", { type: "button", role: "tab", "aria-selected": BEI.tab === d.id ? "true" : "false", "aria-pressed": BEI.tab === d.id ? "true" : "false",
-          onclick: function () { BEI.tab = d.id; renderMain(); } }, d.name, by[d.id].length ? " " + by[d.id].length : ""); })),
-        beiSection(beiDomain(BEI.tab), by[BEI.tab], true));
-    } else body = h("div", { class: "bei-shelf bei-" + BEI_LAYOUT }, BEI_DOMAINS.map(function (d) { return beiSection(d, by[d.id]); }));
+    else body = h("div", { class: "bei-shelf" }, BEI_DOMAINS.map(function (d) { return beiSection(d, by[d.id]); }));
     return h("div", { class: "main bei-page" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go(glanceVisible() ? "__glance" : "__home"); } }, glanceVisible() ? "לבית המדרש במבט" : "לבית המדרש"),
         h("h2", { text: "ספריית הבירורים" })),
-      h("p", { class: "legend bei-intro", text: "בירורים שנעשו כאן בדיונים הפתוחים, מסוכמים אחרי שהם נרגעו: השאלה, השיטות שנאמרו, והמקום שאליו הדיון הגיע. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון, ומוביל אל הדיון המלא." }),
+      h("p", { class: "legend bei-intro", text: "בירורים מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מה נאמר ולאן הגיע. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון, ויש בו קישור אל הדיון המלא." }),
       pend.length ? h("p", { class: "bei-pend" }, pend.length === 1 ? "בירור אחד מחכה לסיכום: " : pend.length + " בירורים מחכים לסיכום: ",
         pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); })) : null,
       body);

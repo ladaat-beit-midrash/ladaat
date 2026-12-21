@@ -1,5 +1,6 @@
 // Uploads a server function (site\functions\<name>\index.ts) to the STAGING project only, through api.js (which refuses the live site).
 //   node site\tools\staging\deploy-fn.js mail
+//   node site\tools\staging\deploy-fn.js mail <קובץ.ts>       a file of your own instead of site\functions\mail\index.ts (for a comparison with an older text)
 //   node site\tools\staging\deploy-fn.js mail --login-secret   also sets staging's LOGIN_LINK_SECRET to a new random value, kept in
 //                                                               site\secrets-staging-login.txt (git ignores it) for minting test links
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
@@ -16,7 +17,7 @@ if (!/^[a-z]+$/.test(name || "")) throw new Error("which function?");
   }
   const form = new FormData();
   form.append("metadata", new Blob([JSON.stringify({ entrypoint_path: "index.ts", name, verify_jwt: false })], { type: "application/json" }));
-  form.append("file", new Blob([fs.readFileSync(path.join(ROOT, "site", "functions", name, "index.ts"))], { type: "application/typescript" }), "index.ts");
+  form.append("file", new Blob([fs.readFileSync(process.argv[3] && !process.argv[3].startsWith("--") ? path.resolve(process.argv[3]) : path.join(ROOT, "site", "functions", name, "index.ts"))], { type: "application/typescript" }), "index.ts");
   const r = await api(STAGING, "/functions/deploy?slug=" + name, { method: "POST", body: form, headers: { "Content-Type": undefined } });
   console.log(r.ok ? "deployed " + name + " to staging (" + (r.body.version || "") + ")" : "failed " + r.status + " " + JSON.stringify(r.body).slice(0, 300));
 })().catch((e) => { console.error("נכשל:", e.message); process.exit(1); });

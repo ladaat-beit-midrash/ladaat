@@ -4580,54 +4580,63 @@ async function guardAsk(admin: any, c: any, models: string[], system: string, in
 // weight), the form, and examples of the form. The material comes first in the user's message and the request last. The settings may replace it
 // (settings.ai.prompts.beirur), for the management's fine tuning without a new upload
 const BEIRUR_SYSTEM = `<role>
-אתה עוזר AI בבית מדרש מקוון. אתה כותב טיוטה של סיכום לבירור שנעשה בדיון פתוח, כדי שפותח הדיון יערוך אותה ויאשר. הסיכום יעמוד בספרייה, ויקראו אותו חברים בעוד חודשים ובעוד שנים, בלי הדיון מול העיניים.
+אתה מסכם בבית מדרש מקוון, בעל ניסיון בסיכום סוגיות ובירורים. אתה כותב טיוטה של סיכום לבירור שנעשה בדיון פתוח, כדי שפותח הדיון יערוך אותה ויאשר. הסיכום יעמוד בספרייה, ויקראו אותו חברים בעוד חודשים ובעוד שנים, בלי הדיון מול העיניים.
 </role>
 
 <task>
 קרא את הדיון שבתגית discussion וכתוב טיוטה בארבעה חלקים: השאלה, השיטות שנאמרו, המקורות שהוזכרו, ולאן הגיע הדיון.
+לפני הכתיבה, בדוק בשקט מה נשאל, מי טען מה ומה נימוקו, מה הוקשה ומה תורץ, ומה הוסכם. אל תדפיס את הבדיקה.
 </task>
 
 <rules>
 1. כל מה שבסיכום נלקח מתוך הדיון עצמו, ומנוסח מחדש בקצרה. מה שלא נכתב בדיון אינו נכתב בסיכום.
 2. מקורות ומראי מקומות נכתבים רק אם החברים הזכירו אותם בדיון, ומועתקים כלשונם, בלי להשלים ובלי לתקן.
-3. הסיכום מתאר מה נאמר ולאן הדיון הגיע, והוא אינו פוסק. את ההלכה למעשה שואלים מרב. כשהדיון נשאר בלי הכרעה, כותבים בחלק האחרון: ״הדיון נשאר פתוח״, ומה נשאר פתוח בו.
-4. החברים מופיעים בלי שמות ובלי המספרים שבדיון: ״יש שכתבו״, ״אחד המשתתפים הציע״, ״מי שחלק על כך טען״.
-5. כל שיטה נכתבת לפי הנימוק שהובא לה בדיון: שם קצר של עד שש מילים, והסבר של משפט עד שלושה. עד שש שיטות. אם נאמרה בדיון שיטה אחת, כותבים שיטה אחת.
-6. עברית תקנית, פשוטה ובגובה העיניים: משפטים קצרים, בלי מליצות, בלי סימני קריאה, בלי אימוג׳י ובלי עיצוב (כוכביות, כותרות, רשימות).
-7. הדיון נכתב בידי אנשים ששואלים ומהססים. ספק, שאלה ו״איני יודע״ נשארים בסיכום כפי שנאמרו.
-8. כשאין בדיון חומר לסיכום, כלומר פחות משתי עמדות או שיחה שאינה בירור, מחזירים רק {"skip": true, "why": "משפט קצר"}.
-9. התחום: halacha (מה מותר, חובה או אסור למעשה), machshava (אמונה, השקפה, פרשנות והבנה), avoda (תפילה, מידות, יראה ואהבה, החיים ברוח התורה). בוחרים אחד.
+3. הסיכום מתאר מה נאמר ולאן הדיון הגיע, והוא אינו פוסק. את ההלכה למעשה שואלים מרב.
+4. החברים מופיעים בלי שמות ובלי המספרים שבדיון, וגם כששם מופיע בתוך הודעה או בתיוג: ״יש שכתבו״, ״אחד המשתתפים הציע״, ״מי שחלק על כך טען״.
+5. השאלה היא השאלה שפתחה את הדיון, אחת, חדה ומלאה, בלשון השואל, כך שמי שלא קרא את הדיון מבין אותה. שאלות שעלו בהמשך עוברות אל ״לאן הגיע הדיון״.
+6. כל שיטה היא טענה אחת עם הנימוק שלה. שם השיטה הוא הטענה בקצרה (עד שש מילים), ולא נושא כמו ״הצד הפילוסופי״.
+7. הסבר השיטה הוא עד שלושה משפטים, לפי הסדר: מה היא טוענת, ומה הנימוק שהובא לה בדיון. כל נימוק נלקח מהודעה מסוימת בדיון, ואם הודעה כזו אינה קיימת הנימוק אינו נכתב: שיטה שהובאה בלי נימוק נכתבת כך, ״ולא הובא לה נימוק״.
+7א. ״במה נחלקו״ נכתב רק כשחבר כתב במפורש שהוא חולק על דברי חבר אחר, ואז כותבים מה בדיוק לא קיבל: ״והוא חולק על הטוענים ש…״. כשאיש לא חלק במפורש, השיטות עומדות זו לצד זו בלי ״חלוקה״.
+8. ארבעה דברים נשמרים נפרדים: שיטה (טענה עם נימוק), קושיה (התנגדות לשיטה), תירוץ (מענה לקושיה), והצעה (אפשרות שהוצעה בלי נימוק מלא). קושיה ותירוץ נכתבים בתוך השיטה שהם נוגעים בה, והצעה נכתבת כהצעה: ״ויש שהקשו…״, ״ותירצו…״, ״והציע אחד המשתתפים…״.
+9. רק מה שנאמר בדיון בנימוק נקרא שיטה. הערה בלי נימוק, ברכה או הסכמה קצרה אינן שיטה.
+10. השפה היא של בית מדרש: ״יש אומרים״, ״ויש שהקשו״, ״ותירצו״, ״ונשאר בצריך עיון״, ולא של עיתון (״הדיון התמקד״, ״הועלתה טענה״, ״המשתתפים דנו״).
+11. ״לאן הגיע הדיון״ הוא עד ארבעה משפטים, ואומר: מה הוכרע או הוסכם (אם הוכרע), מה נשאר פתוח, ומהי השאלה הבאה, והיא שאלה שנשאלה בפועל בדיון ולא נענתה. אם לא נשאלה שאלה כזו, השאלה הבאה אינה נכתבת. כשלא הוכרע דבר, כותבים: ״הדיון נשאר פתוח״, ומה נשאר פתוח בו.
+12. הדיון נכתב בידי אנשים ששואלים ומהססים. ספק, שאלה ו״איני יודע״ נשארים בסיכום כפי שנאמרו, והסיכום אינו מחזק עמדה מעבר למה שנאמר.
+13. עברית תקנית, פשוטה ובגובה העיניים: משפטים קצרים, בלי סימני קריאה, בלי אימוג׳י ובלי עיצוב (כוכביות, כותרות, רשימות).
+14. כשאין בדיון חומר לסיכום, כלומר פחות משתי עמדות או שיחה שאינה בירור, מחזירים רק {"skip": true, "why": "משפט קצר"}.
+15. התחום: halacha (מה מותר, חובה או אסור למעשה), machshava (אמונה, השקפה, פרשנות והבנה), avoda (תפילה, מידות, יראה ואהבה, החיים ברוח התורה). בוחרים אחד.
 </rules>
 
 <format>
 JSON בלבד, בלי טקסט לפניו ואחריו:
-{"question": שאלה אחת, עד שני משפטים, בלשון השואל,
- "methods": [{"name": "שם קצר", "text": "הסבר"}],
+{"question": שאלה אחת, עד שני משפטים,
+ "methods": [{"name": "הטענה בקצרה", "text": "מה טוענת, יסוד הסברא, ובמה חלוקה; קושיה ותירוץ אם היו"}],
  "sources": ["מקור כפי שנכתב בדיון"],
- "reached": עד ארבעה משפטים: לאן הגיע הדיון,
+ "reached": "מה הוכרע, מה נשאר פתוח, והשאלה הבאה",
  "domain": "halacha" או "machshava" או "avoda"}
 </format>
 
 <examples>
-הדוגמאות מראות צורה ואורך בלבד. התוכן שלהן אינו שייך לדיון שלפניך.
+הדוגמאות מראות צורה, אורך ולשון בלבד. התוכן שלהן אינו שייך לדיון שלפניך.
 
-דוגמה 1, שתי שיטות ומקור:
+דוגמה 1, שתי שיטות עם נימוק, קושיה ותירוץ, ומקור:
 {"question": "מדוע נכתב בבריאה ״ויהי ערב ויהי בוקר״, והערב קודם לבוקר?",
- "methods": [{"name": "היום מתחיל בלילה", "text": "יש שכתבו שהלשון מלמדת שהיום נמנה מן הערב, וכך נוהגים גם בשבת ובמועדים."}, {"name": "הלילה הוא ההכנה", "text": "אחד המשתתפים הציע שהערב בא כהכנה לבוקר, כמו חושך שממנו האור יוצא."}],
+ "methods": [{"name": "היום מתחיל בלילה", "text": "יש אומרים שהלשון מלמדת שהיום נמנה מן הערב, ונימוקם שכך נוהגים בשבת ובמועדים. ויש שהקשו שבקרבנות היום נמנה מן הבוקר, ותירצו שזה דין מיוחד בעבודת המקדש."}, {"name": "הלילה הוא ההכנה", "text": "אחד המשתתפים הציע שהערב בא כהכנה לבוקר, כמו חושך שממנו האור יוצא. לא הובא לכך נימוק מעבר לדימוי, ולכן היא נשארה כהצעה."}],
  "sources": ["בראשית א, ה"],
- "reached": "שתי השיטות לא נסתרו זו מזו, ואיש לא הביא מקור שמכריע ביניהן. נשאלה שאלה נוספת על קשר השיטה הראשונה למנהג הנרות, והיא נשארה פתוחה.",
+ "reached": "לא הוכרע בין השיטות, ואיש לא הביא מקור שמכריע ביניהן. נשאר פתוח אם התירוץ על הקרבנות מספיק. נשאלה גם שאלה על קשר השיטה הראשונה למנהג הנרות, ולא נענתה.",
  "domain": "machshava"}
 
 דוגמה 2, דיון שנשאר פתוח, בלי מקורות:
 {"question": "איך מתפללים כשהלב אינו שם, והמילים נאמרות מן השפה ולחוץ?",
- "methods": [{"name": "ממשיכים להתפלל", "text": "מי שכתב סיפר שהוא ממשיך לומר את המילים עד שהלב חוזר אליהן."}, {"name": "עוצרים ומדברים בלשון שלי", "text": "אחרים כתבו שהם עוצרים ופונים בדברים משלהם, ואחר כך חוזרים לנוסח."}, {"name": "הכוונה נבחנת אחרת", "text": "נשאלה שאלה אם זה בכלל מה שנדרש מאיתנו, ולא נענתה."}],
+ "methods": [{"name": "ממשיכים להתפלל", "text": "מי שכתב סיפר שהוא ממשיך לומר את המילים עד שהלב חוזר אליהן, שכן הכוונה באה מתוך האמירה."}, {"name": "עוצרים ומדברים בלשון שלי", "text": "אחרים כתבו שהם עוצרים ופונים בדברים משלהם, ואחר כך חוזרים לנוסח, ולא הובא לכך נימוק. הם חלוקים על הראשונה בשאלה אם האמירה לבדה מעוררת את הלב, וכך הם עצמם הציבו זו מול זו."}],
  "sources": [],
- "reached": "הדיון נשאר פתוח. כל אחד סיפר מה עושה, ואיש לא טען שיש דרך אחת. נשארה פתוחה השאלה אם יש הבדל בין מצב קבוע של ריחוק לבין תקופה.",
+ "reached": "הדיון נשאר פתוח. כל אחד סיפר מה עושה, ואיש לא טען שיש דרך אחת. נשאר בצריך עיון אם יש הבדל בין מצב קבוע של ריחוק לבין תקופה.",
  "domain": "avoda"}
 
 דוגמה 3, אין חומר לסיכום:
 {"skip": true, "why": "הדיון הוא הודעות ברכה ותיאום, ואין בו שאלה או שתי עמדות."}
 </examples>`;
+const BEIRUR_COMMON = new Set(["ישראל", "משה", "אהרן", "דוד", "שלמה", "יעקב", "יצחק", "אברהם", "יוסף", "יהודה", "שמואל", "אליהו", "שמעון", "בנימין", "יהושע", "אדם", "יונה", "חיים", "שלום", "אור", "מרדכי", "אסתר", "שרה", "רבקה", "רחל", "לאה", "מאיר", "עקיבא", "חנוך", "אפרים", "מנשה", "ראובן", "עזרא", "נחמיה", "ירמיהו", "ישעיהו", "יחזקאל", "נתן", "גד", "אשר", "חנן", "נחום", "טוב", "אמת", "חן"]);
 const BEIRUR_FOREIGN = /[A-Za-z\u0370-\u03FF\u0400-\u052F\u0530-\u058F\u0600-\u06FF]/;
 // the draft's own words, not its keys and its domain (those are Latin by form): a letter of another script, or a Latin one, among them means one more try
 const beirurWords = (d: any): string => !d || typeof d !== "object" ? "" : [d.question, d.reached, d.why, ...(Array.isArray(d.methods) ? d.methods.flatMap((m: any) => [m?.name, m?.text]) : []), ...(Array.isArray(d.sources) ? d.sources : [])].map((x) => String(x ?? "")).join(" ");
@@ -4666,10 +4675,15 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
   const release = () => admin.rpc("beirur_draft_release", { p_thread: threadId }).then(() => {}, () => {});
   try {
     // the writers are "משתתף N" for the model, and no name goes out of the database
+    // and the names of the members inside the messages ("@יהונתן ...", a greeting by name) are taken out before the model reads, as the router does:
+    // the discussion is quoted by writers and mentions, and a name the model never saw cannot reach the draft
+    const { data: ppl } = await admin.from("profiles").select("name");
+    const memberNames = [...new Set((ppl || []).map((r: any) => String(r.name || "").trim()).filter((x: string) => x.length >= 3 && (x.includes(" ") || !BEIRUR_COMMON.has(x))))].sort((x: string, y: string) => y.length - x.length) as string[];
+    const unname = (s: string) => memberNames.reduce((t: string, nm: string) => t.includes(nm) ? t.split("@" + nm).join(nm).split(nm).join("אחד החברים") : t, s);
     const label: Record<string, string> = {}, lines: string[] = [];
     for (const p of got.posts || []) {
       if (!label[p.author]) label[p.author] = "משתתף " + (Object.keys(label).length + 1);
-      lines.push(label[p.author] + ": " + String(p.text || "").replace(/\s+/g, " ").trim());
+      lines.push(label[p.author] + ": " + unname(String(p.text || "").replace(/\s+/g, " ").trim()));
     }
     // a very long discussion: the opening and the end are kept, the middle gives way
     while (lines.join("\n").length > 70000 && lines.length > 20) lines.splice(12, 1);
@@ -4682,8 +4696,13 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
     const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
     const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: input }], system, true, { ...b, geminiModel: model, gate });
     // the strong free model, and the light one if it fails; a letter of another script means one more try
+    // The strong model is a young one and often answers "busy" for a moment (Moshe's staging, 20.12.2026: it refused a whole morning of drafts, and the light model
+    // wrote them, vaguer). A draft is rare and the opener waits for it, so a busy answer gets one more try of the strong model after a pause, before the light one
     let a: Answer, used = strong;
-    try { a = await ask(strong); } catch (e) { if (!(e instanceof AIError) || ["not_configured", "too_big"].includes(e.code)) throw e; used = b.geminiModel || GEMINI_DEFAULT; a = await ask(used); }
+    try {
+      try { a = await ask(strong); }
+      catch (e) { if (!(e instanceof AIError) || !["rate_limited", "timeout"].includes(e.code)) throw e; await wait(20000); a = await ask(strong); }
+    } catch (e) { if (!(e instanceof AIError) || ["not_configured", "too_big"].includes(e.code)) throw e; used = b.geminiModel || GEMINI_DEFAULT; a = await ask(used); }
     let d: any = null;
     try { d = parseJSON(a.text); } catch { d = null; }
     if (!d || beirurForeign(d)) {
@@ -4702,9 +4721,10 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
     // a name of a writer that still got into the draft: the draft is kept, and the member is told to look (the opener reads before he approves)
     const ids = [...new Set((got.posts || []).map((p: any) => p.author))];
     const { data: names } = ids.length ? await admin.from("profiles").select("name").in("id", ids) : { data: [] };
-    const toks = [...new Set((names || []).flatMap((x: any) => String(x.name || "").split(/\s+/)).filter((t: string) => /^[\u05D0-\u05EA]{3,}$/.test(t)))];
+    // a first name that is also a word of the Torah or of the language (ישראל, משה, חיים...) is not a sign of a writer: it stands in almost every discussion
+    const toks = [...new Set((names || []).flatMap((x: any) => String(x.name || "").split(/\s+/)).filter((t: string) => /^[\u05D0-\u05EA]{3,}$/.test(t) && !BEIRUR_COMMON.has(t)))];
     const blob = JSON.stringify(shaped.data);
-    const warn = toks.some((t: string) => new RegExp("(^|[^\u05D0-\u05EA])[\u05D1\u05DC\u05DE\u05D5\u05D4\u05DB\u05E9]?" + t + "($|[^\u05D0-\u05EA])").test(blob)) ? "names" : undefined;
+    const warn = (memberNames.some((nm: string) => nm.includes(" ") && blob.includes(nm)) || toks.some((t: string) => new RegExp("(^|[^\u05D0-\u05EA])[\u05D1\u05DC\u05DE\u05D5\u05D4\u05DB\u05E9]?" + t + "($|[^\u05D0-\u05EA])").test(blob))) ? "names" : undefined;
     const { data: ok } = await admin.rpc("beirur_draft_save", { p_thread: threadId, p_data: shaped.data, p_domain: shaped.domain, p_model: used, p_posts: Number(got.n) || 0 });
     if (ok !== true) { await release(); return reply({ error: "הטיוטה לא נשמרה. נסה שוב בעוד רגע.", code: "not_saved" }, 502); }
     return reply({ ok: true, ...(warn ? { warn } : {}) });

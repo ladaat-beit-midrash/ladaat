@@ -11,7 +11,11 @@
 .bei-warn { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--ink); }
 .bei-act { justify-content: flex-start; gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
 .bei-line { margin: 4px 0 10px; font-size: .86rem; color: var(--muted); }
-.bei-edit { max-width: 70ch; }
+.bei-edit, .bei-draft { max-width: 70ch; }
+.bei-pq { margin-top: 10px; font-size: 1.12rem; font-weight: 600; }
+.bei-draft .bei-meths { margin-top: 12px; }
+.bei-ps { margin: 8px 0 0; line-height: 1.75; font-size: .94rem; }
+.bei-h2 { font-weight: 600; color: var(--accent); }
 .bei-field { display: block; margin: 12px 0 0; }
 .bei-lbl { display: block; font-size: .82rem; color: var(--muted); margin: 0 0 4px; }
 .bei-in { display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; line-height: 1.6; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: var(--r-s); resize: vertical; outline: none; transition: border-color .2s ease; }
@@ -38,15 +42,12 @@
 .bei-dh::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; width: 34px; height: 1px; background: var(--gilt); }
 .bei-dc { font-family: var(--f-body); font-size: .82rem; font-weight: 400; color: var(--muted); }
 .bei-dn { margin: 7px 0 4px; font-size: .84rem; color: var(--muted); }
-.bei-dom.bare .bei-dn { margin-top: 14px; }
 .bei-list { list-style: none; margin: 0; padding: 0; }
 .bei-row { display: block; width: 100%; text-align: start; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); cursor: pointer; transition: color .2s ease; }
 .bei-row:hover .bei-rq, .bei-row:focus-visible .bei-rq { color: var(--accent); }
 .bei-rq { display: block; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.5; transition: color .2s ease; }
 .bei-rm { display: block; margin-top: 2px; font-size: .8rem; color: var(--muted); }
 .bei-empty { margin: 8px 0 0; font-size: .9rem; color: var(--muted); }
-.bei-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 34px; }
-.bei-tabs { margin-top: 20px; }
 
 /* a summary */
 .bei-entry { max-width: 720px; }
@@ -66,7 +67,6 @@
 .nav-bei .ic { flex: none; }
 
 @media (max-width: 760px) {
-  .bei-cols { grid-template-columns: minmax(0, 1fr); }
   .bei-title { font-size: 1.3rem; }
   .bei-act .btn { flex: 1 1 auto; }
 }
