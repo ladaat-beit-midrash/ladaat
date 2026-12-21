@@ -16,7 +16,7 @@
 -- Off with settings.ai.features.beirur.on = false (or the whole AI off). Revert: update-289-revert.sql
 -- privacy: ההצעה נשלחת רק לפותח הדיון (או לחשבון של משה); הדיון נבחר רק אם beirur_place_ok (פורום פתוח, לא נשואים, תגית סגורה, חוג, מוצמד או נמחק), והמדף נקרא רק כשהכלל הזה מתקיים גם ברגע הקריאה (עוד member_sees_space ו-thread_open_to אינם נחוצים: אין כאן מקום פרטי כלל)
 -- privacy-test: site/tools/tests/privacy-leaks.js, beirurim() (הצעה ומדף ממקומות סגורים, טיוטה של אחר, אורח), ובדיקות SQL 289 ב-site/tools/staging/sql-tests.js
--- privacy-review: נכתב בענף claude/beirurim-library-1 (20.12); נבדק ב-sql-tests 287 וב-privacy-leaks.js (beirurim); ממתין לסקירת אבטחה ופרטיות לפני החי
+-- privacy-review: PENDING
 
 create table if not exists public.beirur_owners (
   member_id uuid primary key references public.profiles(id) on delete cascade,
@@ -53,7 +53,10 @@ create index if not exists beirur_library_state on public.beirur_library (state,
 create index if not exists beirur_library_offered_to on public.beirur_library (offered_to, offered_at desc);
 alter table public.beirur_library enable row level security;
 revoke all on public.beirur_library from anon, authenticated;
-grant select on public.beirur_library to authenticated;
+-- a member reads only the columns of the shelf. Who was asked, whether the opener was active (owner_route), who edited and approved, the model
+-- and the counts stay out of his reach: on an approved row every member may read, they would say that the opener had not read for 21 days
+-- (privacy review 21.12). The reading rule below still uses offered_to: a policy is not subject to the column grant
+grant select (thread_id, space_id, state, domain, data, approved_at) on public.beirur_library to authenticated;
 -- a member who is view-only (update-275) writes nothing here either (the functions below write for him, and are refused at once)
 drop trigger if exists a_guard_read_only on public.beirur_library;
 create trigger a_guard_read_only before insert or update or delete on public.beirur_library for each statement execute function public.guard_read_only();
@@ -312,6 +315,10 @@ begin
   if b.state <> 'draft' then raise exception 'only a draft is approved' using errcode = '22023'; end if;
   if b.data is null or btrim(coalesce(b.data ->> 'question', '')) = '' or btrim(coalesce(b.data ->> 'reached', '')) = '' or b.domain is null then
     raise exception 'the question, where it reached and the domain are needed' using errcode = '22023';
+  end if;
+  -- a message that was deleted or hidden after the draft was written may still be in it: the draft is written again, from what is left
+  if (select count(*) from posts p where p.thread_id = p_thread and not p.deleted and not p.by_ai and p.hidden_at is null and p.author is not null) < b.posts_seen then
+    raise exception 'a message was removed since the draft was written' using errcode = '22023';
   end if;
   update beirur_library set state = 'approved', approved_by = (select auth.uid()), approved_at = now() where thread_id = p_thread;
 end $$;
