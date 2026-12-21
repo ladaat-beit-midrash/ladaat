@@ -105,6 +105,37 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     r = await ask(page, "שאלה שנייה");
     ok(!r.modal && r.called && r.last.consent === true, "2. שאלה שנייה באותו צ'אט: בלי חלון, והקריאה עם consent: true");
 
+    // ---- the phone width: the line is in view under the writing box, small, with no sideways scroll; for the member who approved, and for the other one
+    const { chromium, devices } = require(require.resolve("playwright-core", { paths: [path.join(__dirname, "..", "e2e")] }));
+    const phoneBr = await chromium.launch({ executablePath: require("../browser-path.js")(), headless: true });
+    const phoneCheck = async (role, who, withCancel) => {
+      const ctx = await phoneBr.newContext({ locale: "he-IL", ...devices["iPhone 13"] });
+      const { s } = await lib.session(role, true);
+      await ctx.addInitScript(([k, v]) => { if (!sessionStorage.getItem("e2e-set")) { localStorage.setItem(k, v); sessionStorage.setItem("e2e-set", "1"); } }, ["sb-" + lib.REF + "-auth-token", JSON.stringify(s)]);
+      const pg = await ctx.newPage();
+      await pg.goto(lib.STAGING_URL, { waitUntil: "domcontentloaded" });
+      await pg.waitForFunction(() => document.getElementById("side") && document.getElementById("side").children.length > 0, null, { timeout: 40000 });
+      await lib.closeOverlays(pg);
+      await pg.evaluate((h) => { location.hash = h; }, "#m-" + id.p1);
+      await pg.waitForSelector("#main form.composer .ai-consent-line", { state: "attached", timeout: 15000 }).catch(() => {});
+      await pg.waitForTimeout(2500);
+      const ln = pg.locator("#main form.composer .ai-consent-line").first();
+      const vis = (await ln.count()) > 0 && (await ln.isVisible());
+      const m = vis ? await ln.evaluate((e) => { const r = e.getBoundingClientRect(); return { inView: r.bottom <= innerHeight && r.top >= 0, fs: parseFloat(getComputedStyle(e).fontSize), sw: document.documentElement.scrollWidth, w: innerWidth, cancel: !!e.querySelector(".acl-x") && !e.querySelector(".acl-x").hidden && e.querySelector(".acl-x").getClientRects().length > 0 }; }) : null;
+      ok(vis, "8. בטלפון השורה גלויה אצל " + who);
+      if (m) {
+        ok(m.inView, "8. בטלפון השורה בתוך המסך אצל " + who);
+        ok(m.sw <= m.w, "8. בטלפון אין גלילה אופקית אצל " + who + " (" + m.sw + " מול " + m.w + ")");
+        ok(m.fs <= 13, "8. בטלפון השורה קטנה אצל " + who + " (" + m.fs + "px)");
+        ok(m.cancel === withCancel, "8. בטלפון ״ביטול״ " + (withCancel ? "מופיע" : "לא מופיע") + " אצל " + who);
+      }
+      if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, "phone-" + role + ".png") });
+      await ctx.close();
+    };
+    await phoneCheck("single", "מי שאישר", true);
+    await phoneCheck("married", "החבר השני", false);
+    await phoneBr.close().catch(() => {});
+
     // ---- the other member (B) of chat 1: sees the line without "ביטול", and gets the full window
     const pageB = await lib.pageAs("married");
     await stub(pageB);

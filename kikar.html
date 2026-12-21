@@ -5070,6 +5070,8 @@ html body .chat-panel .bubble .bx .edited.done-mark .ic { width: 11px; height: 1
 .ai-consent-line .acl-x { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; transition: color .2s ease; }
 .ai-consent-line .acl-x:hover, .ai-consent-line .acl-x:focus-visible { color: var(--accent); }
 .chat-panel .composer .ai-consent-line { flex-basis: 100%; order: 3; padding: 0 12px; }
+/* in the phone width the writing box at rest shows only its field (12-postmodern-calm: every other child is hidden); the approval line stays, small, under it */
+html body #main form.composer:not(.new-card):not(:focus-within) > .ai-consent-line:not([hidden]) { display: block !important; font-size: .74rem; padding: 0 4px; }
 /* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
    right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
    letter opens its line in the margin. The pointer on either lights both in a soft blue */
