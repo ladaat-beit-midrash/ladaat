@@ -37,7 +37,7 @@ ok("המילים של השאלה בלי מילות השאלה", M.sugyaWords(MB)
   ok("״תוספות יום טוב״ אינו התוספות", await M.dafWithComm("", "נזיר", "2a", "בריש נזיר, התוספות יום טוב הקשה", async () => "x"), null);
 
   // ---- the handler's own lines ----
-  const H = strip("async function go() { let dbgQ = '', refKey = ''; const cqFocus = '', cqAlso: any = [], noRead = '', sq0: any = null, follow = false, pq = '', admin = null, auth = '', turns: any = [], oSys = '', sys = '', TRIAGE_NOTE = '~', b = {}, gate = {}, pkind = 'comment';"
+  const H = strip("async function go() { let dbgQ = '', refKey = ''; const cqFocus = '', cqAlso: any = [], cqRef = '', cqNames: any = [], noRead = '', sq0: any = null, follow = false, pq = '', admin = null, auth = '', turns: any = [], oSys = '', sys = '', TRIAGE_NOTE = '~', b = {}, gate = {}, pkind = 'comment';"
     + "const dropFalseFix = (x: any) => x, askSubject = (x: any) => x, PROVIDERS = { gemini: async () => { W.push('כותב'); return { text: W.gem || 'לא מצאתי', tin: 1, tout: 1 }; } };"
     + "const otzPlaceKey = (_p: any, pl: any) => { const m = String(pl).match(/^דף ([א-ת]+) עמוד ([אב])/); return m ? libNum(m[1]) + (m[2] === 'ב' ? 'b' : 'a') : null; };"
     + "const otzAnswer = async (_a: any, bk: any, pl: any) => { W.push(bk + ' | ' + pl); return W.past ? { text: W.past, tin: 1, tout: 1 } : W.ans[bk + ' | ' + pl] ? { text: W.ans[bk + ' | ' + pl], tin: 1, tout: 1, mat: 'm' } : { text: 'לא מצאתי את זה ב' + bk + ', ' + pl + '.', tin: 1, tout: 1 }; };"
