@@ -18092,7 +18092,9 @@ function renderThreadBody(s, t) {
           // the credits (Moshe 24.11.2026, the site review, item 8): here too, beside the side bar's line ("זה בסדר שזה כפול")
           FEATURES.ai ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { openCredits(); } }, "הקרדיטים שלי", h("b", { text: String(balance()) })) : null,
           // "דיון חדש עם עוזר AI" (Moshe 27.11.2026): a gentle button, like its neighbour; a new discussion in his own forum with עוזר AI
-          FEATURES.ai && LIVE ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function (e) { aiForumNew(e.currentTarget); } }, "דיון חדש עם עוזר AI") : null),
+          FEATURES.ai && LIVE ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function (e) { aiForumNew(e.currentTarget); } }, "דיון חדש עם עוזר AI") : null,
+          // the member's other discussions with עוזר AI live in his private forum "העיון שלי עם עוזר AI"; a way to reach them from here (Moshe 21.12, flag 0a399437: "איך אני מגיע לכל השרשורים שלי בצאט עם הAI?")
+          (function () { var own = state.spaces.find(function (x) { return isAiForum(x); }); return own ? h("button", { class: "btn ai-hub-credits", type: "button", onclick: function () { go(own.id); } }, "כל הדיונים שלי עם עוזר AI") : null; })()),
         h("p", { class: "ai-hub-line", text: "שאלה, בקשה, או סתם מחשבה. השיחה הזו שלך בלבד." })),
       h("ul", { class: "ai-hub-list" },
         row("דף מקורות או סוגיה", "כותבים נושא, ומקבלים מקורות מסודרים, בדוקים מול אוצריא.", function () { aiChatWith("תבנה לי סוגיה על "); }),
