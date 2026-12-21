@@ -378,6 +378,9 @@ html body .credits-page .pack > :nth-last-child(2) { margin-bottom: 10px; }
    "לאן" stays in its tiles (Moshe 24.11.2026) */
 html body .publish-page .new-card.pub-flat { background: none; border: 0; box-shadow: none; padding: 0; border-radius: 0; }
 html body .publish-page .new-card.pub-flat::before, html body .publish-page .new-card.pub-flat::after { display: none; }
+/* "פרסום" always in view (the UX check 20.12.2026, 1366x768): the last row of the form sticks to the bottom of the window, on the page's own
+   colour, with one thin line above it (no shadow, no card) */
+html body .publish-page .new-card.pub-flat > .pub-row { position: sticky; bottom: 0; z-index: 5; margin-top: 14px; padding: 10px 0 12px; background: var(--bg); border-top: 1px solid var(--line); }
 /* the tags' suggestion under the writing (item 23; Moshe 24.11.2026): a gentle box that belongs to the writing, the AI sign ✦ in place of a
    dot (no gold dots on the site), a simple warm line, the tags as the site's quiet tags (rule 16א), and two small real buttons, never filled */
 .tag-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 4px; padding: 10px 14px; font-size: .9rem; color: var(--ink);

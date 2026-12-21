@@ -121,6 +121,11 @@ div.spoiler.blk.open > .spoil-txt, div.spoiler.blk.closing > .spoil-txt { displa
 .rich-ask input { flex: 1; padding: 5px 8px !important; border-radius: var(--r-s) !important; }
 .md-list { margin: 4px 0; padding-inline-start: 22px; white-space: normal; }
 .draft-note { font-size: .78rem; color: var(--muted); min-height: 1em; }
+/* a draft that came back into the writing box by itself: one quiet line above the box (UX check 20.12.2026), the first "שליחה" waits for it */
+.draft-restored { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 8px; padding: 7px 12px; font-size: .88rem; color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 16%, var(--line)); border-radius: 8px; }
+.draft-restored.flash { border-color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) { .draft-restored { transition: border-color .25s ease; } }
 .ref-link { text-decoration: none; border-bottom: 1px dotted currentColor; cursor: pointer; }
 .ref-link:hover { border-bottom-style: solid; }
 .sefaria { font-family: var(--f-body); font-weight: 600; font-size: .78rem; color: var(--accent); margin-inline-start: 8px; text-decoration: none; border-bottom: 1px dotted var(--accent); }

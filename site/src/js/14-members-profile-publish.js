@@ -985,7 +985,7 @@
     if (md.faces) moreHint = [moreHint, "שבעים פנים"].filter(Boolean).join(" · ");
     // the tags wait here (the site review 24.11.2026, item 23), and after the writing a line suggests them by itself (tagAsk, below)
     var moreBlock = extrasMenu("w-" + s.id, [tagsOn ? h("div", { class: "field tags-field", style: "font-weight:600" }, "תגיות", picks) : null, flavorBlock, behindBlock, facesBlock, kind !== "inspiration" ? heartField(srcKey) : null, kind !== "inspiration" ? moodPick(srcKey) : null,
-      weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null], moreHint);
+      weekqBlock, shareBtn ? h("div", { class: "row" }, shareBtn) : null, h("div", { class: "row media-tools" }, mediaTools(srcKey))], moreHint);
     return h("form", { class: "new-card composer" + (nav ? " pub-flat" : ""), onsubmit: function (e) {
       e.preventDefault();
       var titleEl = document.getElementById(titleId), title = titleEl ? titleEl.value.trim() : "", body = document.getElementById(bodyId).value.trim();
@@ -1044,8 +1044,9 @@
       ui.srcOpen[srcKey] ? srcForm(srcKey) : null,
       attChips(srcKey), pollChip(srcKey), ui.pollOpen[srcKey] ? pollForm(srcKey) : null,
       h("span", { class: "draft-note", id: "draft-note-" + bodyId, text: ui.drafts[bodyId] ? "הטיוטה נשמרה" : "" }),
-      h("div", { class: "row" },
-        composerExtras(srcKey, true), pv ? pv.btn : null,
+      // "פרסום" stays in view whatever the height of the page (the UX check 20.12.2026, 1366x768): the row sticks to the bottom of the window
+      h("div", { class: "row pub-row" },
+        srcToolBtn(srcKey), pv ? pv.btn : null,
         h("span", { class: "spacer" }), err, h("button", { class: "btn btn-main", type: "submit" }, "פרסום")));   // the keys: in "מדריך לאתר" (the site review, item 24)
   }
   // publishing has its own page; buttons elsewhere just lead here
