@@ -5063,6 +5063,12 @@ html body .chat-panel .bubble .bx .edited.done-mark { position: absolute; bottom
   padding: 0 8px 0 7px; font: 500 .72rem/1.6 var(--f-body); font-style: normal; color: var(--accent); white-space: nowrap; }
 html body .chat-panel .bubble .bx .edited.done-mark .ic { width: 11px; height: 11px; fill: none !important; stroke: #7f93a8 !important; stroke-width: 1.8 !important; }
 .chat-panel .bubble:has(.done-mark) { margin-bottom: 12px; }
+/* Moshe 21.12.2026: the approval for the chat, a quiet line beside the writing box: no frame, no fill, small and grey, with a plain word to take it back */
+.ai-consent-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+.ai-consent-line[hidden] { display: none; }
+.ai-consent-line .acl-x { background: none; border: 0; box-shadow: none; padding: 0; margin: 0; font: inherit; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; transition: color .2s ease; }
+.ai-consent-line .acl-x:hover, .ai-consent-line .acl-x:focus-visible { color: var(--accent); }
+.chat-panel .composer .ai-consent-line { flex-basis: 100%; order: 3; padding: 0 12px; }
 /* Moshe 15.11.2026, "ספר פתוח" (prefs, class sw-openbook): a message with sources or notes reads like a page of a sefer, the words on the
    right and their margin facing them on the left, divided by a fine gold rule; a note's words carry a small gold letter, and the same
    letter opens its line in the margin. The pointer on either lights both in a soft blue */
@@ -16595,7 +16601,7 @@ function renderThreadBody(s, t) {
       // screen shows it (afterPaint): done before, they held the bubble back (Moshe 23.11.2026: "וצריך שמיד תקפוץ ההודעה ׳נשלח׳")
       var swapped = !t && swapBubbles(s, inDock);
       saveDirect(mine);
-      if (swapped) afterPaint(function () { renderSide(); aiCheckPost(s, t, msg); });
+      if (swapped) afterPaint(function () { aiCheckPost(s, t, msg); renderSide(); });
       else { if (inDock) { renderDock(); renderSide(); } else render(); aiCheckPost(s, t, msg); }
       var b = document.getElementById("post-" + msg.id); if (b && t) b.scrollIntoView({ block: "nearest" });
       // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
@@ -16735,7 +16741,8 @@ function renderThreadBody(s, t) {
         // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
         t ? h("button", { class: "btn btn-main", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),
-      artHint
+      artHint,
+      !t ? chatConsentLine(s, "post") : null
     );
   }
 
@@ -17113,13 +17120,66 @@ function renderThreadBody(s, t) {
     return Object.keys(names).sort(function (a, b) { return b.length - a.length; })
       .reduce(function (t, k) { return t.split(k).join(names[k]); }, String(text || ""));
   }
-  // open spaces go without asking; a private forum or chat only after the member approves, each time
+  // ---------- one approval for a private chat (Moshe 21.12.2026) ----------
+  // In a private chat the member approves once for that chat: the window is asked the first time, and after it a quiet line beside the writing
+  // box says where the text goes, with "ביטול". The approval is the member's own and for that chat only (the key is member + chat), kept in this
+  // browser. It is asked again when a member joined or left the chat, or when the model that gets the text is another one (the members and the
+  // providers are kept with it and compared at every send). Only the questions to the assistant ("ask", "post"): a closed forum, married content,
+  // summaries and every other task ask each time, and the server asks for the member's consent in every call all the same
+  var CHAT_ASK_KINDS = ["ask", "post"];
+  function chatKeyOk(s, kind) { return !!s && !!state.me && s.kind === "chat" && !s.public && !isAiChat(s) && CHAT_ASK_KINDS.indexOf(kind) !== -1; }
+  function chatProvider(kind) { return freeAI(kind) ? "gemini" : "claude"; }
+  function chatWho(s) { return (s.members || []).slice().sort().join(","); }
+  function chatConsentKey(s) { return "ladaat-aichat|" + state.me + "|" + s.id; }
+  function chatConsentRead(s) {
+    try { var v = JSON.parse(localStorage.getItem(chatConsentKey(s)) || "null"); return v && typeof v === "object" ? v : null; } catch (e) { return null; }
+  }
+  function chatConsentOn(s, kind) {
+    if (!chatKeyOk(s, kind)) return false;
+    var v = chatConsentRead(s);
+    return !!v && v.who === chatWho(s) && Array.isArray(v.p) && v.p.indexOf(chatProvider(kind)) !== -1;
+  }
+  function chatConsentSet(s, kind) {
+    var v = chatConsentRead(s), p = chatProvider(kind);
+    var rec = v && v.who === chatWho(s) && Array.isArray(v.p) ? v : { who: chatWho(s), p: [], at: Date.now() };
+    if (rec.p.indexOf(p) === -1) rec.p.push(p);
+    try { localStorage.setItem(chatConsentKey(s), JSON.stringify(rec)); } catch (e) {}
+    chatConsentPaint();
+  }
+  function chatConsentOff(s) {
+    try { localStorage.removeItem(chatConsentKey(s)); } catch (e) {}
+    chatConsentPaint();
+  }
+  function chatLineText(kind) {
+    return chatProvider(kind) === "gemini" ? "מה שנשלח לעוזר עובר ל-Gemini, ו-Google עשויה להשתמש בו"
+      : "מה שנשלח לעוזר עובר ל-Claude של Anthropic, שאינה מאמנת עליו את המודלים שלה";
+  }
+  // the quiet line: no frame and no fill; shown only while the approval holds, and drawn again in place when it is given or taken back
+  function chatConsentLine(s, kind) {
+    if (!chatKeyOk(s, kind)) return null;
+    var el = h("div", { class: "ai-consent-line", role: "note" },
+      h("span", { class: "acl-t" }), h("span", { class: "acl-dot", "aria-hidden": "true", text: "·" }),
+      h("button", { class: "acl-x", type: "button", title: "ביטול האישור לצ'אט הזה", onclick: function () { chatConsentOff(s); } }, "ביטול"));
+    el.__s = s.id; el.__k = kind;
+    chatLinePaint(el);
+    return el;
+  }
+  function chatLinePaint(el) {
+    var s = space(el.__s);
+    el.hidden = !s || !chatConsentOn(s, el.__k);
+    el.querySelector(".acl-t").textContent = chatLineText(el.__k);
+  }
+  function chatConsentPaint() { [].forEach.call(document.querySelectorAll(".ai-consent-line"), chatLinePaint); }
+
+  // open spaces go without asking; a private forum or chat only after the member approves, each time (a private chat: once for the chat, above)
   function aiGate(kind, spaces, run) {
     var priv = spaces.filter(function (s) { return s && !s.public && !isAiChat(s) && !isAiForum(s); });
     // his own chat with the representative is his consent already, and so is his own forum with it (he alone is in it; Moshe 27.11.2026)
     if (!priv.length) return run(spaces.some(function (s) { return isAiChat(s) || isAiForum(s); }));
     if (AI_AUTO.indexOf(kind) !== -1) return;
-    openModal({ kind: "aiConsent", task: kind, where: priv, run: run });
+    var chat = priv.length === 1 && spaces.length === 1 && chatKeyOk(priv[0], kind) ? priv[0] : null;
+    if (chat && chatConsentOn(chat, kind)) return run(true);
+    openModal({ kind: "aiConsent", task: kind, where: priv, chat: chat, run: !chat ? run : function (c) { if (c) chatConsentSet(chat, kind); run(c); } });
   }
   function aiConsentModal(m) {
     var gem = freeAI(m.task);
@@ -17131,7 +17191,7 @@ function renderThreadBody(s, t) {
         ? "הטקסט יישלח ל-Gemini של Google, בשירות החינמי. בשירות הזה Google רשאית להשתמש בטקסט לשיפור המוצרים שלה, ועובדים שלה עשויים לקרוא אותו."
         : "הטקסט יישלח ל-Claude של חברת Anthropic. לפי התנאים שלה, היא אינה מאמנת את המודלים שלה על טקסט שנשלח כך." }),
       aiCfg().maskNames ? h("p", { text: "שמות החברים מוחלפים בכינויים (״חבר 1״, ״חבר 2״) לפני השליחה, וחוזרים למקומם בתשובה." }) : null,
-      h("p", { class: "legend", text: "האישור הוא לפעם הזו בלבד." }),
+      h("p", { class: "legend", text: m.chat ? "האישור חל על הצ'אט הזה, ואפשר לבטל אותו בכל רגע." : "האישור הוא לפעם הזו בלבד." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "ביטול"),
         h("button", { class: "btn", type: "button", onclick: go }, "אישור ושליחה")));
@@ -18293,11 +18353,12 @@ function renderThreadBody(s, t) {
       onkeydown: function (e) { if (ctrlEnterLine(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } }
     });
     function submit() {
-      var q = ta.value.trim(); if (!q || ui.aiBusy) return;
+      var q = ta.value.trim(); if (!q) return;
+      if (ui.aiBusy) { toast("העוזר עוד עונה על השאלה הקודמת. אפשר לשאול שוב בעוד רגע."); return; }
       delete ui.drafts[id]; ta.value = "";
       askHelper(ctx, q);
     }
-    var foot = h("div", { class: "aside-foot" }, ta, engineSeg(),
+    var foot = h("div", { class: "aside-foot" }, ta, chatConsentLine(ctx.s, "ask"), engineSeg(),
       h("div", { class: "row" },
         log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
         h("span", { class: "spacer" }),
@@ -22965,7 +23026,8 @@ function renderThreadBody(s, t) {
     if ((room || aiForum) && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
     var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
-    if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }
+    // the window first: the member is asked at once, and the recording is written out only after his approval (before, it waited for the transcription, up to some seconds)
+    if (voice && LIVE) { var typed = VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim(); aiGate("post", [s], function (cs) { aiVoiceAsk(s, t, p, voice, typed, { consent: cs }); }); return true; }
     var request = text.replace(tagRe, " ");
     if (!tagged && called) request = request.slice(name.length);
     var vid = room && (p.files || []).some(function (f) { return f && f.video && f.path; });
@@ -22980,7 +23042,7 @@ function renderThreadBody(s, t) {
     return true;
   }
   // the recording is read once it is saved (the server reads it from the post), then the answer goes as with a written message
-  function aiVoiceAsk(s, t, p, f, typed) {
+  function aiVoiceAsk(s, t, p, f, typed, ok) {
     if (typeof directNet === "function") directNet();   // the message is sent now, so the server finds it
     var tries = 0;
     (function go() {
@@ -22993,7 +23055,7 @@ function renderThreadBody(s, t) {
         if (/^\s*$|^\s*[(\[]\s*(אין (בהקלטה )?דיבור|לא נשמע|לא ברור|שקט|רעש|מוזיקה|inaudible|silence|no speech)[^)\]]*[)\]]\s*[.]?\s*$|^\s*(אין (בהקלטה )?דיבור|לא נשמע( דיבור)?|שקט|רעש|מוזיקה|inaudible|silence|no speech)\s*[.]?\s*$/i.test(said)
           || !said.replace(/\[(לא ברור|\?)\]/g, "").replace(/[\s.,…\-–]/g, "")) said = "";
         if (!said) { toast("לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים."); return; }
-        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id);
+        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id, ok);
       }, function (e) {
         if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
         calmErr(e, "voice to ai", "");
