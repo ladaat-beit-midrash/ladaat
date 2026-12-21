@@ -56,6 +56,8 @@ async function shoot(label, ctxOpts) {
     // the chat's own box (a message to the assistant by name needs no panel): the same line beside it
     await page.evaluate(() => { const b = document.querySelector(".ai-toggle"); if (b && b.getAttribute("aria-pressed") === "true") b.click(); });
     await page.waitForTimeout(900);
+    await page.locator("#main .ai-consent-line").first().scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(OUT, label + "-3-תזכורת-בתיבת-הכתיבה.png") });
     // the other member of the chat, who did not approve: the same line, with no "ביטול", and the full window when he asks
     const sB = (await lib.session("married", true)).s;
@@ -72,6 +74,8 @@ async function shoot(label, ctxOpts) {
       await pb.waitForTimeout(500);
     }
     await pb.waitForTimeout(1800);
+    await pb.locator("#main .ai-consent-line").first().scrollIntoViewIfNeeded().catch(() => {});
+    await pb.waitForTimeout(300);
     await pb.screenshot({ path: path.join(OUT, label + "-4-החבר-השני-רואה-את-השורה.png") });
     await pb.locator(sel).fill("אפשר לשאול גם אני?");
     await pb.locator(sel).press("Enter");
