@@ -826,3 +826,7 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .recent-posts .rp-row .last-msg { color: var(--muted); font-size: .86rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .recent-posts .rp-cut { display: flex; align-items: center; gap: 10px; margin: 6px 18px; font-size: .78rem; color: var(--gilt); }
 .recent-posts .rp-cut::before, .recent-posts .rp-cut::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--gilt) 45%, transparent); }
+/* "נושאים" in the side bar: one line, and under it three small quiet words (Moshe 21.12.2026, contact 9da06f40, option ב) */
+#side .topics-words { display: flex; gap: 14px; padding: 0 44px 6px 0; font-size: .8rem; }
+#side .topics-word { background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0 0 1px; color: var(--muted); font: inherit; cursor: pointer; }
+#side .topics-word:hover, #side .topics-word:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }

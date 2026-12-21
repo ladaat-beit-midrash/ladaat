@@ -31,6 +31,18 @@
   function quoteSaid(q) { return q && (q.voice || /^\s*הקלטה קולית \(\d+:\d{2}\)\s*$/.test(String(q.text || ""))) ? "אמר:" : "כתב:"; }
   // two initials, like a seal: first letter of the first name and of the family name
   function initials(name) { var w = String(name).trim().split(/\s+/); return w.length > 1 ? w[0].charAt(0) + w[w.length - 1].charAt(0) : w[0].charAt(0); }
+  // two members with the same two initials, the one with a longer name (three words or more) gets a third letter: the first letters of his
+  // first, second and last name (Moshe 21.12.2026, contact dcadc687: "יש שני שמות אכ"). The others keep their two letters
+  var sealMap = null, sealKey = "";
+  function sealLetters(u) {
+    var us = (state && state.users) || [], key = us.length + ":" + us.map(function (x) { return x.name; }).join("|").length;
+    if (!sealMap || key !== sealKey) {
+      sealMap = {}; sealKey = key;
+      us.forEach(function (x) { var k = initials(x.name || ""); sealMap[k] = (sealMap[k] || 0) + 1; });
+    }
+    var name = u.name || "", w = String(name).trim().split(/\s+/), k = initials(name);
+    return w.length > 2 && sealMap[k] > 1 ? w[0].charAt(0) + w[1].charAt(0) + w[w.length - 1].charAt(0) : k;
+  }
   // profile photos are off at Moshe's word: every member is shown by initials; photos already saved stay untouched in the database
   var PROFILE_PHOTOS = false;
   // the site's photos: a WebP stands beside each JPG that passed the quality check (SSIM >= 0.98, at least 10% lighter);
@@ -74,7 +86,7 @@
     // "באתר עכשיו": a fine gold ring just outside the picture's own frame (data-pres: the live presence toggles it in place)
     var pres = isHere(id) ? " on" : "";
     if (PROFILE_PHOTOS && u.photo) return photoSrc(h("img", { class: "av" + (cls ? " " + cls : "") + pres, "data-pres": id, alt: "" }), u.photo);
-    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: (function () { var hu = avHue(id); return "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"); })(), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : initials(u.name) });   // the full name on the pointer
+    return h("span", { class: "av seal hued" + (cls ? " " + cls : "") + pres, style: (function () { var hu = avHue(id); return "--av:" + hu + ";--avp:" + (AV_PAPERS[AV_HUES.indexOf(hu)] || "#fbf9f3"); })(), "data-pres": id, "aria-hidden": "true", title: u.name, text: cls === "sm" ? u.name.charAt(0) : sealLetters(u) });   // the full name on the pointer
   }
   function avatars(ids) { return h("span", { class: "avs" }, ids.slice(0, 7).map(avatar)); }
 
