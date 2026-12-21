@@ -438,6 +438,7 @@
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,
+          beiSideItem(),   // "ספריית הבירורים" (50, update-289): only when there is something on the shelf, or for the management
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },
