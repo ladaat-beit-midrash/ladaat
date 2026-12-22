@@ -21,24 +21,30 @@ grant select, insert, update, delete on public.chat_ai_consent to service_role;
 drop trigger if exists a_guard_read_only on public.chat_ai_consent;
 create trigger a_guard_read_only before insert or update or delete on public.chat_ai_consent for each statement execute function public.guard_read_only();   -- as every table since update-275
 
--- a member of this private chat (not an open one), signed in
+-- a member of this private chat (not an open one), signed in and not removed. Never a married-only chat (there the member is asked every
+-- time), nor the fixed one (its members come by is_inner, so a join there would not cancel the approvals), nor a removed one
 create or replace function private.chat_ai_member(p_space uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select auth.uid() is not null and exists (
+  select public.is_member() and exists (
     select 1 from spaces s join space_members m on m.space_id = s.id
-    where s.id = p_space and s.kind = 'chat' and not s.is_public and m.member_id = auth.uid());
+    where s.id = p_space and s.kind = 'chat' and not s.is_public and not s.married_only and not s.fixed and s.deleted_at is null
+      and m.member_id = auth.uid());
 $$;
-revoke all on function private.chat_ai_member(uuid) from public, anon;
-grant execute on function private.chat_ai_member(uuid) to authenticated;
+revoke all on function private.chat_ai_member(uuid) from public, anon, authenticated;   -- only the functions below call it, as their owner
 
 -- 1. what a member of the chat sees: is the assistant active for this provider (anyone approved), and is one of the approvals his own.
---    Not a member, or no such chat: the same answer, false and false
+--    Not a member, or no such chat: the same answer, false and false.
+--    An approval counts only while the one who gave it is still in the chat, not removed and not open for viewing only; a viewing-only
+--    member never has one of his own, so the window comes to him every time
 create or replace function public.chat_ai_consent_state(p_space uuid, p_provider text)
 returns jsonb language sql stable security definer set search_path = public as $$
   select case when private.chat_ai_member(p_space) then
     jsonb_build_object(
-      'active', exists (select 1 from chat_ai_consent c where c.space_id = p_space and c.provider = p_provider),
-      'mine', exists (select 1 from chat_ai_consent c where c.space_id = p_space and c.provider = p_provider and c.member_id = auth.uid()))
+      'active', exists (select 1 from chat_ai_consent c
+          join space_members m on m.space_id = c.space_id and m.member_id = c.member_id
+          join profiles p on p.id = c.member_id and p.removed_at is null and not p.read_only
+        where c.space_id = p_space and c.provider = p_provider),
+      'mine', not public.is_read_only() and exists (select 1 from chat_ai_consent c where c.space_id = p_space and c.provider = p_provider and c.member_id = auth.uid()))
   else jsonb_build_object('active', false, 'mine', false) end;
 $$;
 

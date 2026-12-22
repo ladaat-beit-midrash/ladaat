@@ -184,6 +184,38 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     const rowsAfter = await sql(STAGING, `select count(*)::int n from chat_ai_consent where space_id = ${q(id.c1)}`);
     ok(rowsAfter[0].n === 2, "5. הניסיונות של מי שאינו בצ'אט לא שינו כלום");
 
+    // ---- security review (22.12): an approval of a member who left does not count, a viewing-only member has none, and a married-only chat keeps none
+    const state1 = async (who) => (await rpcAs(who, "chat_ai_consent_state", { p_space: id.c1, p_provider: "gemini" })).j;
+    await sql(STAGING, `delete from space_members where space_id = ${q(id.c1)} and member_id = ${q(B.id)}`);
+    await sql(STAGING, `delete from chat_ai_consent where space_id = ${q(id.c1)} and member_id = ${q(A.id)}`);
+    let s9 = await state1(A);
+    ok(s9.active === false && s9.mine === false, "9. האישור של מי שיצא מהצ'אט לא נספר " + JSON.stringify(s9));
+    s9 = await state1(B);
+    ok(s9.active === false && s9.mine === false, "9. מי שיצא לא קורא כלום " + JSON.stringify(s9));
+    await sql(STAGING, `insert into space_members (space_id, member_id) values (${q(id.c1)}, ${q(B.id)})`);
+    await rpcAs(A, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
+    const ro = (await sql(STAGING, `select read_only from profiles where id = ${q(A.id)}`))[0].read_only;
+    try {
+      await sql(STAGING, `update profiles set read_only = true where id = ${q(A.id)}`);
+      s9 = await state1(A);
+      ok(s9.mine === false && s9.active === false, "9. צפייה בלבד: אין אישור משלו, והאישור הקודם לא נספר " + JSON.stringify(s9));
+      const w9 = await rpcAs(A, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
+      ok(w9.status >= 400, "9. צפייה בלבד לא כותב אישור (" + w9.status + ")");
+    } finally { await sql(STAGING, `update profiles set read_only = ${ro ? "true" : "false"} where id = ${q(A.id)}`); }
+    try {
+      await sql(STAGING, `update spaces set married_only = true where id = ${q(id.c1)}`);
+      s9 = await state1(B);
+      ok(s9.active === false && s9.mine === false, "9. צ'אט לנשואים: אין אישור שמור " + JSON.stringify(s9));
+      const w9 = await rpcAs(B, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
+      ok(w9.status >= 400, "9. צ'אט לנשואים: לא נשמר אישור (" + w9.status + ")");
+    } finally { await sql(STAGING, `update spaces set married_only = false where id = ${q(id.c1)}`); }
+    const nul = await rpcAs(A, "chat_ai_consent_set", { p_space: id.c1, p_provider: null });
+    ok(nul.status >= 400, "9. ספק ריק נדחה (" + nul.status + ")");
+    // several members added in one statement, and removed: the trigger does not stand in the way
+    await sql(STAGING, `delete from space_members where space_id = ${q(id.c2)}; insert into space_members (space_id, member_id) values (${q(id.c2)}, ${q(A.id)}), (${q(id.c2)}, ${q(B.id)}), (${q(id.c2)}, ${q(C.id)})`);
+    const multi = await sql(STAGING, `select (select count(*) from space_members where space_id = ${q(id.c2)})::int m, (select count(*) from chat_ai_consent where space_id = ${q(id.c2)})::int c`);
+    ok(multi[0].m === 3 && multi[0].c === 0, "9. הוספה מרובה ומחיקה עוברות " + JSON.stringify(multi[0]));
+
     // ---- closed forum: a window each time, and no line
     await openChat(page, id.pf, "t:" + id.t);
     r = await ask(page, "שאלה בפורום סגור 1");

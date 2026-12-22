@@ -112,28 +112,34 @@
   // forum, married content, summaries and every other task ask each time, and the server asks for the member's consent in every call all the same.
   // Without the server (the demonstration, or before update-291) the approval is kept in the page only, so nothing is kept without a reason
   var CHAT_ASK_KINDS = ["ask", "post"], CHAT_C = {}, CHAT_TRY = {}, CHAT_FRESH = 15000;
-  function chatKeyOk(s, kind) { return !!s && !!state.me && s.kind === "chat" && !s.public && !isAiChat(s) && CHAT_ASK_KINDS.indexOf(kind) !== -1; }
+  // CHAT_OFF: the member took his approval back here and the server has not confirmed it yet, so he is asked; CHAT_GEN: an answer that was
+  // asked for before he took it back is dropped, so it cannot bring the approval back
+  var CHAT_OFF = {}, CHAT_GEN = {};
+  // a married-only chat and the fixed one are asked every time, as a closed forum is
+  function chatKeyOk(s, kind) { return !!s && !!state.me && s.kind === "chat" && !s.public && !s.married && !s.fixed && !isAiChat(s) && CHAT_ASK_KINDS.indexOf(kind) !== -1; }
   function chatProvider(kind) { return freeAI(kind) ? "gemini" : "claude"; }
-  function chatWho(s) { return (s.members || []).slice().sort().join(","); }
+  function chatWho(s) { return state.me + ":" + (s.members || []).slice().sort().join(","); }
   function chatKey(s, kind) { return s.id + "|" + chatProvider(kind); }
   function chatDb() { return LIVE && window.LADAAT_DB && window.LADAAT_DB.client ? window.LADAAT_DB.client : null; }
   // what is known now: the approval is the member's own, still fresh, and the chat's members are the same as when it was read
   function chatConsentOn(s, kind) {
-    if (!chatKeyOk(s, kind)) return false;
+    if (!chatKeyOk(s, kind) || CHAT_OFF[s.id]) return false;
     var v = CHAT_C[chatKey(s, kind)];
     return !!v && v.mine && v.who === chatWho(s) && Date.now() - v.at < CHAT_FRESH;
   }
   function chatConsentLoad(s, kind) {
-    var key = chatKey(s, kind), c = chatDb();
+    var key = chatKey(s, kind), c = chatDb(), gen = CHAT_GEN[s.id];
     CHAT_TRY[key] = Date.now();
     if (!c) return Promise.resolve(CHAT_C[key] || null);
     return c.rpc("chat_ai_consent_state", { p_space: s.id, p_provider: chatProvider(kind) }).then(function (r) {
+      if (gen !== CHAT_GEN[s.id]) return null;
       if (r && !r.error && r.data) { CHAT_C[key] = { active: !!r.data.active, mine: !!r.data.mine, who: chatWho(s), at: Date.now() }; chatConsentPaint(); }
       return CHAT_C[key] || null;
     }, function () { return CHAT_C[key] || null; });
   }
   function chatConsentSet(s, kind) {
     var key = chatKey(s, kind), c = chatDb();
+    delete CHAT_OFF[s.id];
     CHAT_C[key] = { active: true, mine: true, who: chatWho(s), at: Date.now() };
     chatConsentPaint();
     if (!c) return;
@@ -142,12 +148,23 @@
   }
   // taking back his own approval (every provider): at once on the page, and the server tells who else still holds one
   function chatConsentOff(s, kind) {
-    var c = chatDb();
+    var c = chatDb(), gen = CHAT_GEN[s.id] = (CHAT_GEN[s.id] || 0) + 1;
+    if (c) CHAT_OFF[s.id] = true;
     Object.keys(CHAT_C).forEach(function (k) { if (k.indexOf(s.id + "|") === 0) { CHAT_C[k].mine = false; if (!c) CHAT_C[k].active = false; CHAT_C[k].at = Date.now(); } });
     chatConsentPaint();
+    // not saved: said so, and "ביטול" comes back to try again; here he goes on being asked
+    var failed = function () {
+      if (gen !== CHAT_GEN[s.id]) return;
+      var v = CHAT_C[chatKey(s, kind)];
+      if (v) { v.mine = true; v.active = true; chatConsentPaint(); }
+      toast("הביטול לא נשמר. אפשר לנסות שוב.");
+    };
     if (c) c.rpc("chat_ai_consent_clear", { p_space: s.id, p_provider: chatProvider(kind) }).then(function (r) {
-      if (r && !r.error && r.data) { CHAT_C[chatKey(s, kind)] = { active: !!r.data.active, mine: !!r.data.mine, who: chatWho(s), at: Date.now() }; chatConsentPaint(); }
-    }, function () {});
+      if (!r || r.error || !r.data) return failed();
+      if (gen !== CHAT_GEN[s.id]) return;
+      delete CHAT_OFF[s.id];
+      CHAT_C[chatKey(s, kind)] = { active: !!r.data.active, mine: !!r.data.mine, who: chatWho(s), at: Date.now() }; chatConsentPaint();
+    }, failed);
   }
   function chatLineText(kind) {
     return "העוזר פעיל בצ'אט הזה. כשפונים אליו, הודעות מהצ'אט עוברות " + (chatProvider(kind) === "gemini"
