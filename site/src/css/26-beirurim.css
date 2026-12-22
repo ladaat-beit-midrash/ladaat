@@ -60,7 +60,8 @@
 .bei-meths li p { margin: 2px 0 0; line-height: 1.75; }
 .bei-src { margin: 0; padding-inline-start: 18px; line-height: 1.8; }
 .bei-reached { margin: 0; line-height: 1.8; }
-.bei-foot { margin-top: 22px; gap: 14px; flex-wrap: wrap; align-items: center; }
+.bei-cont { margin-top: 26px; }
+.bei-foot { margin-top: 10px; gap: 14px; flex-wrap: wrap; align-items: center; }
 .bei-dom-pick { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bei-dom-pick .bei-dn { margin: 0; }
 .bei-ai { margin-top: 18px; }

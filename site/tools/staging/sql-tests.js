@@ -1091,6 +1091,25 @@ async function heal() {
   return r;
 }
 
+// update-292: the line in the bell to whoever wrote in the discussion, once
+const APPROVE292 = (extra = "") => `${QUIET287}; ${disc287(th287(95), C, [A, B, C], 6, 6)}; ${ROW287(th287(95), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}; delete from notifications where kind = 'beirur'${extra}`;
+const SENT292 = `select (select count(*)::int from notifications where kind = 'beirur' and target->>'t' = '${th287(95)}') n,
+  (select count(*)::int from notifications where kind = 'beirur' and to_member = '${C}') own, (select string_agg(distinct text, ' | ') from notifications where kind = 'beirur') txt`;
+const T292 = {
+  "באישור: שורה אחת לכל כותב, חוץ מהמאשר, עם כותרת הדיון": async () => {
+    const r = await run287(C, APPROVE292(), `select public.beirur_approve('${th287(95)}')`, SENT292);
+    const x = one(r);
+    return (x.n === 2 && x.own === 0 && /דיון בדיקה/.test(x.txt || "")) || r.error || JSON.stringify(x);
+  },
+  "הורדה מהמדף ואישור שני: אף אחד לא מקבל פעמיים": async () => {
+    const r = await run287(C, APPROVE292(), `select public.beirur_approve('${th287(95)}'); select public.beirur_withdraw('${th287(95)}'); select public.beirur_approve('${th287(95)}')`, SENT292);
+    return one(r).n === 2 || r.error || JSON.stringify(one(r));
+  },
+  "כותב שהוסר לא מקבל": async () => {
+    const r = await run287(C, APPROVE292(`; update profiles set removed_at = now() where id = '${B}'`), `select public.beirur_approve('${th287(95)}')`, SENT292);
+    return one(r).n === 1 || r.error || JSON.stringify(one(r));
+  },
+};
 (async () => {
   let bad = 0;
   if (which === "58") {
@@ -1425,6 +1444,17 @@ async function heal() {
     console.log("update-289 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T287);
   }
+  else if (which === "292") {
+    await sql(STAGING, file("update-292.sql"));
+    console.log("update-292 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T292);
+    await sql(STAGING, file("update-292-revert.sql"));
+    const [gone] = await sql(STAGING, "select pg_get_functiondef('public.beirur_approve(uuid)'::regprocedure) like '%שכתבת בו%' a");
+    if (gone.a) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את ההתראה"); } else console.log("עובר  קובץ ההחזרה החזיר את beirur_approve של 289");
+    await sql(STAGING, file("update-292.sql")); await sql(STAGING, file("update-292.sql"));
+    console.log("update-292 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T292);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -1444,7 +1474,7 @@ async function heal() {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 289, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 289, 292, או order");
   bad += await heal();
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);
