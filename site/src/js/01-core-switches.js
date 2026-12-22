@@ -276,9 +276,14 @@
     ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
     return true;
   }
+  // a writer whose box lost the focus in the middle goes on typing: the next "ב" (KeyC) opened a new discussion, "ר" a reply, "." the search
+  // (a member, 10.12.2026). For a few seconds after writing, and while keys keep coming, the one-key shortcuts stay silent
+  var typedAt = 0, TYPED_QUIET = 5000;
+  if (KEY_SHORTCUTS) document.addEventListener("input", function (e) { var t = e.target; if (t && (/^(INPUT|TEXTAREA)$/.test(t.tagName || "") || t.isContentEditable)) typedAt = Date.now(); }, true);
   if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
     if (!state || !state.me || !myPref("keys")) return;
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable, mods = e.ctrlKey || e.metaKey || e.altKey;
+    if (!typing && !mods && e.key && e.key.length === 1 && Date.now() - typedAt < TYPED_QUIET) { typedAt = Date.now(); return; }
     if (((e.ctrlKey || e.metaKey) && (e.code === "KeyK" || e.key === "k" || e.key === "K" || e.key === "ל")) || ((e.key === "/" || e.code === "Slash") && !e.shiftKey && !typing && !mods)) {
       if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
     }
@@ -310,12 +315,13 @@
     document.addEventListener("mouseup", function (e) {
       if (e.target === pill) return;
       setTimeout(function () {
-        if (!state || !state.me || !myPref("floatQuote") || !ui.thread) return hide();
+        if (!state || !state.me || !myPref("floatQuote")) return hide();
         var sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
         if (!text || !sel.rangeCount) return hide();
         var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-        var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
-        if (!post) return hide();
+        var body = box && box.closest("#main .body, .bubble .body"), post = body && body.closest("[data-post]");
+        // in a discussion, and in a chat bubble too, the side chat as well (a member, 16.12.2026)
+        if (!post || (!ui.thread && !body.closest(".bubble"))) return hide();
         if (typeof mnTarget === "function" && mnTarget(sel)) return hide();   // the margin-note bubble (16-postmodern) carries "ציטוט" itself
         var r = sel.getRangeAt(0).getBoundingClientRect();
         picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };

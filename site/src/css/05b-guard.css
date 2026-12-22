@@ -49,6 +49,9 @@ html.sw-still .gl-card.gl-flash { animation: none; outline: 2px solid color-mix(
 .qp-text { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.7; color: var(--ink); }
 .qp-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
 .qp-who { font-size: .85rem; color: var(--muted); }
+.qp-foot .q-like { margin-inline-start: auto; align-self: center; display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: inherit; font-size: .84rem; color: var(--muted); cursor: pointer; }
+.qp-foot .q-like svg { width: 15px; height: 15px; }
+.qp-foot .q-like.on, .qp-foot .q-like:hover, .qp-foot .q-like:focus-visible { color: var(--accent); }
 .qp-go { background: none; border: 0; padding: 0; font: inherit; font-size: .88rem; color: var(--accent); cursor: pointer; }
 .qp-go:hover, .qp-go:focus-visible { text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--gilt) 60%, transparent); text-underline-offset: 3px; }
 .qp-off { display: block; margin-top: 4px; background: none; border: 0; padding: 0; font-size: .74rem; color: var(--muted); opacity: .65; cursor: pointer; }
