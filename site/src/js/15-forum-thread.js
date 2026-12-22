@@ -169,6 +169,7 @@ function renderThreadBody(s, t) {
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       facesOn ? null : facesOffer(s, t, posts),
+      beiThreadEl(s, t, true),   // the offer to the opener, again after the last message
       iyunEl(s, t),
       relatedEl(s, t),
       composer(s, t)

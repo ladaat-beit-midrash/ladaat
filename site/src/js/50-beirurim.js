@@ -98,11 +98,14 @@
   }
 
   // ---------- inside the discussion: the offer, the writing of the draft, the draft's editor, and a quiet line where a summary exists ----------
-  function beiThreadEl(s, t) {
+  // atEnd: the offer once more after the last message (Moshe 22.12.2026), for the same readers and in the same words; only the offer stands
+  // there. An answer in either place changes the row, so both go
+  function beiThreadEl(s, t, atEnd) {
     if (!LIVE || !s || s.kind !== "forum" || (t.kind || "thread") !== "thread" || BEI.off) return null;   // an ordinary discussion has no kind written
     var row = beiRowOf(t.id);
     if (!row) return null;
     var mine = t.author === state.me || isAdmin();
+    if (atEnd && (row.state !== "offered" || BEI.ai[t.id])) return null;
     if (row.state === "approved") {
       var since = beiSince(row);
       return h("p", { class: "bei-line" }, "הבירור הזה סוכם ב", h("button", { class: "bei-link", type: "button", onclick: function () { beiOpen(t.id); } }, "ספריית הבירורים"),
@@ -123,7 +126,12 @@
         h("p", { class: "bei-q", text: "הדיון שקט כמה ימים, וכתבו בו כמה חברים. לסכם את הבירור לספרייה?" }),
         h("p", { class: "bei-note", text: "עוזר AI יכין טיוטה מתוך מה שנכתב כאן בלבד, בלי שמות ובלי פסק. " + (other ? "את הדיון פתח חבר אחר. אפשר לערוך ולאשר במקומו, ורק אז הטיוטה תופיע בספרייה." : "תערוך ותאשר בעצמך, ורק אז היא תופיע בספרייה.") }),
         h("div", { class: "row bei-act" },
-          h("button", { class: "btn btn-main sm", type: "button", onclick: function () { beiMake(t); } }, "כן, להכין טיוטה"),
+          h("button", { class: "btn btn-main sm", type: "button", onclick: function () {
+            beiMake(t);
+            // pressed at the end of the discussion: the writing is shown at its head, so the page goes there
+            var box = atEnd && document.querySelector("#main .bei-box");
+            if (box) box.scrollIntoView({ block: "center", behavior: "instant" });
+          } }, "כן, להכין טיוטה"),
           h("button", { class: "btn quiet sm", type: "button", onclick: function () {
             beiCall("beirur_decline", { p_thread: t.id }, "בסדר. לא נציע שוב על הדיון הזה").then(function (ok) { if (ok) beiRefresh(); });
           } }, "לא לסכם")));

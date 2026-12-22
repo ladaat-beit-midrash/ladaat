@@ -76,7 +76,7 @@ const D = [
         s += `insert into public.posts (space_id, thread_id, author, text, created_at, updated_at) values (${q(forum)}, ${q(tid)}, ${q(i === 0 ? author : who[(ti + i) % who.length])}, ${q(text)}, ${at(i)}, ${at(i)});\n`;
       });
       const data = t.data ? q(JSON.stringify({ title: t.title, ...t.data })) + "::jsonb" : "null";
-      s += `insert into public.beirur_library (thread_id, space_id, state, offered_to, domain, data, posts_seen, drafted_at, approved_at) values (${q(tid)}, ${q(forum)}, ${q(t.state)}, ${q(author)}, ${t.state === "offered" ? "null" : q(t.domain)}, ${data}, ${t.posts.length}, ${t.data ? "now() - interval '1 day'" : "null"}, ${t.state === "approved" ? `now() - interval '${t.ago} days'` : "null"});\n`;
+      s += `insert into public.beirur_library (thread_id, space_id, state, offered_to, domain, data, posts_seen, drafted_at, offered_at, approved_at) values (${q(tid)}, ${q(forum)}, ${q(t.state)}, ${q(author)}, ${t.state === "offered" ? "null" : q(t.domain)}, ${data}, ${t.posts.length}, ${t.data ? "now() - interval '1 day'" : "null"}, now() - interval '10 days', ${t.state === "approved" ? `now() - interval '${t.ago} days'` : "null"});\n`;
     });
   }
   s += "commit;";

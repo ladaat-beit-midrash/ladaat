@@ -109,13 +109,18 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
       await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await under(pm);
       await shot(pm, "1-הצעה-מחשב");
+      // the offer stands twice for the opener: at the head of the discussion and after the last message
+      if ((await pm.locator(".bei-box").count()) === 2) ok("ההצעה מופיעה גם בסוף הדיון"); else fail("ההצעה בסוף הדיון: " + (await pm.locator(".bei-box").count()) + " תיבות");
+      await pm.locator(".bei-box").last().evaluate((el) => el.scrollIntoView({ block: "center" })); await shot(pm, "1ב-הצעה-בסוף-הדיון");
+      await pm.locator(".bei-box").first().scrollIntoViewIfNeeded();
+      pm.on("response", (r) => { if (/functions\/v1\/ai/.test(r.url()) && /"beirur"/.test(r.request().postData() || "")) r.text().then((t) => console.log("  עוזר AI: " + r.status() + " " + t.slice(0, 200))).catch(() => {}); });
       // the draft: written by the function, about half a minute
       // staging is shared and any run may put its own version of the function there at any moment (deploy-fn.js takes no lock): ours again just before the click,
       // and, if the draft does not come, once more (up to three times)
       for (let attempt = 0; attempt < 3; attempt++) {
         const r = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "deploy-fn.js"), "ai"].concat([]), { encoding: "utf8" }); console.log("  " + (r.stdout || r.stderr || "").trim()); await wait(5000);
         if (await pm.locator(".bei-box .btn-main").count()) await pm.locator(".bei-box .btn-main").first().click();
-        await pm.waitForSelector(".bei-box.bei-draft, .bei-box.bei-edit", { timeout: attempt < 2 ? 75000 : 150000 }).catch(() => {});
+        await pm.waitForSelector(".bei-box.bei-draft, .bei-box.bei-edit", { timeout: 150000 }).catch(() => {});
         if (await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count()) break;
       }
       if (!(await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count())) { fail("הטיוטה לא הגיעה. " + (await pm.locator(".bei-box").first().innerText().catch(() => "")).slice(0, 160) + " | " + pm.errors.slice(0, 2).join(" ; ")); await shot(pm, "debug-טיוטה"); }
