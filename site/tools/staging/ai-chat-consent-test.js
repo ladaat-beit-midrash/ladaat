@@ -64,8 +64,8 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
 (async () => {
   await lib.takeLock(8 * 60 * 1000);
   const A = await lib.session("single"), B = await lib.session("married"), C = await lib.session("admin");
-  const id = { c1: uid(), c2: uid(), f: uid(), t: uid(), p1: uid(), p2: uid(), pf: uid() };
-  const spaces = [id.c1, id.c2, id.f];
+  const id = { c1: uid(), c2: uid(), f: uid(), t: uid(), c3: uid(), p1: uid(), p2: uid(), pf: uid() };
+  const spaces = [id.c1, id.c2, id.f, id.c3];
   // the test members have no credits: the question must go the free way (Gemini), or the credits page opens after the window. Put back at the end
   const prefsOf = async (m) => (await sql(STAGING, `select prefs from profiles where id = ${q(m)}`))[0].prefs || {};
   const setPrefs = (m, p) => sql(STAGING, `update profiles set prefs = ${q(JSON.stringify(p))}::jsonb where id = ${q(m)}`);
@@ -202,13 +202,15 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
       const w9 = await rpcAs(A, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
       ok(w9.status >= 400, "9. צפייה בלבד לא כותב אישור (" + w9.status + ")");
     } finally { await sql(STAGING, `update profiles set read_only = ${ro ? "true" : "false"} where id = ${q(A.id)}`); }
-    try {
-      await sql(STAGING, `update spaces set married_only = true where id = ${q(id.c1)}`);
-      s9 = await state1(B);
-      ok(s9.active === false && s9.mine === false, "9. צ'אט לנשואים: אין אישור שמור " + JSON.stringify(s9));
-      const w9 = await rpcAs(B, "chat_ai_consent_set", { p_space: id.c1, p_provider: "gemini" });
-      ok(w9.status >= 400, "9. צ'אט לנשואים: לא נשמר אישור (" + w9.status + ")");
-    } finally { await sql(STAGING, `update spaces set married_only = false where id = ${q(id.c1)}`); }
+    // a married-only chat (only married members and the management may be in it)
+    await sql(STAGING, `insert into spaces (id, kind, is_public, name, owner) values (${q(id.c3)}, 'chat', false, '', ${q(B.id)}); insert into space_members (space_id, member_id) values (${q(id.c3)}, ${q(B.id)}), (${q(id.c3)}, ${q(C.id)})`);
+    const set9 = await rpcAs(B, "chat_ai_consent_set", { p_space: id.c3, p_provider: "gemini" });
+    ok(set9.status === 200 && set9.j.mine === true, "9. לפני הסימון לנשואים: האישור נשמר (" + set9.status + ")");
+    await sql(STAGING, `update spaces set married_only = true where id = ${q(id.c3)}`);
+    s9 = (await rpcAs(B, "chat_ai_consent_state", { p_space: id.c3, p_provider: "gemini" })).j;
+    ok(s9.active === false && s9.mine === false, "9. צ'אט לנשואים: אין אישור שמור " + JSON.stringify(s9));
+    const w9 = await rpcAs(B, "chat_ai_consent_set", { p_space: id.c3, p_provider: "gemini" });
+    ok(w9.status >= 400, "9. צ'אט לנשואים: לא נשמר אישור (" + w9.status + ")");
     const nul = await rpcAs(A, "chat_ai_consent_set", { p_space: id.c1, p_provider: null });
     ok(nul.status >= 400, "9. ספק ריק נדחה (" + nul.status + ")");
     // several members added in one statement, and removed: the trigger does not stand in the way
