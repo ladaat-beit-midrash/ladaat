@@ -152,6 +152,7 @@ function renderThreadBody(s, t) {
         FEATURES.tags ? tagEditor(t, mineT || isAdmin()) : null,
         chorusPanel(s, t),   // "קול משותף" in a group (below, at the end of this part)
         t.tagSuggest && isAdmin() ? h("p", { class: "legend", text: "הצעה של עוזר AI לתגיות, ממתינה לאישורך בניהול תוכן: " + t.tagSuggest.tags.join(", ") }) : null),
+      beiThreadEl(s, t),   // "ספריית הבירורים": the offer to its opener, the draft, or the line where a summary stands (50, update-289)
       lead ? h("article", { class: "article" + (lead.mood ? " mood-on" : "") + (isNew(lead, key, seen) ? " unread" : "") + (chiddushSeal(lead) ? " ch-seal" : ""), id: "post-" + lead.id, "data-post": lead.id },
         h("div", { class: "byline" }, h("button", { class: "av-btn", type: "button", onclick: function () { openProfile(lead.author); } }, avatar(lead.author)),
           h("div", null, nameBtn(lead.author), h("div", { class: "where", text: (user(lead.author).title || "") + " · " + hebFmt({ day: "numeric", month: "long", year: "numeric" }).format(lead.ts)
@@ -168,6 +169,7 @@ function renderThreadBody(s, t) {
       threadNav(t),
       facesOn ? facesEl(s, t, posts, byId, seen) : h("div", { class: "posts" }, list),
       facesOn ? null : facesOffer(s, t, posts),
+      beiThreadEl(s, t, true),   // the offer to the opener, again after the last message
       iyunEl(s, t),
       relatedEl(s, t),
       composer(s, t)

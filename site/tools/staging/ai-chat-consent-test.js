@@ -162,10 +162,23 @@ const shown = async (page) => (await lineOf(page).count()) > 0 && (await lineOf(
     if (r.modal) await approve(page);
     await page.waitForTimeout(800);
 
+    // ---- cancelled on the server a moment after the page read it: the next question still opens the window (no 15 seconds of grace)
+    await sql(STAGING, `delete from chat_ai_consent where space_id = ${q(id.c1)} and member_id = ${q(A.id)}`);
+    r = await ask(page, "שאלה מיד אחרי ביטול בשרת");
+    ok(r.modal && !r.called, "9. האישור נבדק בשרת לפני כל שאלה");
+    if (r.modal) await approve(page);
+    await page.waitForTimeout(800);
+
     // ---- another chat
     await openChat(page, id.p2, "s:" + id.c2);
     await page.waitForTimeout(800);
     ok(!(await shown(page)), "4. בצ'אט אחר אין שורת תזכורת");
+    // another member approves while the chat is open and nothing is touched: the line comes, and goes, by itself
+    await sql(STAGING, `insert into chat_ai_consent (space_id, member_id, provider) values (${q(id.c2)}, ${q(B.id)}, 'gemini')`);
+    const until = async (want) => { for (let i = 0; i < 40; i++) { if ((await shown(page)) === want) return true; await page.waitForTimeout(500); } return false; };
+    ok(await until(true), "10. השורה מופיעה מעצמה כשחבר אחר אישר");
+    await sql(STAGING, `delete from chat_ai_consent where space_id = ${q(id.c2)}`);
+    ok(await until(false), "10. השורה נעלמת מעצמה כשהאישור בוטל");
     r = await ask(page, "שאלה בצ'אט אחר");
     ok(r.modal && !r.called, "4. צ'אט אחר: החלון נפתח (האישור לא עובר בין צ'אטים)");
     if (r.modal) await approve(page);

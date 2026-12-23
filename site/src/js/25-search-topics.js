@@ -18,9 +18,11 @@
     var ids = [];
     t.posts.forEach(function (p) { if (!p.deleted && !p.pending && ids.indexOf(p.author) === -1 && blockLevel(p.author) !== "full") ids.push(p.author); });
     if (!ids.length) return null;
+    // the AI helper has no circle of its own in the row (a member, 27.11 and 16.12.2026): its square mark stood out; its name stays on the pointer
+    var faces = ids.filter(function (id) { return id !== AI; });
     return h("span", { class: "tr-people", title: ids.slice(0, 12).map(function (id) { return user(id).name; }).join(", ") + (ids.length > 12 ? " ועוד" : "") },
-      ids.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
-      ids.length > 4 ? h("span", { class: "tr-more", text: "+" + (ids.length - 4) }) : null);
+      faces.slice(0, 4).map(function (id) { return avatar(id, "sm"); }),
+      faces.length > 4 ? h("span", { class: "tr-more", text: "+" + (faces.length - 4) }) : null);
   }
   // a discussion of a private forum shows a small quiet lock, "מנוי סגור" (Moshe 16.12.2026); one of an open forum shows nothing at all
   function isPrivForum(s) { return !!s && s.kind === "forum" && !s.public && !s.fixed; }

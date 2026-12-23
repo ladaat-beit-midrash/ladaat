@@ -34,7 +34,7 @@
     });
     // what the database has not taken yet stays visible until it has (the queue in db.js). A short wait for the connection is normal and shows nothing;
     // past that the member sees it is still on its way, and something the database refused stays until they retry it or give it up
-    var SAVE_QUIET = 4000, saveQuietT = null, dropAsked = false;
+    var SAVE_QUIET = 10000, saveQuietT = null, dropAsked = false;
     // in a chat, a bubble that did not go out is marked softly, and a click on it sends it again (Moshe 23.11.2026)
     document.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest(".bubble.unsent");
@@ -166,6 +166,7 @@
       else keyName = "nt-body-general";
       mine[keyName] = mine[keyName] && String(mine[keyName]).trim() ? mine[keyName] + "\n\n" + b.text : b.text;
       if (ui.drafts !== mine && ui.drafts) ui.drafts[keyName] = mine[keyName];
+      draftRestored(keyName);   // the box shows a note, and the first "שליחה" waits until the member has read what joined it (03a)
       saveLocal();
       toast(b.why === "edited" ? "ההודעה נערכה בינתיים במקום אחר, והגרסה החדשה נשארה. הנוסח שלך שמור ב״הטיוטות שלי״."
         : "הדיון או המקום כבר לא פתוחים. מה שכתבת לא אבד: הוא שמור ב״הטיוטות שלי״.");

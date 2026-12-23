@@ -844,6 +844,215 @@ const T286 = {
   },
 };
 
+// update-289 ("ספריית בירורים", 20.12.2026): the offer, the draft, the approval, and who reads what. A is the management, B is married, C is single.
+const th287 = (n) => "00000000-0000-4000-8000-0000028700" + String(n).padStart(2, "0");
+const D287 = `'{"title":"דיון בדיקה","question":"האם כך או כך?","methods":[{"name":"שיטה אחת","text":"כך כתוב."},{"name":"שיטה שנייה","text":"אחרת."}],"sources":["בראשית א"],"reached":"הדיון נשאר פתוח."}'::jsonb`;
+// the discussions that are on staging already are put down first, so that only the ones a test makes are offered
+const QUIET287 = `insert into beirur_library (thread_id, space_id, state) select id, space_id, 'declined' from threads on conflict do nothing`;
+// a discussion in the open forum, n messages, written in turn by the given members; the last one is `ago` days old
+const disc287 = (id, author, writers, n, ago, o = {}) =>
+  `insert into threads (id, space_id, kind, title, author, tags${o.pinned ? ", pinned" : ""}${o.deleted ? ", deleted_at" : ""}) values ('${id}', '${o.space || FORUM}', 'thread', 'דיון בדיקה', '${author}', '${o.tags || "{}"}'${o.pinned ? ", true" : ""}${o.deleted ? ", now()" : ""});
+   insert into posts (space_id, thread_id, author, text, created_at) select '${o.space || FORUM}', '${id}', (array[${writers.map((w) => `'${w}'::uuid`).join(",")}])[1 + (g % ${writers.length})], 'הודעה ' || g, now() - interval '${ago} days' - ((${n} - g) || ' minutes')::interval from generate_series(1, ${n}) g`;
+const ACTIVE287 = (m) => `insert into member_days (member_id, day, n) values ('${m}', (now() at time zone 'Asia/Jerusalem')::date, 1) on conflict (member_id, day) do nothing`;
+// setup as the owner, then the work as `who`, then the check as the owner; nothing stays
+async function run287(who, setup, work, check) {
+  const claims = who ? `set local role authenticated; set local "request.jwt.claims" = '{"sub":"${who}","role":"authenticated"}';` : "";
+  try { return { rows: await sql(STAGING, `begin; ${FULL_PROFILE} ${setup}; ${claims} ${work}; reset role; ${check}; rollback;`) }; }
+  catch (e) { return { error: e.message.replace(/^SQL \d+: /, "").slice(0, 240) }; }
+}
+// a draft of a discussion of C's, as the opener would meet it: the row with a draft, or an approved summary
+const ROW287 = (id, state, extra = "") => `insert into beirur_library (thread_id, space_id, state, offered_to, domain, data, approved_at) values ('${id}', '${FORUM}', '${state}', '${C}', ${state === "offered" ? "null" : "'machshava'"}, ${state === "offered" ? "null" : D287}, ${state === "approved" ? "now()" : "null"}) ${extra}`;
+const SIG287 = ["public.beirur_offer_run(int)", "public.beirur_draft_claim(uuid,uuid)", "public.beirur_draft_save(uuid,jsonb,text,text,int)", "public.beirur_draft_release(uuid)"];
+const MEM287 = ["public.beirur_edit(uuid,jsonb,text)", "public.beirur_approve(uuid)", "public.beirur_withdraw(uuid)", "public.beirur_decline(uuid)", "public.beirur_domain(uuid,text)"];
+const T287 = {
+  "ההרשאות: פונקציות השרת רק לשרת; פונקציות הפותח לחבר מחובר ולא לאורח; הטבלה נקראת בלבד, ולא על ידי אורח": async () => {
+    const q = (list, role) => list.map((s) => `has_function_privilege('${role}', '${s}', 'execute')`).join(", ");
+    const [x] = await sql(STAGING, `select ${SIG287.map((s) => `has_function_privilege('authenticated', '${s}', 'execute') or has_function_privilege('anon', '${s}', 'execute')`).join(" or ")} server_leak,
+      ${MEM287.map((s) => `has_function_privilege('authenticated', '${s}', 'execute')`).join(" and ")} mem_ok, ${MEM287.map((s) => `has_function_privilege('anon', '${s}', 'execute')`).join(" or ")} mem_anon,
+      has_any_column_privilege('authenticated', 'public.beirur_library', 'select') sel, has_table_privilege('authenticated', 'public.beirur_library', 'select') sel_all, has_table_privilege('authenticated', 'public.beirur_library', 'insert') ins, has_table_privilege('authenticated', 'public.beirur_library', 'update') upd, has_table_privilege('authenticated', 'public.beirur_library', 'delete') del,
+      has_table_privilege('anon', 'public.beirur_library', 'select') anon_sel, has_table_privilege('authenticated', 'public.beirur_owners', 'select') own_sel,
+      (select relrowsecurity from pg_class where oid = 'public.beirur_library'::regclass) rls, (select relrowsecurity from pg_class where oid = 'public.beirur_owners'::regclass) rls2`);
+    return (!x.server_leak && x.mem_ok && !x.mem_anon && x.sel && !x.sel_all && !x.ins && !x.upd && !x.del && !x.anon_sel && !x.own_sel && x.rls && x.rls2) || JSON.stringify(x);
+  },
+  "פותח פעיל: הצעה אחת, התראה אחת אליו, ובהרצה חוזרת לא מציעים שוב (פעם אחת בלבד)": async () => {
+    const r = await run287(null, `${QUIET287}; ${ACTIVE287(C)}; ${disc287(th287(1), C, [A, B, C], 6, 6)}`, `select public.beirur_offer_run(3); select public.beirur_offer_run(3)`,
+      `select (select state from beirur_library where thread_id = '${th287(1)}') st, (select offered_to from beirur_library where thread_id = '${th287(1)}') to_c, (select owner_route from beirur_library where thread_id = '${th287(1)}') via,
+        (select count(*)::int from notifications where kind = 'beirur' and to_member = '${C}' and target->>'t' = '${th287(1)}') nn, (select text from notifications where kind = 'beirur' and target->>'t' = '${th287(1)}') txt`);
+    const x = one(r);
+    return (x.st === "offered" && x.to_c === C && x.via === false && x.nn === 1 && /^לסכם את הבירור ״דיון בדיקה״ לספרייה\?$/.test(x.txt)) || r.error || JSON.stringify(x);
+  },
+  "לא מציעים: שני כותבים בלבד, שקט של יום אחד, שקט של 40 יום, חמש הודעות, נשואים, תגית סגורה, מוצמד, נמחק, פורום פרטי, פורום לנשואים, וחוג": async () => {
+    const PRIV = "00000000-0000-4000-8000-0000028799f1", MAR = "00000000-0000-4000-8000-0000028799f2", CIR = "00000000-0000-4000-8000-0000028799f3";
+    const setup = `${QUIET287}; ${ACTIVE287(C)}; ${ACTIVE287(A)};
+      insert into categories (name, sort, married_only) values ('לנשואים-בדיקה', 98, true) on conflict (name) do update set married_only = true;
+      insert into categories (name, sort, restricted) values ('סגור-בדיקה', 99, true) on conflict (name) do update set restricted = true;
+      insert into spaces (id, kind, is_public, name, owner) values ('${PRIV}', 'forum', false, 'פרטי בדיקה', '${C}');
+      insert into spaces (id, kind, is_public, name, owner, married_only) values ('${MAR}', 'forum', true, 'נשואים בדיקה', '${C}', true);
+      insert into spaces (id, kind, is_public, name, owner, circle) values ('${CIR}', 'forum', true, 'חוג בדיקה', '${C}', gen_random_uuid());
+      ${disc287(th287(10), C, [A, B], 6, 6)}; ${disc287(th287(11), C, [A, B, C], 6, 1)}; ${disc287(th287(12), C, [A, B, C], 6, 40)}; ${disc287(th287(13), C, [A, B, C], 5, 6)};
+      ${disc287(th287(14), C, [A, B, C], 6, 6, { tags: "{לנשואים-בדיקה}" })}; ${disc287(th287(15), C, [A, B, C], 6, 6, { tags: "{סגור-בדיקה}" })}; ${disc287(th287(16), C, [A, B, C], 6, 6, { pinned: true })};
+      ${disc287(th287(17), C, [A, B, C], 6, 6, { deleted: true })}; ${disc287(th287(18), C, [A, B, C], 6, 6, { space: PRIV })}; ${disc287(th287(19), C, [A, B, C], 6, 6, { space: MAR })}; ${disc287(th287(20), C, [A, B, C], 6, 6, { space: CIR })};
+      ${disc287(th287(21), A, [A, B, C], 6, 6)}`;   // the last one is the control: it must be offered, or the run did not run at all
+    const r = await run287(null, setup, `select public.beirur_offer_run(10)`,
+      `select (select count(*)::int from beirur_library where thread_id between '${th287(10)}' and '${th287(20)}' and state = 'offered') wrong, (select state from beirur_library where thread_id = '${th287(21)}') control`);
+    const x = one(r);
+    return (x.wrong === 0 && x.control === "offered") || r.error || JSON.stringify(x);
+  },
+  "פותח שאינו פעיל: ההצעה עוברת להנהלה, מסומנת כך, והנוסח אומר זאת; ואחת ליום בלבד": async () => {
+    const r = await run287(null, `${QUIET287}; ${disc287(th287(30), B, [A, B, C], 6, 6)}; ${disc287(th287(31), B, [A, B, C], 6, 5)}`, `select public.beirur_offer_run(10)`,
+      `select (select count(*)::int from beirur_library where thread_id in ('${th287(30)}', '${th287(31)}') and state = 'offered' and owner_route) n,
+        (select count(*)::int from beirur_library where thread_id in ('${th287(30)}', '${th287(31)}') and state = 'offered' and offered_to not in (select id from profiles where is_admin)) to_member,
+        (select count(*)::int from notifications where kind = 'beirur' and target->>'t' in ('${th287(30)}', '${th287(31)}') and text like 'הפותח לא פעיל כבר זמן.%') txt,
+        (select count(*)::int from notifications where kind = 'beirur' and to_member = '${B}') to_b`);
+    const x = one(r);
+    return (x.n === 1 && x.to_member === 0 && x.txt === 1 && x.to_b === 0) || r.error || JSON.stringify(x);
+  },
+  "פותח פעיל: הצעה חדשה אחת בשבוע, גם כשיש לו שני דיונים מתאימים": async () => {
+    const r = await run287(null, `${QUIET287}; ${ACTIVE287(C)}; ${disc287(th287(40), C, [A, B, C], 6, 6)}; ${disc287(th287(41), C, [A, B, C], 6, 5)}`, `select public.beirur_offer_run(10); select public.beirur_offer_run(10)`,
+      `select count(*)::int n from beirur_library where thread_id in ('${th287(40)}', '${th287(41)}') and state = 'offered'`);
+    return one(r).n === 1 || r.error || JSON.stringify(one(r));
+  },
+  "קריאה: חבר רואה רק סיכום מאושר; הפותח והנהלה רואים גם הצעה וטיוטה; אורח לא רואה כלום": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(50), C, [A, B, C], 6, 6)}; ${disc287(th287(51), C, [A, B, C], 6, 6)}; ${disc287(th287(52), C, [A, B, C], 6, 6)};
+      ${ROW287(th287(50), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")};
+      ${ROW287(th287(51), "approved", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain, approved_at = excluded.approved_at")};
+      ${ROW287(th287(52), "offered", "on conflict (thread_id) do update set state = excluded.state")}`;
+    const seen = async (who) => one(await run287(who, setup, `create temp table s on commit drop as select count(*)::int n, count(*) filter (where state = 'approved')::int ok from beirur_library where thread_id between '${th287(50)}' and '${th287(52)}'`, "select * from s"));
+    const [b, c, a] = [await seen(B), await seen(C), await seen(A)];
+    const guest = await run287(null, setup, `set local role anon; select count(*) from beirur_library`, "select 1");
+    return (b.n === 1 && b.ok === 1 && c.n === 3 && a.n === 3 && guest.error && /permission denied/.test(guest.error)) || JSON.stringify({ b, c, a, guest: guest.error });
+  },
+  "תגית לנשואים או תגית סגורה על דיון עם סיכום מאושר, או מחיקתו: הסיכום לא מוצג לאיש, גם לא לפותח": async () => {
+    const mk = (tags, extra = "") => `${QUIET287}; insert into categories (name, sort, married_only) values ('לנשואים-בדיקה', 98, true) on conflict (name) do update set married_only = true;
+      insert into categories (name, sort, restricted) values ('סגור-בדיקה', 99, true) on conflict (name) do update set restricted = true;
+      ${disc287(th287(55), C, [A, B, C], 6, 6, { tags })}; ${ROW287(th287(55), "approved", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain, approved_at = excluded.approved_at")}; ${extra}`;
+    const count = (who, tags, extra) => run287(who, mk(tags, extra), `create temp table s on commit drop as select count(*)::int n from beirur_library where thread_id = '${th287(55)}'`, "select * from s");
+    const open = one(await count(B, "{הלכה}")), married = one(await count(B, "{לנשואים-בדיקה}")), marriedC = one(await count(C, "{לנשואים-בדיקה}")), closed = one(await count(B, "{סגור-בדיקה}")),
+      gone = one(await count(B, "{הלכה}", `update threads set deleted_at = now() where id = '${th287(55)}'`)), moved = one(await count(C, "{הלכה}", `update spaces set is_public = false where id = '${FORUM}'`));
+    return (open.n === 1 && married.n === 0 && marriedC.n === 0 && closed.n === 0 && gone.n === 0 && moved.n === 0) || JSON.stringify({ open, married, marriedC, closed, gone, moved });
+  },
+  "רק הפותח וההנהלה עורכים, מאשרים ודוחים: חבר אחר מקבל שגיאת הרשאה, והפותח מצליח": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(60), C, [A, B, C], 6, 6)}; ${ROW287(th287(60), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}`;
+    const calls = [`select public.beirur_edit('${th287(60)}', ${D287}, 'halacha')`, `select public.beirur_approve('${th287(60)}')`, `select public.beirur_decline('${th287(60)}')`, `select public.beirur_domain('${th287(60)}', 'avoda')`];
+    const out = [];
+    for (const call of calls) {
+      const r = await run287(B, setup, call, "select 1");
+      if (!(r.error && /only the opener or the management/.test(r.error))) out.push("חבר אחר: " + call.slice(7, 30) + " " + (r.error || "עבר"));
+    }
+    const ok = await run287(C, setup, `select public.beirur_edit('${th287(60)}', ${D287}, 'halacha'); select public.beirur_approve('${th287(60)}')`, `select state, domain, approved_by from beirur_library where thread_id = '${th287(60)}'`);
+    const adm = await run287(A, setup, `select public.beirur_approve('${th287(60)}')`, `select state from beirur_library where thread_id = '${th287(60)}'`);
+    if (!(one(ok).state === "approved" && one(ok).domain === "halacha" && one(ok).approved_by === C)) out.push("הפותח: " + (ok.error || JSON.stringify(one(ok))));
+    if (one(adm).state !== "approved") out.push("הנהלה: " + (adm.error || JSON.stringify(one(adm))));
+    return out.length === 0 || out.join("; ");
+  },
+  "אישור ועריכה: צורה פגומה, תחום לא מוכר ושאלה ריקה נדחים; הכותרת נשארת של הדיון; אחרי אישור אי אפשר לערוך אבל אפשר להחזיר לטיוטה": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(65), C, [A, B, C], 6, 6)}; ${ROW287(th287(65), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}`;
+    const bad = [];
+    const want = async (label, work, re) => { const r = await run287(C, setup, work, "select 1"); if (!(r.error && re.test(r.error))) bad.push(label + ": " + (r.error || "עבר")); };
+    await want("שדה לא מוכר", `select public.beirur_edit('${th287(65)}', '{"title":"x","question":"ש","methods":[],"sources":[],"reached":"ה","extra":1}'::jsonb)`, /does not fit/);
+    await want("שיטה ארוכה מדי", `select public.beirur_edit('${th287(65)}', jsonb_build_object('title','x','question','ש','methods', jsonb_build_array(jsonb_build_object('name','א','text', repeat('ב', 901))),'sources','[]'::jsonb,'reached','ה'))`, /does not fit/);
+    await want("מקור שאינו טקסט", `select public.beirur_edit('${th287(65)}', '{"title":"x","question":"ש","methods":[],"sources":[1],"reached":"ה"}'::jsonb)`, /does not fit/);
+    await want("תחום לא מוכר", `select public.beirur_edit('${th287(65)}', ${D287}, 'politics')`, /unknown domain/);
+    await want("שאלה ריקה באישור", `select public.beirur_edit('${th287(65)}', '{"title":"x","question":"","methods":[],"sources":[],"reached":"ה"}'::jsonb); select public.beirur_approve('${th287(65)}')`, /the question, where it reached/);
+    const t = one(await run287(C, setup, `select public.beirur_edit('${th287(65)}', '{"title":"שונה","question":"ש חדשה","methods":[],"sources":[],"reached":"ה חדש"}'::jsonb, 'avoda'); select public.beirur_approve('${th287(65)}')`,
+      `select data->>'title' title, data->>'question' q, domain, state from beirur_library where thread_id = '${th287(65)}'`));
+    if (!(t.title === "דיון בדיקה" && t.q === "ש חדשה" && t.domain === "avoda" && t.state === "approved")) bad.push("עריכה ואישור: " + JSON.stringify(t));
+    const after = await run287(C, setup + `; update beirur_library set state = 'approved', approved_at = now() where thread_id = '${th287(65)}'`, `select public.beirur_edit('${th287(65)}', ${D287})`, "select 1");
+    if (!(after.error && /only a draft is edited/.test(after.error))) bad.push("עריכה אחרי אישור: " + (after.error || "עברה"));
+    const back = one(await run287(C, setup + `; update beirur_library set state = 'approved', approved_at = now() where thread_id = '${th287(65)}'`, `select public.beirur_withdraw('${th287(65)}')`, `select state, approved_at is null gone from beirur_library where thread_id = '${th287(65)}'`));
+    if (!(back.state === "draft" && back.gone === true)) bad.push("החזרה לטיוטה: " + JSON.stringify(back));
+    return bad.length === 0 || bad.join("; ");
+  },
+  "אישור בדיון שקיבל תגית לנשואים או תגית סגורה: נחסם": async () => {
+    const out = [];
+    for (const tag of ["לנשואים-בדיקה", "סגור-בדיקה"]) {
+      const setup = `${QUIET287}; insert into categories (name, sort, married_only) values ('לנשואים-בדיקה', 98, true) on conflict (name) do update set married_only = true;
+        insert into categories (name, sort, restricted) values ('סגור-בדיקה', 99, true) on conflict (name) do update set restricted = true;
+        ${disc287(th287(66), C, [A, B, C], 6, 6, { tags: "{" + tag + "}" })}; ${ROW287(th287(66), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}`;
+      const r = await run287(C, setup, `select public.beirur_approve('${th287(66)}')`, "select 1");
+      if (!(r.error && /not an open place/.test(r.error))) out.push(tag + ": " + (r.error || "עבר"));
+    }
+    return out.length === 0 || out.join("; ");
+  },
+  "מצב ״צפייה בלבד״ של הפותח: לא עורך ולא מאשר": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(68), C, [A, B, C], 6, 6)}; ${ROW287(th287(68), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}; update profiles set read_only = true where id = '${C}'`;
+    const r = await run287(C, setup, `select public.beirur_approve('${th287(68)}')`, "select 1");
+    return (r.error && /read only/.test(r.error)) || r.error || "עבר";
+  },
+  "פונקציות השרת: חבר מחובר ואורח נדחים בהרשאה, גם על דיון והפותח אמיתיים": async () => {
+    const out = [];
+    for (const call of [`select public.beirur_draft_claim('${th287(70)}', '${C}')`, `select public.beirur_draft_save('${th287(70)}', ${D287}, 'halacha', 'm', 6)`, `select public.beirur_draft_release('${th287(70)}')`]) {
+      for (const who of [B, C, A]) {
+        const m = await run287(who, "select 1", call, "select 1");
+        if (!(m.error && /permission denied/.test(m.error))) out.push((who === A ? "הנהלה" : who === B ? "חבר" : "פותח") + ": " + call.slice(7, 34) + " " + (m.error || "עבר"));
+      }
+    }
+    return out.length === 0 || out.join("; ");
+  },
+  "בקשת טיוטה: מוסרות רק הודעות חיות של חברים; חבר שאינו הפותח נדחה; בקשה שנייה ״busy״; ושמירה: התגיות קובעות את התחום, ופגומה נדחית": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(72), C, [A, B, C], 6, 6, { tags: "{הלכה}" })}; ${ROW287(th287(72), "offered", "on conflict (thread_id) do update set state = 'offered'")};
+      insert into posts (space_id, thread_id, author, text, deleted) values ('${FORUM}', '${th287(72)}', '${B}', 'נמחקה', true);
+      insert into posts (space_id, thread_id, author, text, hidden_at) values ('${FORUM}', '${th287(72)}', '${B}', 'הוסתרה', now());
+      insert into posts (space_id, thread_id, author, text, by_ai) values ('${FORUM}', '${th287(72)}', '${C}', 'של העוזר', true)`;
+    const out = [];
+    const a = one(await run287(null, setup, `create temp table r on commit drop as select public.beirur_draft_claim('${th287(72)}', '${C}') j`,
+      `select j->>'n' n, jsonb_array_length(j->'posts') np, j->>'domain' dom, (select count(*)::int from jsonb_array_elements(j->'posts') p where p->>'text' in ('נמחקה', 'הוסתרה', 'של העוזר')) leaked from r`));
+    if (!(a.n === "6" && a.np === 6 && a.dom === "halacha" && a.leaked === 0)) out.push("מסירה: " + JSON.stringify(a));
+    const no = one(await run287(null, setup, `create temp table r on commit drop as select public.beirur_draft_claim('${th287(72)}', '${B}') j`, "select j->>'error' e from r"));
+    if (no.e !== "not_allowed") out.push("חבר אחר: " + JSON.stringify(no));
+    const busy = one(await run287(null, setup, `select public.beirur_draft_claim('${th287(72)}', '${C}'); create temp table r on commit drop as select public.beirur_draft_claim('${th287(72)}', '${C}') j`, "select j->>'error' e from r"));
+    if (busy.e !== "busy") out.push("בקשה שנייה: " + JSON.stringify(busy));
+    const adm = one(await run287(null, setup, `create temp table r on commit drop as select public.beirur_draft_claim('${th287(72)}', '${A}') j`, "select j->>'error' e, j->>'title' t from r"));
+    if (adm.e || adm.t !== "דיון בדיקה") out.push("הנהלה: " + JSON.stringify(adm));
+    // saved: the tag says halacha, so the model's own guess (avoda) does not count; a draft that does not fit is refused
+    const s = one(await run287(null, setup, `select public.beirur_draft_claim('${th287(72)}', '${C}'); create temp table r on commit drop as select public.beirur_draft_save('${th287(72)}', ${D287}, 'avoda', 'gemini-test', 6) ok,
+      public.beirur_draft_save('${th287(72)}', '{"title":"x"}'::jsonb, 'avoda', 'm', 6) bad`, `select ok, bad, (select state from beirur_library where thread_id = '${th287(72)}') st, (select domain from beirur_library where thread_id = '${th287(72)}') dom, (select drafting_at is null from beirur_library where thread_id = '${th287(72)}') free from r`));
+    if (!(s.ok === true && s.bad === false && s.st === "draft" && s.dom === "halacha" && s.free === true)) out.push("שמירה: " + JSON.stringify(s));
+    // without a tag that says it, the model's guess is used, and an odd guess falls back to machshava
+    const g = one(await run287(null, `${setup}; update threads set tags = '{כללי}' where id = '${th287(72)}'`, `select public.beirur_draft_claim('${th287(72)}', '${C}'); create temp table r on commit drop as select public.beirur_draft_save('${th287(72)}', ${D287}, 'avoda', 'm', 6) ok`, `select (select domain from beirur_library where thread_id = '${th287(72)}') dom from r`));
+    if (g.dom !== "avoda") out.push("ניחוש המודל: " + JSON.stringify(g));
+    const d = one(await run287(null, `${setup}; update threads set tags = '{כללי}' where id = '${th287(72)}'`, `select public.beirur_draft_claim('${th287(72)}', '${C}'); create temp table r on commit drop as select public.beirur_draft_save('${th287(72)}', ${D287}, 'nonsense', 'm', 6) ok`, `select (select domain from beirur_library where thread_id = '${th287(72)}') dom from r`));
+    if (d.dom !== "machshava") out.push("ניחוש מוזר: " + JSON.stringify(d));
+    return out.length === 0 || out.join("; ");
+  },
+  "הרצה יומית: בשבת וביום טוב לא מציעה, וכשהכפתור כבוי ב-settings לא מציעה": async () => {
+    const [q] = await sql(STAGING, `select to_regclass('public.quiet_windows') is not null has`);
+    if (!q.has) return "אין quiet_windows בפרויקט הבדיקה";
+    const setup = `${QUIET287}; ${ACTIVE287(C)}; ${disc287(th287(80), C, [A, B, C], 6, 6)}`;
+    const quiet = one(await run287(null, `${setup}; insert into quiet_windows (starts, ends, kind) values (now() - interval '1 hour', now() + interval '1 hour', 'shabbat')`, "select public.beirur_offer_call()", `select count(*)::int n from beirur_library where thread_id = '${th287(80)}' and state = 'offered'`));
+    const off = one(await run287(null, `${setup}; insert into settings (key, value) values ('ai', '{"features":{"beirur":{"on":false}}}') on conflict (key) do update set value = '{"features":{"beirur":{"on":false}}}'`, "select public.beirur_offer_call()", `select count(*)::int n from beirur_library where thread_id = '${th287(80)}' and state = 'offered'`));
+    const on = one(await run287(null, setup, "select public.beirur_offer_call()", `select count(*)::int n from beirur_library where thread_id = '${th287(80)}' and state = 'offered'`));
+    return (quiet.n === 0 && off.n === 0 && on.n === 1) || JSON.stringify({ quiet, off, on });
+  },
+  // privacy review 21.12: a member reads the columns of the shelf only; who was asked, whether the opener was active, who edited and approved stay hidden
+  "עמודות הפנים: חבר קורא רק את עמודות המדף; owner_route, offered_to, approved_by, edited_by, model ו-posts_seen נחסמים, גם בסיכום מאושר": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(90), C, [A, B, C], 6, 6)}; ${ROW287(th287(90), "approved", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain, approved_at = excluded.approved_at")};
+      update beirur_library set owner_route = true, approved_by = '${A}', edited_by = '${A}', model = 'm', posts_seen = 6 where thread_id = '${th287(90)}'`;
+    const out = [];
+    for (const col of ["owner_route", "offered_to", "offered_at", "approved_by", "edited_by", "edited_at", "model", "posts_seen", "drafting_at", "drafted_at"]) {
+      for (const who of [B, C, A]) {
+        const r = await run287(who, setup, `select ${col} from beirur_library where thread_id = '${th287(90)}'`, "select 1");
+        if (!(r.error && /permission denied/.test(r.error))) out.push((who === B ? "חבר" : who === C ? "פותח" : "הנהלה") + " קרא " + col + ": " + (r.error || "עבר"));
+      }
+    }
+    const ok = one(await run287(B, setup, `create temp table s on commit drop as select thread_id, space_id, state, domain, data, approved_at from beirur_library where thread_id = '${th287(90)}'`, "select count(*)::int n from s"));
+    if (ok.n !== 1) out.push("העמודות של המדף לא נקראו: " + JSON.stringify(ok));
+    return out.length === 0 || out.join("; ");
+  },
+  "אישור אחרי שהודעה נמחקה או הוסתרה מאז הטיוטה: נחסם, וכשלא נמחק דבר: מאושר": async () => {
+    const setup = `${QUIET287}; ${disc287(th287(91), C, [A, B, C], 6, 6)}; ${ROW287(th287(91), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}; update beirur_library set posts_seen = 6 where thread_id = '${th287(91)}'`;
+    const out = [];
+    const none = one(await run287(C, setup, `select public.beirur_approve('${th287(91)}')`, `select state from beirur_library where thread_id = '${th287(91)}'`));
+    if (none.state !== "approved") out.push("בלי מחיקה: " + JSON.stringify(none));
+    for (const [label, upd] of [["נמחקה", "deleted = true"], ["הוסתרה", "hidden_at = now()"]]) {
+      const r = await run287(C, `${setup}; update posts set ${upd} where id = (select id from posts where thread_id = '${th287(91)}' order by created_at limit 1)`, `select public.beirur_approve('${th287(91)}')`, "select 1");
+      if (!(r.error && /message was removed/.test(r.error))) out.push("הודעה ש" + label + ": " + (r.error || "אושר"));
+    }
+    return out.length === 0 || out.join("; ");
+  },
+};
+const SIG287ALL = SIG287.concat(MEM287, ["public.beirur_place_ok(uuid)", "public.beirur_can(uuid)", "public.beirur_data_ok(jsonb)", "public.beirur_tag_domain(text[])", "public.beirur_guard(uuid)", "public.beirur_offer_call()"]);
+
 async function runAll(tests) {
   let bad = 0;
   for (const [name, fn] of Object.entries(tests)) {
@@ -882,6 +1091,25 @@ async function heal() {
   return r;
 }
 
+// update-292: the line in the bell to whoever wrote in the discussion, once
+const APPROVE292 = (extra = "") => `${QUIET287}; ${disc287(th287(95), C, [A, B, C], 6, 6)}; ${ROW287(th287(95), "draft", "on conflict (thread_id) do update set state = excluded.state, data = excluded.data, domain = excluded.domain")}; delete from notifications where kind = 'beirur'${extra}`;
+const SENT292 = `select (select count(*)::int from notifications where kind = 'beirur' and target->>'t' = '${th287(95)}') n,
+  (select count(*)::int from notifications where kind = 'beirur' and to_member = '${C}') own, (select string_agg(distinct text, ' | ') from notifications where kind = 'beirur') txt`;
+const T292 = {
+  "באישור: שורה אחת לכל כותב, חוץ מהמאשר, עם כותרת הדיון": async () => {
+    const r = await run287(C, APPROVE292(), `select public.beirur_approve('${th287(95)}')`, SENT292);
+    const x = one(r);
+    return (x.n === 2 && x.own === 0 && /דיון בדיקה/.test(x.txt || "")) || r.error || JSON.stringify(x);
+  },
+  "הורדה מהמדף ואישור שני: אף אחד לא מקבל פעמיים": async () => {
+    const r = await run287(C, APPROVE292(), `select public.beirur_approve('${th287(95)}'); select public.beirur_withdraw('${th287(95)}'); select public.beirur_approve('${th287(95)}')`, SENT292);
+    return one(r).n === 2 || r.error || JSON.stringify(one(r));
+  },
+  "כותב שהוסר לא מקבל": async () => {
+    const r = await run287(C, APPROVE292(`; update profiles set removed_at = now() where id = '${B}'`), `select public.beirur_approve('${th287(95)}')`, SENT292);
+    return one(r).n === 1 || r.error || JSON.stringify(one(r));
+  },
+};
 (async () => {
   let bad = 0;
   if (which === "58") {
@@ -1205,6 +1433,28 @@ async function heal() {
     console.log("update-286 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
     bad += await runAll(T286);
   }
+  else if (which === "289") {
+    await sql(STAGING, file("update-289.sql"));
+    console.log("update-289 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T287);
+    await sql(STAGING, file("update-289-revert.sql"));
+    const [gone] = await sql(STAGING, `select to_regclass('public.beirur_library') is not null a, to_regclass('public.beirur_owners') is not null b, ${SIG287ALL.map((x) => `to_regprocedure('${x}') is not null`).join(" or ")} c`);
+    if (gone.a || gone.b || gone.c) { bad++; console.log("נכשל  קובץ ההחזרה השאיר: " + JSON.stringify(gone)); } else console.log("עובר  קובץ ההחזרה הסיר את שתי הטבלאות ואת כל הפונקציות");
+    await sql(STAGING, file("update-289.sql")); await sql(STAGING, file("update-289.sql"));
+    console.log("update-289 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T287);
+  }
+  else if (which === "292") {
+    await sql(STAGING, file("update-292.sql"));
+    console.log("update-292 הורץ על פרויקט הבדיקה");
+    bad += await runAll(T292);
+    await sql(STAGING, file("update-292-revert.sql"));
+    const [gone] = await sql(STAGING, "select pg_get_functiondef('public.beirur_approve(uuid)'::regprocedure) like '%שכתבת בה%' a");
+    if (gone.a) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את ההתראה"); } else console.log("עובר  קובץ ההחזרה החזיר את beirur_approve של 289");
+    await sql(STAGING, file("update-292.sql")); await sql(STAGING, file("update-292.sql"));
+    console.log("update-292 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+    bad += await runAll(T292);
+  }
   else if (which === "order") {
     // 57, 58 and 59 are live long ago, and update-59-revert drops the schema "private", which later updates filled (visible_spaces, glance_cache...),
     // so the old order of 57/58/59 and their reverts cannot be walked on today's structure. What can still break members is the order itself:
@@ -1224,7 +1474,7 @@ async function heal() {
     await reads("אחרי ההחלה השנייה");
     bad += await runAll(T58);
   }
-  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, 285, או order");
+  else throw new Error("איזה עדכון? 54, 57, 58, 61, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 289, 292, או order");
   bad += await heal();
   console.log(bad ? bad + " נכשלו" : "הכול עובר");
   process.exit(bad ? 1 : 0);

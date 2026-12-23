@@ -486,6 +486,7 @@
       if (!(sp && sp.kind === "chat" && !sp.public && sp.members.length <= 2)) {
         var dk = "reply-" + key, nm = "@" + user(p.author).name, cur = ui.drafts[dk] || "";
         if (cur.indexOf(nm) === -1) ui.drafts[dk] = nm + " " + cur;
+        if (replyDraftOf(thread(key) || { id: key })) draftRestored(dk);   // an older unsent draft in this box: the box says so before the new reply joins it
       }
     }
     renderMain();

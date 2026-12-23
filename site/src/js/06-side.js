@@ -345,11 +345,24 @@
     var upcoming = visibleEvents().filter(function (e) { return e.ts >= Date.now() - 3 * 3600000; }).length;
     side.replaceChildren();
     side.classList.add("side-cats");
+    // "נושאים": one line, and under it three small quiet words (Moshe 21.12.2026, contact 9da06f40, option ב): the latest messages, all the
+    // discussions, and the list of topics (tags) in this same side bar
+    function topicsRow() {
+      function word(t, title, fn) { return h("button", { class: "topics-word", type: "button", title: title, onclick: fn }, t); }
+      return h("li", { class: "topics-row" },
+        h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__articles" ? "true" : "false", onclick: function () { go("__articles"); } },
+          icon("textlines"), h("span", { class: "nm", text: "נושאים" })),
+        h("div", { class: "topics-words" },
+          FORUM_RECENT && space("general") ? word("אחרונים", "ההודעות האחרונות מכל הדיונים, החדשה ראשונה", function () { ui.forumRecent = "general"; go("general"); }) : null,
+          word("הכול", "כל המאמרים והדיונים", function () { go("__articles"); }),
+          FEATURES.tags ? word("לפי תגית", "רשימת הנושאים, בהמשך הסרגל", function () { foldSave("tags", true); renderSide(); var f = document.getElementById("fold-tags"); if (f && f.scrollIntoView) f.scrollIntoView({ block: "center" }); }) : null));
+    }
     var mainList = h("ul", { class: "navlist" },
       navOn() ? null : item("__home", icon("home"), H("בית המדרש", "דף הבית"), hb),
       navOn() ? null : item("general", icon("msgs"), H("פורום", "בית המדרש"), spaceNew(space("general"))),
       // every message not read yet, by discussion: the place "סימון כלא נקרא" sends to, always in view (Moshe 12.11.2026)
       item("__unread", icon("unreadDot"), "לא נקראו", unreadAll()),   // unread messages, = "הפורום" + "בית המדרש" in the top bar (the numbers rule)
+      topicsRow(),
       INSP_PAGE ? item("__insp", icon("feather"), "השראות") : null,
       glanceVisible() ? item("__glance", icon("eye"), "בית המדרש במבט") : null,
       isAdmin() && FEATURES.admin ? officeChiefRow(item("__admin", icon("gear"), "ניהול", adminPending(), function () { ui.adminPath = []; go("__admin"); })) : null,
@@ -425,6 +438,7 @@
             return h("li", null, h("button", { class: "navitem nav-ai", type: "button", "aria-current": ui.space === "__ai" || (room && ui.space === room.id) ? "true" : "false", onclick: function () { go("__ai"); } },
               sign, h("span", { class: "nm", text: "עוזר AI" }), n ? h("span", { class: "ct", title: n + " תשובות שלא נקראו", text: String(n) }) : null));
           })() : null,
+          beiSideItem(),   // "ספריית הבירורים" (50, update-289): only when there is something on the shelf, or for the management
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__chavruta" ? "true" : "false", onclick: function () { go("__chavruta"); } },
             icon("book"), h("span", { class: "nm", text: "חברותא" }), (state.chavruta || []).length ? h("span", { class: "ct", text: String(state.chavruta.length) }) : null)),
           h("li", null, h("button", { class: "navitem", type: "button", "aria-current": ui.space === "__members" ? "true" : "false", onclick: function () { go("__members"); } },

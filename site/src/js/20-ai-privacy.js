@@ -191,6 +191,16 @@
     el.querySelector(".acl-dot").hidden = !mine; el.querySelector(".acl-x").hidden = !mine;
   }
   function chatConsentPaint() { [].forEach.call(document.querySelectorAll(".ai-consent-line"), chatLinePaint); }
+  // the line follows the other members' approvals by itself, while the chat is on the screen (22.12.2026)
+  setInterval(function () {
+    if (document.hidden || !chatDb()) return;
+    var seen = {};
+    [].forEach.call(document.querySelectorAll(".ai-consent-line"), function (el) {
+      var s = space(el.__s), key = s && chatKeyOk(s, el.__k) ? chatKey(s, el.__k) : "";
+      if (!key || seen[key]) return;
+      seen[key] = 1; chatConsentLoad(s, el.__k);
+    });
+  }, CHAT_FRESH);
 
   // open spaces go without asking; a private forum or chat only after the member approves, each time (a private chat: once for the chat, above)
   function aiGate(kind, spaces, run) {
@@ -201,12 +211,15 @@
     var chat = priv.length === 1 && spaces.length === 1 && chatKeyOk(priv[0], kind) ? priv[0] : null;
     function ask() { openModal({ kind: "aiConsent", task: kind, where: priv, chat: chat, run: !chat ? run : function (c) { if (c) chatConsentSet(chat, kind); run(c); } }); }
     if (!chat) return ask();
-    if (chatConsentOn(chat, kind)) return run(true);
+    // with a server, its word is asked before every question: another member may have joined a moment ago (22.12.2026)
+    if (!chatDb() && chatConsentOn(chat, kind)) return run(true);
     var v = CHAT_C[chatKey(chat, kind)];
     // read a moment ago and not his own: the window at once. Not read, or not lately: the server first (a join may have cancelled it), with a sign if it is slow
     if (v && Date.now() - v.at < CHAT_FRESH && v.who === chatWho(chat) && !v.mine) return ask();
     var late = setTimeout(function () { toast("בודק את האישור…"); }, 400);
-    chatConsentLoad(chat, kind).then(function (w) { clearTimeout(late); if (w && chatConsentOn(chat, kind)) run(true); else ask(); });
+    var t0 = Date.now();
+    // an answer older than this question (the server was not reached) is not enough
+    chatConsentLoad(chat, kind).then(function (w) { clearTimeout(late); if (w && w.at >= t0 && chatConsentOn(chat, kind)) run(true); else ask(); });
   }
   function aiConsentModal(m) {
     var gem = freeAI(m.task);

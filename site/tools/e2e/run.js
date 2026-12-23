@@ -232,11 +232,16 @@ async function main() {
     const built = await pa.evaluate(() => (document.querySelector('meta[name="ladaat-build"]') || {}).content || "HEAD");
     const kikar = spawnSync("git", ["show", (/^[0-9a-f]{40}$/.test(built) ? built : "HEAD") + ":kikar.html"], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 28 }).stdout || "";
     const css = kikar.slice(kikar.indexOf("<style>") + 7, kikar.indexOf("</style>"));
-    const rules = await pa.evaluate((css) => {
+    // a sheet the browser could not read yet (served late, SecurityError on cssRules) is counted as -2 and read once more after a reload
+    // and 20 seconds, instead of stopping the whole run (deploy of 22.12.2026 stopped here)
+    const readRules = () => pa.evaluate((css) => {
       const link = [...document.styleSheets].find((s) => /\/app\/kikar\.[0-9a-f]+\.css$/.test(s.href || ""));
       const src = new CSSStyleSheet(); src.replaceSync(css);
-      return { built: link ? link.cssRules.length : -1, source: src.cssRules.length };
+      let n = -1; if (link) { try { n = link.cssRules.length; } catch (e) { n = -2; } }
+      return { built: n, source: src.cssRules.length };
     }, css);
+    let rules = await readRules();
+    if (rules.built === -2) { await pa.waitForTimeout(20000); await pa.reload({ waitUntil: "load" }).catch(() => {}); rules = await readRules(); }
     ok("עיצוב: גיליון הסגנון נקרא כולו", css && rules.built === rules.source, "נקראו " + rules.built + " כללים מתוך " + rules.source + " (" + built.slice(0, 7) + ")");
     consoleOk("מנהל", pa);
     await pa.context().close();

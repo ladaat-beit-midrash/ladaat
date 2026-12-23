@@ -276,9 +276,14 @@
     ta.focus({ preventScroll: true }); ta.scrollIntoView({ block: "center", behavior: STILL ? "auto" : "smooth" });
     return true;
   }
+  // a writer whose box lost the focus in the middle goes on typing: the next "ב" (KeyC) opened a new discussion, "ר" a reply, "." the search
+  // (a member, 10.12.2026). For a few seconds after writing, and while keys keep coming, the one-key shortcuts stay silent
+  var typedAt = 0, TYPED_QUIET = 5000;
+  if (KEY_SHORTCUTS) document.addEventListener("input", function (e) { var t = e.target; if (t && (/^(INPUT|TEXTAREA)$/.test(t.tagName || "") || t.isContentEditable)) typedAt = Date.now(); }, true);
   if (KEY_SHORTCUTS) document.addEventListener("keydown", function (e) {
     if (!state || !state.me || !myPref("keys")) return;
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || "")) || e.target.isContentEditable, mods = e.ctrlKey || e.metaKey || e.altKey;
+    if (!typing && !mods && e.key && e.key.length === 1 && Date.now() - typedAt < TYPED_QUIET) { typedAt = Date.now(); return; }
     if (((e.ctrlKey || e.metaKey) && (e.code === "KeyK" || e.key === "k" || e.key === "K" || e.key === "ל")) || ((e.key === "/" || e.code === "Slash") && !e.shiftKey && !typing && !mods)) {
       if (ui.modal) return; e.preventDefault(); openModal({ kind: "search" }); return;
     }
@@ -310,12 +315,13 @@
     document.addEventListener("mouseup", function (e) {
       if (e.target === pill) return;
       setTimeout(function () {
-        if (!state || !state.me || !myPref("floatQuote") || !ui.thread) return hide();
+        if (!state || !state.me || !myPref("floatQuote")) return hide();
         var sel = window.getSelection(), text = sel ? sel.toString().trim() : "";
         if (!text || !sel.rangeCount) return hide();
         var box = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
-        var body = box && box.closest("#main .body"), post = body && body.closest("[data-post]");
-        if (!post) return hide();
+        var body = box && box.closest("#main .body, .bubble .body"), post = body && body.closest("[data-post]");
+        // in a discussion, and in a chat bubble too, the side chat as well (a member, 16.12.2026)
+        if (!post || (!ui.thread && !body.closest(".bubble"))) return hide();
         if (typeof mnTarget === "function" && mnTarget(sel)) return hide();   // the margin-note bubble (16-postmodern) carries "ציטוט" itself
         var r = sel.getRangeAt(0).getBoundingClientRect();
         picked = { id: post.getAttribute("data-post"), text: text.slice(0, 6000) };
@@ -595,6 +601,8 @@
   function reactName(e) { return REACT[e] ? "״" + REACT[e].label + "״" : CHAT_REACT[e] ? "״" + CHAT_REACT[e].label + "״" : "לייק"; }
   var ICONS = {
     // עוזר AI in the side bar (Moshe 24.11.2026, the site review, item 7: "ניצוץ"): four rays, and a small spark beside them
+    // ספריית הבירורים (Moshe 20.12.2026): three books on a shelf, the last one leaning, one thin line
+    shelf: "M3.5 20.5h17M3.8 20.5v-11h3.1v11M8.2 20.5v-15h3.1v15M14.2 20.3l3-.8-2.6-9.6-3 .8z",
     spark: "M12 4c.7 4.4 2.6 6.3 7 7-4.4.7-6.3 2.6-7 7-.7-4.4-2.6-6.3-7-7 4.4-.7 6.3-2.6 7-7zM19 3v3.4M17.3 4.7h3.4",
     wander: "M5 19c2-1 3-3 4-5s3-3 5-3 4-2 5-5M4.2 19a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0M18.2 6a.8.8 0 1 0 1.6 0a.8.8 0 1 0-1.6 0",
     mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6",

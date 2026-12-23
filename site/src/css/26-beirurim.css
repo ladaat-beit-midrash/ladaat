@@ -1,0 +1,86 @@
+/* "ספריית הבירורים" (Moshe 20.12.2026; update-287; code in js/50-beirurim.js). Quiet, on the page itself: no frame, no filled card; one thin gold line
+   for each part (rules 4, 5 and 10 of כללי-העיצוב). The choices are the site's own (16א): quiet, and the chosen one bold and blue with a blue line */
+.bei-kicker { display: block; font-size: .78rem; letter-spacing: .04em; color: var(--muted); margin: 0 0 3px; }
+.bei-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); text-underline-offset: 3px; transition: text-decoration-color .2s ease; }
+.bei-link:hover, .bei-link:focus-visible { text-decoration-color: var(--accent); }
+
+/* inside the discussion: the offer, the draft and its editor stand on the page with one gold line at their start; and the quiet line where a summary exists */
+.bei-box { max-width: 72ch; margin: 12px 0 16px; padding: 2px 0 4px; padding-inline-start: 14px; border-inline-start: 2px solid var(--gilt); }
+.bei-q { margin: 0; font-family: var(--f-display); font-size: 1.06rem; line-height: 1.55; color: var(--ink); }
+.bei-note { margin: 5px 0 0; font-size: .86rem; line-height: 1.6; color: var(--muted); max-width: 62ch; }
+.bei-warn { margin: 8px 0 0; font-size: .88rem; font-weight: 600; color: var(--ink); }
+.bei-act { justify-content: flex-start; gap: 8px; margin-top: 11px; flex-wrap: wrap; align-items: center; }
+.bei-line { margin: 4px 0 10px; font-size: .86rem; color: var(--muted); }
+.bei-edit, .bei-draft { max-width: 70ch; }
+.bei-pq { margin-top: 10px; font-size: 1.12rem; font-weight: 600; }
+.bei-draft .bei-meths { margin-top: 12px; }
+.bei-ps { margin: 8px 0 0; line-height: 1.75; font-size: .94rem; }
+.bei-h2 { font-weight: 600; color: var(--accent); }
+.bei-field { display: block; margin: 12px 0 0; }
+.bei-lbl { display: block; font-size: .82rem; color: var(--muted); margin: 0 0 4px; }
+.bei-in { display: block; width: 100%; box-sizing: border-box; padding: 7px 10px; font: inherit; line-height: 1.6; color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: var(--r-s); resize: vertical; outline: none; transition: border-color .2s ease; }
+.bei-in:focus { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); outline: none; }
+.bei-meth { margin: 0 0 10px; display: grid; gap: 5px; }
+.bei-meth .bei-nm { font-weight: 600; }
+.bei-meth .act { justify-self: start; }
+
+/* the choice of a domain: quiet on a very light sky, the chosen one bold and blue with a blue line, never filled */
+.bei-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.bei-pick button { border: 1px solid transparent; background: color-mix(in srgb, var(--accent) 5%, transparent); border-radius: 999px; padding: 4px 14px; font: inherit; font-size: .86rem; color: var(--ink); cursor: pointer; transition: border-color .2s ease, background-color .2s ease; }
+.bei-pick button:hover, .bei-pick button:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.bei-pick button[aria-pressed="true"] { border-color: var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
+
+/* the shelf: "שער של ספר" (Moshe 23.12.2026 chose it): a narrow centred page, the domains as chapter heads, the summaries counted in gold letters */
+.bei-page { max-width: 760px; margin-inline: auto; }
+.bei-page .head { display: block; text-align: center; }
+.bei-page .head .back { display: block; margin-inline-end: auto; }
+.bei-page .head h2 { font-family: var(--f-display); font-size: 2rem; color: var(--accent); margin: 8px 0 0; }
+.bei-page .head h2::after { content: "\2766"; display: block; color: var(--gilt); font-size: 1rem; margin-top: 6px; }
+.bei-intro { max-width: 52ch; line-height: 1.7; margin: 8px auto 0; font-size: .9rem; text-align: center; }
+.bei-pend { margin: 12px 0 0; font-size: .88rem; color: var(--muted); text-align: center; }
+.bei-none { margin: 26px 0 0; text-align: center; }
+.bei-none > p:first-child { font-family: var(--f-display); font-size: 1.15rem; margin: 0 0 4px; }
+.bei-shelf { margin-top: 26px; counter-reset: sim; }
+.bei-dom { margin: 0 0 26px; min-width: 0; }
+.bei-dh { margin: 0; padding-bottom: 9px; text-align: center; font-family: var(--f-display); font-size: 1.2rem; font-weight: 600; color: var(--accent); position: relative; }
+.bei-dh::after { content: ""; position: absolute; inset-inline-start: calc(50% - 22px); bottom: 0; width: 44px; height: 1px; background: var(--gilt); }
+.bei-dn { margin: 7px 0 4px; font-size: .84rem; color: var(--muted); }
+.bei-list { list-style: none; margin: 0; padding: 0; }
+.bei-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) fit-content(36%); column-gap: 10px; align-items: baseline; width: 100%; text-align: start; padding: 10px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--accent) 12%, transparent); background: none; font: inherit; color: var(--ink); cursor: pointer; transition: color .2s ease; }
+.bei-row:hover .bei-rq, .bei-row:focus-visible .bei-rq { color: var(--accent); }
+.bei-row::before { counter-increment: sim; content: counter(sim, hebrew); font-family: var(--f-display); color: var(--gilt); font-size: 1.05rem; }
+.bei-rq { display: block; font-family: var(--f-display); font-size: 1.1rem; line-height: 1.5; transition: color .2s ease; }
+.bei-rm { display: block; font-size: .76rem; color: var(--muted); text-align: end; }
+.bei-empty { margin: 10px 0 0; font-size: .9rem; color: var(--muted); text-align: center; }
+
+/* a summary */
+.bei-entry > .bei-kicker { text-align: center; color: var(--gilt); font-size: .85rem; }
+.bei-title { max-width: 30ch; margin: 2px auto 4px; text-align: center; font-family: var(--f-display); font-size: 1.65rem; line-height: 1.4; color: var(--accent); }
+.bei-from { margin: 0 0 18px; text-align: center; font-size: .86rem; color: var(--muted); }
+.bei-from::after { content: "\2766"; display: block; color: var(--gilt); margin-top: 10px; }
+.bei-entry > .bei-h, .bei-entry > div > .bei-h { text-align: center; font-family: var(--f-display); font-size: 1rem; }
+.bei-entry .bei-meths li p, .bei-entry .bei-reached { font-family: var(--f-display); font-size: 1.08rem; line-height: 1.85; }
+.bei-h { margin: 22px 0 6px; font-size: .86rem; font-weight: 600; letter-spacing: .03em; color: var(--accent); }
+.bei-meths { list-style: none; margin: 0; padding: 0; counter-reset: bei; }
+.bei-meths li { counter-increment: bei; position: relative; padding-inline-start: 30px; margin: 0 0 12px; }
+.bei-meths li::before { content: counter(bei, hebrew); position: absolute; inset-inline-start: 0; top: 0; font-family: var(--f-display); font-size: 1.05rem; color: var(--gilt); }
+.bei-meths li p { margin: 2px 0 0; line-height: 1.75; }
+.bei-src { margin: 0; padding: 0; list-style: none; line-height: 1.8; text-align: center; }
+.bei-reached { margin: 0; line-height: 1.8; }
+.bei-cont { margin-top: 26px; }
+.bei-foot { margin-top: 10px; gap: 14px; flex-wrap: wrap; align-items: center; }
+.bei-dom-pick { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bei-dom-pick .bei-dn { margin: 0; }
+.bei-ai { margin-top: 18px; }
+.nav-bei .ic { flex: none; }
+
+@media (max-width: 760px) {
+  .bei-title { font-size: 1.3rem; }
+  .bei-page .head h2 { font-size: 1.6rem; }
+  .bei-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .bei-rm { grid-column: 2; text-align: start; margin-top: 2px; }
+  .bei-act .btn { flex: 1 1 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bei-link, .bei-in, .bei-pick button, .bei-row, .bei-rq { transition: none; }
+}

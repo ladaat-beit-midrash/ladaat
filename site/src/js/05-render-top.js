@@ -243,11 +243,13 @@
         // one member with several marks reads "משה סימן לייק ו💡 על ההודעה שלך"
         var whoOf = function (x) { return x.from ? user(x.from).name : String(x.text).split(" סימן ")[0]; };
         var markOf = function (x) { var t = String(x.text), a = t.indexOf(" סימן "), b = t.indexOf(" על ההודעה שלך"); return a !== -1 && b > a ? t.slice(a + " סימן ".length, b) : ""; };
-        var people = [], marks = [];
-        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) people.push(p); if (k && marks.indexOf(k) === -1) marks.push(k); });
+        var people = [], names = [], marks = [];
+        g.all.forEach(function (x) { var p = x.from || whoOf(x), k = markOf(x); if (people.indexOf(p) === -1) { people.push(p); names.push(whoOf(x)); } if (k && marks.indexOf(k) === -1) marks.push(k); });
         var who = whoOf(g.n), at = g.n.text.indexOf(" על ההודעה שלך"), rest = at !== -1 ? g.n.text.slice(at + " על ההודעה שלך".length) : "";
         if (people.length === 1) g.text = who + " סימן " + (marks.length > 1 ? marks.slice(0, -1).join(", ") + " ו" + marks[marks.length - 1] : marks[0] || "את ההודעה שלך") + (marks.length ? " על ההודעה שלך" : "") + rest;
-        else g.text = who + (people.length === 2 ? " ועוד אחד" : " ועוד " + (people.length - 1)) + " סימנו את ההודעה שלך" + rest;
+        // who they are, by name, not "ועוד אחד" (a member, 20.12.2026); past three, two names and the number of the others
+        else g.text = (names.length === 2 ? names[0] + " ו" + names[1] : names.length === 3 ? names[0] + ", " + names[1] + " ו" + names[2]
+          : names[0] + ", " + names[1] + " ועוד " + (names.length - 2)) + " סימנו את ההודעה שלך" + rest;
       }
     });
     return out;
@@ -507,14 +509,14 @@
 
   // history of views for the back and forward arrows
   var hist = { back: [], fwd: [] };
-  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
-  function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag); }
-  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go(v.space, v.thread, null, true); }
+  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, bei: ui.bei, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
+  function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag) && (a.space !== "__beirurim" || (a.bei || null) === (b.bei || null)); }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go.bei = v.bei || null; go(v.space, v.thread, null, true); }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
   var HIST_PAGES = { __home: "הדף האישי", __unread: "לא נקראו", __saved: "שמורים", __drafts: "טיוטות", __members: "חברי בית המדרש", __glance: "בית המדרש במבט", __booklets: "החוברות החודשיות",
-    __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות", __editprofile: "עריכת הפרופיל", __aikey: "מפתח AI אישי",
+    __chavruta: "חברותא", __guide: "מדריך לאתר", __forums: "פורומים פרטיים", __chats: "שיחות פרטיות", __notes: "כל העדכונים", __settings: "הגדרות אישיות", __editprofile: "עריכת הפרופיל", __aikey: "מפתח AI אישי", __beirurim: "סיכומי סוגיות",
     __search: "חיפוש", __path: "ציר הלימוד שלי", __publish: "כתיבה חדשה", __credits: "קרדיטים ל-AI", __admin: "ניהול", __ai: "עוזר AI" };
   function histName(v) {
     if (!v) return "";
@@ -572,7 +574,7 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(readOnReturn, 400); });
   window.addEventListener("focus", function () { setTimeout(readOnReturn, 400); });
   function go(sid, tid, pid, fromHist) {
-    if (!fromHist) { var cur = snap(); /* goProfile/openTopic set ui.profile/ui.tag before go: the page left keeps its own (go.at) */ if (go.at && go.at.space === cur.space) { cur.profile = go.at.profile; cur.tag = go.at.tag; } var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
+    if (!fromHist) { var cur = snap(); /* goProfile/openTopic set ui.profile/ui.tag before go: the page left keeps its own (go.at) */ if (go.at && go.at.space === cur.space) { cur.profile = go.at.profile; cur.tag = go.at.tag; } var next = { space: sid, thread: tid || null, profile: ui.profile, tag: ui.tag, bei: go.bei || null }; if (!sameView(cur, next)) { hist.back.push(cur); if (hist.back.length > 50) hist.back.shift(); hist.fwd = []; } }
     if (document.body.classList.contains("reading")) applyReading(false);   // at once: the page change has its own transition
     if (flash.stop) flash.stop();   // a page change ends a landing that is still holding its place (going back must not be pulled forward again)
     // a place in the address (#m- a message, #t- a discussion, #n- an update: a mail, a pasted link, נדודים) has done its work once the page
@@ -583,6 +585,8 @@
     foldMem = {};   // the sidebar's groups close again on every page (their open state is never kept)
     leaveRead(); ui.unreadHold = null; if (swAgain) swAgain();
     if ((tid || null) !== ui.thread) { ui.thWin = null; ui.thShow = null; }   // a long discussion opens again at its default window (threadWindow)
+    // "ספריית הבירורים": the summary that is open (50-beirurim, beiOpen; snap() above keeps the one being left)
+    if (sid === "__beirurim") ui.bei = go.bei || null; go.bei = null;
     ui.space = sid; ui.thread = tid || null; ui.mobileMain = true; ui.picker = null; ui.seen = {}; ui.more = null; ui.resumeAt = null; ui.resumeOff = null; ui.kbPost = null;
     if (sid !== "__topics") ui.tag = null; go.at = { space: sid, profile: ui.profile, tag: ui.tag };
     if (tid) ui.threadMode = (state && state.me && prefsOf(state.me).threadMode === "tree") ? "tree" : "flow";   // every thread opens the way the member last chose (continuous reading by default)
