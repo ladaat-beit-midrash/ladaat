@@ -604,7 +604,7 @@
       // screen shows it (afterPaint): done before, they held the bubble back (Moshe 23.11.2026: "וצריך שמיד תקפוץ ההודעה ׳נשלח׳")
       var swapped = !t && swapBubbles(s, inDock);
       saveDirect(mine);
-      if (swapped) afterPaint(function () { renderSide(); aiCheckPost(s, t, msg); });
+      if (swapped) afterPaint(function () { aiCheckPost(s, t, msg); renderSide(); });
       else { if (inDock) { renderDock(); renderSide(); } else render(); aiCheckPost(s, t, msg); }
       var b = document.getElementById("post-" + msg.id); if (b && t) b.scrollIntoView({ block: "nearest" });
       // one's own new message is laid in its place: it travels from the writing box into the discussion and glows softly for a moment,
@@ -753,7 +753,8 @@
         // in a chat, a round send key with a paper plane (the word in its tooltip); a discussion keeps the word
         t ? h("button", { class: "btn btn-main", type: "submit" }, "שליחה") : h("button", { class: "btn send-round", type: "submit", title: "שליחה", "aria-label": "שליחה" }, icon("send"))
       ),
-      artHint
+      artHint,
+      !t ? chatConsentLine(s, "post") : null
     );
   }
 

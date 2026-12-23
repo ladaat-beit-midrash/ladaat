@@ -910,7 +910,8 @@
     if ((room || aiForum) && !aiOn(s)) return false;
     // a voice message (Moshe 18.11.2026): written out by Gemini first; the text is used only for the answer
     var voice = (p.files || []).find(function (f) { return f && f.voice && /^audio\//.test(f.type || "") && f.path; });
-    if (voice && LIVE) { aiVoiceAsk(s, t, p, voice, VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim()); return true; }
+    // the window first: the member is asked at once, and the recording is written out only after his approval (before, it waited for the transcription, up to some seconds)
+    if (voice && LIVE) { var typed = VOICE_MARK.test(text) ? "" : text.replace(tagRe, " ").trim(); aiGate("post", [s], function (cs) { aiVoiceAsk(s, t, p, voice, typed, { consent: cs }); }); return true; }
     var request = text.replace(tagRe, " ");
     if (!tagged && called) request = request.slice(name.length);
     var vid = room && (p.files || []).some(function (f) { return f && f.video && f.path; });
@@ -925,7 +926,7 @@
     return true;
   }
   // the recording is read once it is saved (the server reads it from the post), then the answer goes as with a written message
-  function aiVoiceAsk(s, t, p, f, typed) {
+  function aiVoiceAsk(s, t, p, f, typed, ok) {
     if (typeof directNet === "function") directNet();   // the message is sent now, so the server finds it
     var tries = 0;
     (function go() {
@@ -938,7 +939,7 @@
         if (/^\s*$|^\s*[(\[]\s*(אין (בהקלטה )?דיבור|לא נשמע|לא ברור|שקט|רעש|מוזיקה|inaudible|silence|no speech)[^)\]]*[)\]]\s*[.]?\s*$|^\s*(אין (בהקלטה )?דיבור|לא נשמע( דיבור)?|שקט|רעש|מוזיקה|inaudible|silence|no speech)\s*[.]?\s*$/i.test(said)
           || !said.replace(/\[(לא ברור|\?)\]/g, "").replace(/[\s.,…\-–]/g, "")) said = "";
         if (!said) { toast("לא נשמע בהקלטה דיבור שאפשר לענות עליו. אפשר לנסות שוב או לכתוב במילים."); return; }
-        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id);
+        askPublic(s, t, (typed ? typed + "\n" : "") + said + "\n(החבר אמר את זה בהקלטה קולית, וזה התמלול. ענה על הדברים עצמם, כאילו כתב אותם, ואל תזכיר את ההקלטה או את התמלול. במקומות שסומנו [לא ברור] או [?] התמלול לא בטוח. אם יש סימון כזה, או שהתמלול קצר מדי, קטוע או משובש, אל תנחש ואל תענה בביטחון על מה שלא נשמע: שאל קודם, בכנות ובקצרה, למשל ״לא שמעתי טוב את סוף ההקלטה. האם אמרת…?״ או ״לא הייתי בטוח במילה הזו, הבנתי כך: … נכון?״. על מה שנשמע ברור אפשר לענות. אל תכתוב את הסימונים עצמם.)", p.id, ok);
       }, function (e) {
         if (tries < 4 && !(e && e.code === "off")) { setTimeout(go, 3000); return; }
         calmErr(e, "voice to ai", "");

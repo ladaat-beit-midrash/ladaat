@@ -340,11 +340,12 @@
       onkeydown: function (e) { if (ctrlEnterLine(e)) return; if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); } }
     });
     function submit() {
-      var q = ta.value.trim(); if (!q || ui.aiBusy) return;
+      var q = ta.value.trim(); if (!q) return;
+      if (ui.aiBusy) { toast("העוזר עוד עונה על השאלה הקודמת. אפשר לשאול שוב בעוד רגע."); return; }
       delete ui.drafts[id]; ta.value = "";
       askHelper(ctx, q);
     }
-    var foot = h("div", { class: "aside-foot" }, ta, engineSeg(),
+    var foot = h("div", { class: "aside-foot" }, ta, chatConsentLine(ctx.s, "ask"), engineSeg(),
       h("div", { class: "row" },
         log.length ? h("button", { class: "act", type: "button", onclick: function () { state.aiChats[state.me][ctx.key] = []; save(); renderAside(); } }, "ניקוי השיחה") : null,
         h("span", { class: "spacer" }),
