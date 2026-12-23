@@ -1449,7 +1449,7 @@ const T292 = {
     console.log("update-292 הורץ על פרויקט הבדיקה");
     bad += await runAll(T292);
     await sql(STAGING, file("update-292-revert.sql"));
-    const [gone] = await sql(STAGING, "select pg_get_functiondef('public.beirur_approve(uuid)'::regprocedure) like '%שכתבת בו%' a");
+    const [gone] = await sql(STAGING, "select pg_get_functiondef('public.beirur_approve(uuid)'::regprocedure) like '%שכתבת בה%' a");
     if (gone.a) { bad++; console.log("נכשל  קובץ ההחזרה השאיר את ההתראה"); } else console.log("עובר  קובץ ההחזרה החזיר את beirur_approve של 289");
     await sql(STAGING, file("update-292.sql")); await sql(STAGING, file("update-292.sql"));
     console.log("update-292 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
