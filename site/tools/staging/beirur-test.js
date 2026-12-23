@@ -3,7 +3,7 @@
 // The page is served from site/public-staging (the last commit's build) on this computer, against the staging database. Nothing goes to any other place.
 //   1. A discussion of the open forum (the married member opened it; --sample gives its messages, from a live discussion read once, read only),
 //      quiet for nine days, three or more writers. The daily offer (beirur_offer_run) makes ONE offer to its opener, and the bell has it.
-//   2. The opener opens the discussion: the offer is there ("לסכם את הבירור לספרייה?"), the single member sees nothing of it.
+//   2. The opener opens the discussion: the offer is there ("לסכם את הסוגיה?"), the single member sees nothing of it.
 //   3. "כן": עוזר AI (the function "ai", action beirur, on staging) writes the draft. The draft is read back from the database: its form, the sources
 //      only as they stand in the discussion, no names of the writers, no foreign letters.
 //   4. Level 1: the draft is read as it will stand on the shelf, with one main button. "עריכה" opens its fields (level 2); the opener edits one word, saves,
@@ -109,13 +109,18 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
       ok("אצל הפותח: ״" + (await pm.locator(".bei-q").first().innerText()).trim() + "״");
       await pm.locator(".bei-box").first().scrollIntoViewIfNeeded(); await under(pm);
       await shot(pm, "1-הצעה-מחשב");
+      // the offer stands twice for the opener: at the head of the discussion and after the last message
+      if ((await pm.locator(".bei-box").count()) === 2) ok("ההצעה מופיעה גם בסוף הדיון"); else fail("ההצעה בסוף הדיון: " + (await pm.locator(".bei-box").count()) + " תיבות");
+      await pm.locator(".bei-box").last().evaluate((el) => el.scrollIntoView({ block: "center" })); await shot(pm, "1ב-הצעה-בסוף-הדיון");
+      await pm.locator(".bei-box").first().scrollIntoViewIfNeeded();
+      pm.on("response", (r) => { if (/functions\/v1\/ai/.test(r.url()) && /"beirur"/.test(r.request().postData() || "")) r.text().then((t) => console.log("  עוזר AI: " + r.status() + " " + t.slice(0, 200))).catch(() => {}); });
       // the draft: written by the function, about half a minute
       // staging is shared and any run may put its own version of the function there at any moment (deploy-fn.js takes no lock): ours again just before the click,
       // and, if the draft does not come, once more (up to three times)
       for (let attempt = 0; attempt < 3; attempt++) {
         const r = require("child_process").spawnSync(process.execPath, [path.join(__dirname, "deploy-fn.js"), "ai"].concat([]), { encoding: "utf8" }); console.log("  " + (r.stdout || r.stderr || "").trim()); await wait(5000);
         if (await pm.locator(".bei-box .btn-main").count()) await pm.locator(".bei-box .btn-main").first().click();
-        await pm.waitForSelector(".bei-box.bei-draft, .bei-box.bei-edit", { timeout: attempt < 2 ? 75000 : 150000 }).catch(() => {});
+        await pm.waitForSelector(".bei-box.bei-draft, .bei-box.bei-edit", { timeout: 150000 }).catch(() => {});
         if (await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count()) break;
       }
       if (!(await pm.locator(".bei-box.bei-draft, .bei-box.bei-edit").count())) { fail("הטיוטה לא הגיעה. " + (await pm.locator(".bei-box").first().innerText().catch(() => "")).slice(0, 160) + " | " + pm.errors.slice(0, 2).join(" ; ")); await shot(pm, "debug-טיוטה"); }
@@ -130,11 +135,11 @@ const lit = (s) => "'" + String(s).replace(/\u0000/g, "").replace(/'/g, "''") + 
         const badSrc = ((d && d.sources) || []).filter((x) => !norm(material).includes(norm(x)));
         if (dr && dr.state === "draft" && d && d.question && d.reached && (d.methods || []).length && !/[A-Za-z]/.test(hay) && !badSrc.length) ok("הטיוטה: שאלה, " + d.methods.length + " שיטות, " + (d.sources || []).length + " מקורות (כולם כתובים בדיון), תחום " + dr.domain + ", מודל " + dr.model);
         else fail("הטיוטה לא תקינה: " + JSON.stringify(dr).slice(0, 400));
-        if (nameHit.length) console.log("  ! בטיוטה מופיעים שמות של כותבים: " + nameHit.join(", ") + " (הפונקציה מזהירה את הפותח; מוצג בדוח)");
-        else ok("בטיוטה אין שמות של כותבים");
+        if (/משתתף\s*\d/.test(hay)) fail("נשאר מספר משתתף בטיוטה"); else if (nameHit.length) ok("הטענות מיוחסות בשם: " + nameHit.join(", "));
+        else fail("בטיוטה אין אף שם של כותב");
         fs.writeFileSync(path.join(OUT, "טיוטה-שנכתבה.json"), JSON.stringify({ title: sample.title, domain: dr && dr.domain, model: dr && dr.model, data: d, namesInDraft: nameHit }, null, 1));
         // level 1: the draft as it will read, with one main action (approve it as it is); level 2: the fields ("עריכה")
-        if (!(await pm.locator(".bei-box.bei-draft").count())) fail("הטיוטה לא נפתחה כקריאה (רמה 1)" + (nameHit.length ? " (יש שם בטיוטה, ולכן נפתחה לעריכה)" : ""));
+        if (!(await pm.locator(".bei-box.bei-draft").count())) fail("הטיוטה לא נפתחה כקריאה (רמה 1)");
         else {
           await pm.locator(".bei-box.bei-draft").first().scrollIntoViewIfNeeded(); await under(pm);
           await shot(pm, "2-טיוטה-קריאה-מחשב");
