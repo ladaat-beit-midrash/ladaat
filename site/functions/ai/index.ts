@@ -5787,16 +5787,34 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
       .filter((r: any) => r.name.length >= 3 && (r.name.includes(" ") || !BEIRUR_COMMON.has(r.name))).sort((x: any, y: any) => y.name.length - x.name.length);
     const unname = (s: string) => known.reduce((t: string, r: any) => t.includes(r.name) ? t.split("@" + r.name).join(r.name).split(r.name).join(label[r.id] || "אחד החברים") : t, s);
     const lines: string[] = (got.posts || []).map((p: any) => label[p.author] + ": " + unname(String(p.text || "").replace(/\s+/g, " ").trim()));
+    // files the writers attached (Moshe 23.12.2026: "אתה צריך לקרוא ולסכם גם קבצים שהועלו... על שם מי שהביא את הקובץ"): PDF and plain text,
+    // at most 3 of 4MB, kept under the discussion's own space. The model reads them beside the messages, and a line in the material says who
+    // attached which file, so its view is written in his name and its name may stand as a source
+    const att: { mimeType: string; data: string }[] = [];
+    const { data: fp } = await admin.from("posts").select("author, files, space_id").eq("thread_id", threadId).eq("deleted", false).eq("by_ai", false)
+      .is("hidden_at", null).order("created_at");
+    for (const p of fp || []) for (const f of (Array.isArray(p.files) ? p.files : [])) {
+      const mime = String(f?.type || "").split(";")[0];
+      if (att.length >= 3 || !label[p.author] || f?.gone || typeof f?.path !== "string" || !f.path.startsWith("spaces/" + p.space_id + "/") || f.path.includes("..")) continue;
+      if (!/^(application\/pdf|text\/plain)$/.test(mime) || Number(f.size) > 4 * 1024 * 1024) continue;
+      const dl = await admin.storage.from("files").download(f.path);
+      if (dl.error || !dl.data) continue;
+      const bytes = new Uint8Array(await dl.data.arrayBuffer());
+      if (bytes.length > 4 * 1024 * 1024) continue;
+      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      att.push({ mimeType: mime, data: btoa(bin) });
+      lines.splice(Math.min(lines.length, 12), 0, label[p.author] + " צירף קובץ: " + unname(String(f.name || "קובץ")).slice(0, 120));
+    }
     // a very long discussion: the opening and the end are kept, the middle gives way
     while (lines.join("\n").length > 70000 && lines.length > 20) lines.splice(12, 1);
     const material = lines.join("\n");
     const title = String(got.title || "");
-    const input = "<discussion>\n<title>" + title + "</title>\n" + material + "\n</discussion>\n\nעל סמך הדיון שלמעלה בלבד, כתוב את הסיכום לפי הכללים.";
+    const input = "<discussion>\n<title>" + title + "</title>\n" + material + "\n</discussion>\n\n" + (att.length ? "מצורפים גם הקבצים שהמשתתפים צירפו לדיון. דעה מתוך קובץ נכתבת בשם המשתתף שצירף אותו, כמו כל דעה אחרת.\n" : "") + "על סמך הדיון שלמעלה" + (att.length ? " והקבצים המצורפים" : "") + " בלבד, כתוב את הסיכום לפי הכללים.";
     const L = { ...LIMITS, ...(c.limits || {}) };
     const gate = gateOf(admin, me, "beirur", c, { auto: true, cap: await memberCapNow(admin, L.perMember) });
     const system = typeof c.prompts?.beirur === "string" && c.prompts.beirur.trim() ? c.prompts.beirur : BEIRUR_SYSTEM;
     const strong = /^[a-z0-9.\-]+$/.test(c.monthlyModel || "") ? c.monthlyModel : "gemini-3.6-flash";
-    const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: input }], system, true, { ...b, geminiModel: model, gate });
+    const ask = (model: string) => PROVIDERS.gemini([{ role: "user", content: input }], system, true, { ...b, geminiModel: model, gate, images: att });
     // the strong free model, and the light one if it fails; a letter of another script means one more try
     // The strong model is a young one and often answers "busy" for a moment (Moshe's staging, 20.12.2026: it refused a whole morning of drafts, and the light model
     // wrote them, vaguer). A draft is rare and the opener waits for it, so a busy answer gets one more try of the strong model after a pause, before the light one
