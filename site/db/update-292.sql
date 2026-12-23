@@ -5,6 +5,7 @@
 -- the member does not read. The function is update-289's beirur_approve with these lines added. Revert: update-292-revert.sql
 -- privacy: רק למי שכתב בדיון, ורק אם beirur_place_ok (בתוך beirur_guard), member_sees_space ו-thread_open_to; בהתראה רק כותרת הדיון, שהחבר כבר רואה
 -- privacy-test: site/tools/staging/sql-tests.js 292 (מי מקבל ומי לא)
+-- privacy-review: המנהל, 23.12.2026: security definer עם search_path קבוע; ההתראה רק לכותבים שעדיין רואים את המקום והדיון (member_sees_space, thread_open_to), לא לעצמו, פעם אחת לכל חבר ודיון; beirur_guard שומר על כלל המקום של 289; ההרשאות כמו ב-289. שמות האומרים בסיכום אושרו בידי משה ב-23.12 (״להעלות עם שמות״), ומופיעים רק בסיכום של דיון מפורום פתוח, שבו השמות כבר גלויים לכל החברים.
 create or replace function public.beirur_approve(p_thread uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare b beirur_library; t threads;
