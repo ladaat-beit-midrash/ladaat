@@ -242,8 +242,7 @@
   }
   function beiSection(dom, rows) {
     return h("section", { class: "bei-dom" },
-      h("h3", { class: "bei-dh" }, h("span", { text: dom.name }), h("span", { class: "bei-dc", text: rows.length ? String(rows.length) : "" })),
-      h("p", { class: "bei-dn", text: dom.note }),
+      h("h3", { class: "bei-dh", title: dom.note, text: dom.name }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
   function renderBeirurim() {

@@ -5483,35 +5483,42 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 .bei-pick button:hover, .bei-pick button:focus-visible { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .bei-pick button[aria-pressed="true"] { border-color: var(--accent); background: transparent; color: var(--accent); font-weight: 600; }
 
-/* the shelf */
-.bei-page { max-width: 1040px; }
-.bei-intro { max-width: 64ch; line-height: 1.7; margin: 2px 0 6px; }
-.bei-pend { margin: 8px 0 0; font-size: .88rem; color: var(--muted); }
-.bei-none { margin: 26px 0 0; }
+/* the shelf: "שער של ספר" (Moshe 23.12.2026 chose it): a narrow centred page, the domains as chapter heads, the summaries counted in gold letters */
+.bei-page { max-width: 760px; margin-inline: auto; }
+.bei-page .head { display: block; text-align: center; }
+.bei-page .head .back { display: block; margin-inline-end: auto; }
+.bei-page .head h2 { font-family: var(--f-display); font-size: 2rem; color: var(--accent); margin: 8px 0 0; }
+.bei-page .head h2::after { content: "\2766"; display: block; color: var(--gilt); font-size: 1rem; margin-top: 6px; }
+.bei-intro { max-width: 52ch; line-height: 1.7; margin: 8px auto 0; font-size: .9rem; text-align: center; }
+.bei-pend { margin: 12px 0 0; font-size: .88rem; color: var(--muted); text-align: center; }
+.bei-none { margin: 26px 0 0; text-align: center; }
 .bei-none > p:first-child { font-family: var(--f-display); font-size: 1.15rem; margin: 0 0 4px; }
-.bei-shelf { margin-top: 22px; }
-.bei-dom { margin: 0 0 30px; min-width: 0; }
-.bei-dh { display: flex; align-items: baseline; gap: 10px; margin: 0; padding-bottom: 7px; font-family: var(--f-display); font-size: 1.3rem; font-weight: 600; color: var(--accent); position: relative; }
-.bei-dh::after { content: ""; position: absolute; inset-inline-start: 0; bottom: 0; width: 34px; height: 1px; background: var(--gilt); }
-.bei-dc { font-family: var(--f-body); font-size: .82rem; font-weight: 400; color: var(--muted); }
+.bei-shelf { margin-top: 26px; counter-reset: sim; }
+.bei-dom { margin: 0 0 26px; min-width: 0; }
+.bei-dh { margin: 0; padding-bottom: 9px; text-align: center; font-family: var(--f-display); font-size: 1.2rem; font-weight: 600; color: var(--accent); position: relative; }
+.bei-dh::after { content: ""; position: absolute; inset-inline-start: calc(50% - 22px); bottom: 0; width: 44px; height: 1px; background: var(--gilt); }
 .bei-dn { margin: 7px 0 4px; font-size: .84rem; color: var(--muted); }
 .bei-list { list-style: none; margin: 0; padding: 0; }
-.bei-row { display: block; width: 100%; text-align: start; padding: 11px 0; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--ink); cursor: pointer; transition: color .2s ease; }
+.bei-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) fit-content(36%); column-gap: 10px; align-items: baseline; width: 100%; text-align: start; padding: 10px 0; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--accent) 12%, transparent); background: none; font: inherit; color: var(--ink); cursor: pointer; transition: color .2s ease; }
 .bei-row:hover .bei-rq, .bei-row:focus-visible .bei-rq { color: var(--accent); }
-.bei-rq { display: block; font-family: var(--f-display); font-size: 1.04rem; line-height: 1.5; transition: color .2s ease; }
-.bei-rm { display: block; margin-top: 2px; font-size: .8rem; color: var(--muted); }
-.bei-empty { margin: 8px 0 0; font-size: .9rem; color: var(--muted); }
+.bei-row::before { counter-increment: sim; content: counter(sim, hebrew); font-family: var(--f-display); color: var(--gilt); font-size: 1.05rem; }
+.bei-rq { display: block; font-family: var(--f-display); font-size: 1.1rem; line-height: 1.5; transition: color .2s ease; }
+.bei-rm { display: block; font-size: .76rem; color: var(--muted); text-align: end; }
+.bei-empty { margin: 10px 0 0; font-size: .9rem; color: var(--muted); text-align: center; }
 
 /* a summary */
-.bei-entry { max-width: 720px; }
-.bei-title { margin: 2px 0 4px; font-family: var(--f-display); font-size: 1.55rem; line-height: 1.4; color: var(--ink); }
-.bei-from { margin: 0 0 18px; font-size: .86rem; color: var(--muted); }
+.bei-entry > .bei-kicker { text-align: center; color: var(--gilt); font-size: .85rem; }
+.bei-title { max-width: 30ch; margin: 2px auto 4px; text-align: center; font-family: var(--f-display); font-size: 1.65rem; line-height: 1.4; color: var(--accent); }
+.bei-from { margin: 0 0 18px; text-align: center; font-size: .86rem; color: var(--muted); }
+.bei-from::after { content: "\2766"; display: block; color: var(--gilt); margin-top: 10px; }
+.bei-entry > .bei-h, .bei-entry > div > .bei-h { text-align: center; font-family: var(--f-display); font-size: 1rem; }
+.bei-entry .bei-meths li p, .bei-entry .bei-reached { font-family: var(--f-display); font-size: 1.08rem; line-height: 1.85; }
 .bei-h { margin: 22px 0 6px; font-size: .86rem; font-weight: 600; letter-spacing: .03em; color: var(--accent); }
 .bei-meths { list-style: none; margin: 0; padding: 0; counter-reset: bei; }
 .bei-meths li { counter-increment: bei; position: relative; padding-inline-start: 30px; margin: 0 0 12px; }
-.bei-meths li::before { content: counter(bei); position: absolute; inset-inline-start: 0; top: 0; font-family: var(--f-display); font-size: 1.05rem; color: var(--gilt); }
+.bei-meths li::before { content: counter(bei, hebrew); position: absolute; inset-inline-start: 0; top: 0; font-family: var(--f-display); font-size: 1.05rem; color: var(--gilt); }
 .bei-meths li p { margin: 2px 0 0; line-height: 1.75; }
-.bei-src { margin: 0; padding-inline-start: 18px; line-height: 1.8; }
+.bei-src { margin: 0; padding: 0; list-style: none; line-height: 1.8; text-align: center; }
 .bei-reached { margin: 0; line-height: 1.8; }
 .bei-cont { margin-top: 26px; }
 .bei-foot { margin-top: 10px; gap: 14px; flex-wrap: wrap; align-items: center; }
@@ -5522,6 +5529,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 
 @media (max-width: 760px) {
   .bei-title { font-size: 1.3rem; }
+  .bei-page .head h2 { font-size: 1.6rem; }
+  .bei-row { grid-template-columns: 28px minmax(0, 1fr); }
+  .bei-rm { grid-column: 2; text-align: start; margin-top: 2px; }
   .bei-act .btn { flex: 1 1 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -28138,8 +28148,7 @@ function renderThreadBody(s, t) {
   }
   function beiSection(dom, rows) {
     return h("section", { class: "bei-dom" },
-      h("h3", { class: "bei-dh" }, h("span", { text: dom.name }), h("span", { class: "bei-dc", text: rows.length ? String(rows.length) : "" })),
-      h("p", { class: "bei-dn", text: dom.note }),
+      h("h3", { class: "bei-dh", title: dom.note, text: dom.name }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
   function renderBeirurim() {
