@@ -487,7 +487,8 @@
   function countNew(items, key) {
     var ts = readTs(key), local = newRuns(items, key, ts).length, u = state.unread;
     if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
-    return Math.max(local, u.n[key] + newRuns(items, key, Math.max(ts, u.at)).length);
+    // the server counts single messages: only those the page does not hold are added to the runs it does
+    return local + Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה
