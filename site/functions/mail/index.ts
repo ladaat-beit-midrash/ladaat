@@ -20,7 +20,7 @@ const BG = SITE + "media/landscape-1.jpg?v=2", BRAND = SITE + "media/mail-brand.
 const SERIF = "'Frank Ruhl Libre','David Libre','David','Times New Roman',serif";
 const SANS = "Assistant,'Segoe UI',Heebo,Arial,sans-serif";
 
-type Note = { id: string; text: string; kind: string; p?: string };
+type Note = { id: string; text: string; kind: string; p?: string; short?: boolean };
 type Hot = { t: string; title: string; n: number };
 type Row = { member_id: string; email: string; name: string; title: string; kind: "updates" | "tag" | "weekly"; prev: string | null; notes: Note[] | null; hot: Hot[] | null };
 
@@ -68,6 +68,48 @@ async function saidOf(sb: any, rows: Row[]) {
   }
   return out;
 }
+// A reply or a tag in a chat is one line in the mail, "X הגיב לך בצ׳אט", with its link and without the words (contact 765586a6,
+// 24.12.2026); and what the member already saw on the site before the mail went out (reads, 's:<chat>') is not mailed at all.
+// Changes the rows in place and returns those that still have something to say
+async function chatShort(sb: any, rows: Row[]): Promise<Row[]> {
+  const ids = [...new Set(rows.flatMap((r) => (r.notes || []).filter((n) => n.p && (n.kind === "reply" || n.kind === "tag")).map((n) => n.p as string)))];
+  if (!ids.length) return rows;
+  const posts = new Map<string, { space_id: string; author: string | null; created_at: string }>();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await sb.from("posts").select("id,space_id,author,created_at").in("id", ids.slice(i, i + 100));
+    if (error) { console.error("chat posts", error.message); return rows; }
+    for (const p of data || []) posts.set(p.id, p);
+  }
+  const { data: sp, error: se } = await sb.from("spaces").select("id").eq("kind", "chat").in("id", [...new Set([...posts.values()].map((p) => p.space_id))]);
+  if (se) { console.error("chat spaces", se.message); return rows; }
+  const chats = new Set((sp || []).map((s: { id: string }) => s.id));
+  if (!chats.size) return rows;
+  const read = await chatReads(sb, rows.map((r) => r.member_id), [...chats] as string[]);
+  const { data: pr } = await sb.from("profiles").select("id,name").in("id", [...new Set([...posts.values()].map((p) => p.author).filter(Boolean))]);
+  const names = new Map<string, string>((pr || []).map((p: { id: string; name: string }) => [p.id, p.name]));
+  for (const r of rows) {
+    if (!r.notes) continue;
+    const said = new Set<string>();
+    r.notes = r.notes.flatMap((n) => {
+      const p = n.p && (n.kind === "reply" || n.kind === "tag") ? posts.get(n.p) : undefined;
+      if (!p || !chats.has(p.space_id)) return [n];
+      if ((read.get(r.member_id + "|" + p.space_id) || 0) >= Date.parse(p.created_at)) return [];
+      const key = p.space_id + "|" + p.author + "|" + n.kind;
+      if (said.has(key)) return [];
+      said.add(key);
+      return [{ ...n, short: true, text: (names.get(p.author || "") || "עוזר AI") + (n.kind === "tag" ? " תייג אותך בצ׳אט" : " הגיב לך בצ׳אט") }];
+    });
+  }
+  return rows.filter((r) => r.kind === "weekly" || !r.notes || r.notes.length);
+}
+// until when each member saw each chat: "<member>|<chat>" -> time
+async function chatReads(sb: any, members: string[], chats: string[]) {
+  const out = new Map<string, number>();
+  const { data, error } = await sb.from("reads").select("member_id,key,read_at").in("member_id", [...new Set(members)]).in("key", chats.map((c) => "s:" + c));
+  if (error) console.error("chat reads", error.message);
+  for (const x of data || []) out.set(x.member_id + "|" + String(x.key).slice(2), Date.parse(x.read_at));
+  return out;
+}
 type NoteRow = { text: string; href: string; said?: string };
 function noteRows(notes: Note[]): NoteRow[] {
   const said: NoteRow[] = [], marks: NoteRow[] = [], byPost = new Map<string, { row: NoteRow; who: string[]; rest: string }>();
@@ -82,7 +124,7 @@ function noteRows(notes: Note[]): NoteRow[] {
       g.row.text = g.rest + " · " + g.who.join(", ");
       continue;
     }
-    (n.kind === "like" ? marks : said).push({ text: n.text, href, said: n.p ? SAID.get(n.p) : undefined });
+    (n.kind === "like" ? marks : said).push({ text: n.text, href, said: n.p && !n.short ? SAID.get(n.p) : undefined });
   }
   return said.concat(marks);
 }
@@ -240,6 +282,15 @@ function bridgeLetters(r: BridgeRow) {
     : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
   const names = [...new Set(r.posts.map((p) => p.by))];
   const { subject, inReplyTo, references } = bridgeThread(r);
+  // a chat is one line with a link, never its messages (contact 765586a6, 24.12.2026); a discussion goes in full, as below
+  if (r.space_kind === "chat") {
+    const who = names.length === 1 ? names[0] + " הגיב לך בצ׳אט" : names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " הגיבו לך בצ׳אט";
+    const last = r.posts[r.posts.length - 1], href = SITE + (last && last.id ? "#m-" + last.id : "");
+    const html = page(para(esc(who)) + para(`<a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;">לקריאה באתר</a>`),
+      "המייל נשלח לפי הגדרת הנהלת בית המדרש. אפשר גם להשיב למייל הזה, והתשובה תתפרסם בצ׳אט בשמך.");
+    return [{ from: FROM, to: [r.email], subject, html, text: [who, href, "", "אפשר גם להשיב למייל הזה, והתשובה תתפרסם בצ׳אט בשמך."].join("\n"),
+      inReplyTo, references, messageId: `<bridge.m.${crypto.randomUUID()}@ladaat.bridge>`, ids: r.posts.map((p) => p.id).filter((x): x is string => !!x) }];
+  }
   const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
   const body = (t: string) => esc(t).replace(/\r?\n/g, "<br>");
   // update-286: under each message (under its last part, when it is cut), one quiet line of marks, each a link to the confirm page. No gold, no button look: small, muted, like the line above it
@@ -862,7 +913,14 @@ Deno.serve(async (req) => {
     if (!gmail) return new Response("the bridge needs the Gmail account", { status: 500 });   // replies come back through it
     const { data, error } = await sb.rpc("bridge_claim", { key: body.key || "" });
     if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
-    const rows = (data || []) as BridgeRow[];
+    let rows = (data || []) as BridgeRow[];
+    // a chat message the member already saw on the site is not mailed (contact 765586a6)
+    const inChat = rows.filter((r) => r.space_kind === "chat");
+    if (inChat.length) {
+      const read = await chatReads(sb, inChat.map((r) => r.member_id), inChat.map((r) => r.space_id));
+      for (const r of inChat) r.posts = r.posts.filter((p) => Date.parse(p.at) > (read.get(r.member_id + "|" + r.space_id) || 0));
+      rows = rows.filter((r) => r.posts.length);
+    }
     // a place's posts may need several emails (parts); "of" says which row each email came from
     const mails: ReturnType<typeof bridgeLetters> = [], of: number[] = [];
     for (let i = 0; i < rows.length; i++) { rows[i].mk = await markTokens(rows[i]); for (const m of bridgeLetters(rows[i])) { mails.push(await personal(m, rows[i].member_id)); of.push(i); } }
@@ -914,7 +972,7 @@ Deno.serve(async (req) => {
 
   const { data, error } = await sb.rpc("mail_claim", { key: body.key || "", mode, member: body.member || null });
   if (error) return new Response(error.message, { status: error.message.includes("bad key") ? 403 : 500 });
-  const rows = (data || []) as Row[];
+  const rows = await chatShort(sb, (data || []) as Row[]);
   if (!rows.length) return Response.json({ sent: 0 });
 
   // one email per member, even when the weekly summary and the updates fall on the same run

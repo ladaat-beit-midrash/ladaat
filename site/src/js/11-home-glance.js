@@ -742,6 +742,16 @@
     // the same count as the sidebar's "לא נקראו" (spaceNew/countNew): with the small sign-in the page holds only the last days, and the
     // server counts older unread messages too. A place counted above what the page holds is listed with "ועוד…", so the number always
     // leads somewhere, and "סימון הכול כנקרא" reaches it too (a member's report, 18.11.2026: a badge of 1 and an empty page)
+    // one line for a run of one writer (newRuns, 03a-state): its first message, with the words of the whole run
+    order.forEach(function (k) {
+      var g = groups[k], byId = {};
+      g.list.forEach(function (x) { byId[x.p.id] = x; });
+      g.list = newRuns(g.list[0].t ? g.list[0].t.posts : g.list[0].s.messages, k).map(function (run) {
+        var x = byId[run[0].id];
+        if (run.length === 1) return x;
+        return { p: Object.assign({}, x.p, { text: run.map(function (p) { return p.text; }).filter(Boolean).join(" · ") }), s: x.s, t: x.t, key: x.key, list: x.list };
+      });
+    });
     var places = [];
     state.spaces.filter(canSee).forEach(function (s) {
       if (s.kind === "chat") places.push({ s: s, t: null, key: "s:" + s.id, n: countNew(s.messages || [], "s:" + s.id) });

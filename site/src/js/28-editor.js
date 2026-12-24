@@ -648,6 +648,20 @@
   }
   document.addEventListener("selectionchange", fmtSync);
   ["keyup", "input", "mouseup"].forEach(function (ev) { document.addEventListener(ev, function (e) { if (e.target && e.target.closest && e.target.closest(".rich-ta")) fmtSync(); }); });
+  // "@" opens the list after anything but a Latin letter or a digit (an email address), so also right after a full stop or a bracket
+  var AT_RE = /(^|[^A-Za-z0-9_])@([^\s@]{0,20})$/;
+  // the list stands by the line being written, not above the whole box: in a long reply the top of the box is off the screen (contact 3701ecaf,
+  // 24.12.2026). Above the line when there is room for it, else under it
+  function placePop(pop, ta) {
+    pop.style.top = ""; pop.style.bottom = "";
+    var wrap = pop.parentNode, s = getSelection();
+    if (!ta.rich || !wrap || !s.rangeCount || !ta.contains(s.anchorNode)) return;
+    var r = s.getRangeAt(0).getClientRects()[0], n = s.anchorNode;
+    if (!r) r = (n.nodeType === 3 ? n.parentNode : n).getBoundingClientRect();
+    var w = wrap.getBoundingClientRect();
+    if (r.top > pop.offsetHeight + 90) pop.style.bottom = (w.bottom - r.top + 4) + "px";
+    else { pop.style.bottom = "auto"; pop.style.top = (r.bottom - w.top + 4) + "px"; }
+  }
   // a short list of members under the text box when "@" is typed (the same picker as in the reply box); for the edit form and the new-thread form
   function mentionFor(ta, s) {
     var pop = h("div", { class: "mention-pop", role: "listbox", hidden: true }), items = [], at = 0, act = 0, qLen = 0;
@@ -658,7 +672,7 @@
       }));
     }
     function update() {
-      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
+      var pos = ta.rich ? 0 : ta.selectionStart, m = (ta.rich ? ta.caretText() : ta.value.slice(0, pos)).match(AT_RE);
       if (!m) { hide(); return; }
       var q = m[2]; qLen = q.length;
       // the member may tag himself too, and a name already tagged may be tagged again (Yossi 10.12.2026; Moshe 13.12): he comes last, so he never
@@ -667,7 +681,7 @@
         return !hiddenFromMe(u) && (!q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; }));
       }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!items.length) { hide(); return; }
-      at = pos - q.length - 1; act = 0; pop.hidden = false; paint();
+      at = pos - q.length - 1; act = 0; pop.hidden = false; paint(); placePop(pop, ta);
     }
     function pick(u) {
       if (ta.rich) { ta.replaceBefore(qLen + 1, "@" + u.name + " "); hide(); return; }

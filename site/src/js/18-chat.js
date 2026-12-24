@@ -635,7 +635,7 @@
     function updatePop() {
       var pos = ta.rich ? 0 : ta.selectionStart, before = ta.rich ? ta.caretText() : ta.value.slice(0, pos);
       // "@" right after a Hebrew letter counts too ("ל@אליהו", a member 13.11.2026); after a Latin letter or a digit it does not, so an email address opens nothing
-      var m = before.match(/(^|[\sא-ת])@([^\s@]{0,20})$/);
+      var m = before.match(AT_RE);
       if (!m) { hidePop(); return; }
       var q = m[2]; popQ = q;
       // oneself too, last (Yossi 10.12.2026; Moshe 13.12), as in mentionFor (28); the notice never goes to oneself (mentionedIds)
@@ -643,7 +643,7 @@
         return !q || u.name.split(" ").some(function (w) { return w.indexOf(q) === 0; });
       }).sort(function (a, b) { return (a.id === state.me) - (b.id === state.me); }).slice(0, 6);
       if (!popItems.length) { hidePop(); return; }
-      popAt = pos - q.length - 1; popActive = 0; pop.hidden = false; paintPop();
+      popAt = pos - q.length - 1; popActive = 0; pop.hidden = false; paintPop(); placePop(pop, ta);
     }
     function pick(u) {
       if (ta.rich) { ta.replaceBefore(popQ.length + 1, "@" + u.name + " "); ui.drafts[id] = ta.value; hidePop(); return; }
