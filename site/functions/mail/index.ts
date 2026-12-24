@@ -282,15 +282,7 @@ function bridgeLetters(r: BridgeRow) {
     : r.space_kind === "chat" ? `בצ׳אט ״${r.space_name || "פרטי"}״` : `בפורום ״${r.space_name || ""}״`;
   const names = [...new Set(r.posts.map((p) => p.by))];
   const { subject, inReplyTo, references } = bridgeThread(r);
-  // a chat is one line with a link, never its messages (contact 765586a6, 24.12.2026); a discussion goes in full, as below
-  if (r.space_kind === "chat") {
-    const who = names.length === 1 ? names[0] + " הגיב לך בצ׳אט" : names.slice(0, -1).join(", ") + " ו" + names[names.length - 1] + " הגיבו לך בצ׳אט";
-    const last = r.posts[r.posts.length - 1], href = SITE + (last && last.id ? "#m-" + last.id : "");
-    const html = page(para(esc(who)) + para(`<a href="${esc(href)}" style="color:${C.accent};text-decoration:underline;">לקריאה באתר</a>`),
-      "המייל נשלח לפי הגדרת הנהלת בית המדרש. אפשר גם להשיב למייל הזה, והתשובה תתפרסם בצ׳אט בשמך.");
-    return [{ from: FROM, to: [r.email], subject, html, text: [who, href, "", "אפשר גם להשיב למייל הזה, והתשובה תתפרסם בצ׳אט בשמך."].join("\n"),
-      inReplyTo, references, messageId: `<bridge.m.${crypto.randomUUID()}@ladaat.bridge>`, ids: r.posts.map((p) => p.id).filter((x): x is string => !!x) }];
-  }
+  // a chat in the bridge goes in full, like a discussion (Moshe 24.12.2026: the one line is for the notifications mail only, the bridge stays whole)
   const intro = (names.length === 1 ? names[0] + " כתב/ה " : "נכתבו הודעות חדשות ") + where + ":";
   const body = (t: string) => esc(t).replace(/\r?\n/g, "<br>");
   // update-286: under each message (under its last part, when it is cut), one quiet line of marks, each a link to the confirm page. No gold, no button look: small, muted, like the line above it

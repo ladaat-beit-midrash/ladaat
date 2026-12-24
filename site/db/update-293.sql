@@ -4,6 +4,7 @@
 -- בטוח להריץ שוב. ביטול: update-293-revert.sql.
 -- privacy: אין שינוי במי קורא: כללי הגישה של הסל ושל ההודעות (update-4, can_read_file) נשארים כמו שהם.
 -- privacy-test: site/tools/staging/sql-tests.js 293 (הסוג שלנו מתקבל, text/html ו-svg נדחים)
+-- privacy-review: המנהל, 24.12.2026: רק סוג קובץ נוסף בסל ובבדיקת ההודעה; מי קורא לא משתנה; הקובץ נשמר ומוגש בסוג שהדפדפן מוריד ולא מריץ, ו-text/html ו-svg נשארים אסורים. משה אישר: ״להעלות כך״.
 update storage.buckets
   set allowed_mime_types = (select array_agg(distinct t) from unnest(coalesce(allowed_mime_types, '{}'::text[]) || array['application/vnd.ladaat.html']) t)
   where id = 'files';
