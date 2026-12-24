@@ -1206,6 +1206,13 @@ const T292 = {
     if (!r.bucket && !r.docx && r.pdf) console.log("עובר  קובץ ההחזרה מחזיר למצב הקודם"); else { bad++; console.log("נכשל  החזרה " + JSON.stringify(r)); }
     await sql(STAGING, file("update-100.sql")); await sql(STAGING, file("update-100.sql"));
     console.log("update-100 הורץ שוב, פעמיים (בטוח להרצה חוזרת)");
+  } else if (which === "293") {
+    // update-293: a browser file under our own type goes into the files bucket and a message; text/html and svg stay refused
+    const H = "application/vnd.ladaat.html";
+    await sql(STAGING, file("update-293.sql")); await sql(STAGING, file("update-293.sql"));
+    const ok = (t) => `public.post_files_ok('[{"path":"spaces/${FORUM}/a/b.bin","type":"${t}","name":"x.html"}]'::jsonb, '${FORUM}')`;
+    const [r] = await sql(STAGING, `select '${H}' = any(allowed_mime_types) bucket, 'text/html' = any(allowed_mime_types) raw, ${ok(H)} ours, ${ok("text/html")} html, ${ok("image/svg+xml")} svg from storage.buckets where id = 'files'`);
+    if (r.bucket && r.ours && !r.raw && !r.html && !r.svg) console.log("עובר  קובץ דפדפן בסוג שלנו מתקבל, text/html ו-svg נדחים"); else { bad++; console.log("נכשל  " + JSON.stringify(r)); }
   } else if (which === "93") {
     // update-93: a new discussion in the open forum leaves a quiet notice; a followed topic is named; a member who turned the kind off gets none
     await sql(STAGING, file("update-93.sql"));

@@ -167,14 +167,15 @@ await t('bridge buttons: one quiet line of marks under each message, links to ma
   assert.ok(!m.html.includes('#b08d3c') && !/#a3814c/i.test(m.html), 'no gold');
   assert.ok(!m.html.includes('😊') && !m.html.includes('🤝'), 'the forum set, not the chat set');
 });
-await t('bridge buttons: a chat shows the chat set; the numbers are the nine marks of the site, in a fixed order', async () => {
-  const r = withIds(1, { space_kind: 'chat', thread_id: null, thread_title: null, space_name: '' }); r.mk = await fx.markTokens(r);
-  const [m] = fx.bridgeLetters(r);
-  for (const e of ['👍', '💪', '😊', '😮', '😢', '🤝']) assert.ok(m.html.includes(e), e);
-  assert.ok(!m.html.includes('🙏') && !m.html.includes('💡'));
+await t('a chat is one line with a link, never its messages (contact 765586a6); the nine marks keep their order', async () => {
+  const r = withIds(2, { space_kind: 'chat', thread_id: null, thread_title: null, space_name: '' }); r.mk = await fx.markTokens(r);
+  const ms = fx.bridgeLetters(r), [m] = ms;
+  assert.equal(ms.length, 1);
+  assert.ok(/הגיבו? לך בצ׳אט/.test(m.text) && m.html.includes('#m-' + r.posts[1].id));
+  for (const p of r.posts) assert.ok(!m.text.includes(p.text) && !m.html.includes(p.text));
+  assert.ok(!m.html.includes('mark.html'));
+  assert.equal(m.ids.length, 2);
   assert.deepEqual(fx.MARKS, ['👍', '🙏', '💡', '❤️', '😮', '💪', '😊', '😢', '🤝']);
-  const e2 = [...m.html.matchAll(/&e=(\d)"[^>]*>(.) /gu)].map((x) => [x[1], x[2]]);   // number and emoji of each link
-  for (const [n, em] of e2) assert.equal(fx.MARKS[+n - 1].startsWith(em), true);
 });
 await t('bridge buttons: the plain-text part has each mark as a line with its link (nothing but the words and the link)', async () => {
   const r = withIds(2); r.mk = await fx.markTokens(r);

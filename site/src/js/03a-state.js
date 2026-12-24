@@ -468,10 +468,26 @@
   function isNew(p, key, ts) { return p.author !== state.me && !p.deleted && p.ts > (ts == null ? readTs(key) : ts); }   // a deleted message (its empty place) is never new
   // With the small sign-in (config smallSignIn) the page holds only the last days, so the server counts what is unread (state.unread,
   // update-62.sql), as it was at the sign-in; what arrived since is added here, and a read mark made since makes the page's own count the answer
+  // A run counts once (contact 9832acca, 24.12.2026): unread messages one right after another, by the same writer, up to 2 minutes apart,
+  // are one in every count and one line on "לא נקראו". The messages themselves stay as they are
+  var RUN_MS = 2 * 60000;
+  function newRuns(items, key, ts) {
+    var runs = [], prev = null;
+    if (ts == null) ts = readTs(key);
+    items.forEach(function (p) {
+      if (p.deleted) return;
+      if (isNew(p, key, ts)) {
+        if (prev && prev.author === p.author && p.ts - prev.ts <= RUN_MS && isNew(prev, key, ts)) runs[runs.length - 1].push(p);
+        else runs.push([p]);
+      }
+      prev = p;
+    });
+    return runs;
+  }
   function countNew(items, key) {
-    var ts = readTs(key), local = items.filter(function (p) { return isNew(p, key, ts); }).length, u = state.unread;
+    var ts = readTs(key), local = newRuns(items, key, ts).length, u = state.unread;
     if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
-    return Math.max(local, u.n[key] + items.filter(function (p) { return p.ts > u.at && isNew(p, key, ts); }).length);
+    return Math.max(local, u.n[key] + newRuns(items, key, Math.max(ts, u.at)).length);
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה

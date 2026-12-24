@@ -341,8 +341,7 @@
   function inspHero() {
     var l = monthLine();
     if (!l) return null;
-    var img = MONTHLY_IMAGES ? THEMES[themeNow()].hero : "lib-reading";
-    return h("section", { class: "insp-hero", style: "--insp-img:url('" + mediaUrl(img, 1) + "')" }, l);
+    return h("section", { class: "insp-hero" }, l);   // its picture is inside the style sheet (--insp-photo, 22-hero-photo.css)
   }
   function renderInspPage() {
     var general = space("general");

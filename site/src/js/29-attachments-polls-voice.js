@@ -40,7 +40,7 @@
   }
   function uploadAtt(key, file, hide) {
     var list = ui.att[key] = ui.att[key] || [];
-    if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
+    if (!attType(file)) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx), קובץ דפדפן (html) או הקלטה."); return; }
     var a = { name: file.name, type: file.type, size: file.size, uploading: true };
     // the chip's small picture, from the file in this browser; not saved with the message (not enumerable)
     if (/^image\//.test(file.type)) try { Object.defineProperty(a, "thumb", { value: URL.createObjectURL(file) }); } catch (e) {}
@@ -172,17 +172,21 @@
   // without a connection the button stays: a file chosen then waits beside the box and goes up by itself when the connection returns
   // (Yossi 14.12.2026; before, the button was hidden while offline)
   function attachBtn(key) {
-    var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document", hidden: true, multiple: true, onchange: function (e) {
+    var inp = h("input", { type: "file", accept: "image/*,application/pdf,audio/*,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.html,.htm", hidden: true, multiple: true, onchange: function (e) {
       [].slice.call(e.target.files || []).forEach(function (file) { addFile(key, file); });
       e.target.value = "";
     } });
     return h("span", null, inp, h("button", { class: "act", type: "button", onclick: function () { inp.click(); } }, icon("clip"), "צירוף קובץ"));
   }
   var DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  // a browser file (.html, contact 9a73524f, 24.12.2026) is only ever downloaded: it goes up under a type of our own, which no browser draws
+  // or runs, also not from its direct address (text/html stays refused by the files bucket, update-293)
+  var HTMLF = "application/vnd.ladaat.html";
   // Word: only .docx (a .docm or an old .doc may carry macros); a browser that gives no type for it gets it from the name
   function attType(file) {
     var n = String(file.name || "").toLowerCase();
     if (/\.(docm|dotm|doc|dot)$/.test(n)) return null;
+    if (/\.html?$/.test(n)) return HTMLF;
     if (/\.docx$/.test(n) && (!file.type || file.type === DOCX || file.type === "application/octet-stream")) return DOCX;
     return /^(image\/|audio\/|application\/pdf$)/.test(file.type) && !/svg/i.test(file.type) ? file.type : null;
   }
@@ -213,7 +217,7 @@
       return;
     }
     var ft = attType(file);
-    if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx) או הקלטה."); return; }
+    if (!ft) { toast("אפשר לצרף תמונה, PDF, קובץ Word (docx), קובץ דפדפן (html) או הקלטה."); return; }
     if (ft !== file.type) { try { file = new File([file], file.name, { type: ft }); } catch (e) {} }
     if (offlineNow()) { attWait(key, file, hide); return; }
     if (LIVE) { uploadAtt(key, file, hide); return; }
@@ -298,6 +302,7 @@
       if (/^audio\//.test(a.type)) return h("div", { class: "att-file" }, icon("clip"), h("span", { text: a.name }), fileSrc(h("audio", { controls: true, preload: "none" }), a));
       if (a.type === DOCX && a.pdf && LIVE) return docxAsPdf(a, p.id);
       if (a.type === DOCX) return h("div", { class: "att-docx" }, docxCard(a), docxView(a, p.id));
+      if (a.type === HTMLF) return docxCard(a, "HTML", "קובץ דפדפן, להורדה בלבד");
       // a PDF is shown inside the post, in a frame of its own that scrolls
       if (/pdf/.test(a.type)) return h("div", { class: "att-pdf", style: "flex-basis:100%;width:100%;display:flex;flex-direction:column;gap:6px" },
         docxCard(a, "PDF", "מסמך PDF"), pdfView(a, p.id));   // the same card as a Word file, with "הורדה" (18.11.2026: a PDF had no way to download it)
