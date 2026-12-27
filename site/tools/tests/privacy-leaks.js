@@ -287,7 +287,7 @@ async function beirurim() {
 }
 
 // ---------- 1c2. the line of a discussion in "בית המדרש" (update-294; Moshe 27.12.2026) ----------
-// gist_claim (what goes to the model) never takes married-only places or closed tags; a kept line is read only by who reads the discussion;
+// gist_claim (what goes to the model) never takes married-only places or tags (a closed tag is taken, its line read only by who may); a kept line is read only by who reads the discussion;
 // a visitor reads nothing. All inside a transaction that is rolled back
 async function gists() {
   const P = {}; for (const r of ["admin", "married", "single"]) P[r] = (await L.session(r)).id;
@@ -316,9 +316,9 @@ async function gists() {
   for (const [k, [n]] of Object.entries(C)) {
     const claimed = got.claimed.includes(ID(n)), seen = got.single.includes(ID(n));
     if (k === "open" && (!claimed || !seen)) leak("staging", "שורת הסיכום · ביקורת", "הדיון הפתוח לא נבחר או לא נקרא. הבדיקה עיוורת");
-    if (k === "closedForum" && !claimed) leak("staging", "שורת הסיכום · ביקורת", "פורום סגור לא נבחר. הבדיקה עיוורת");
-    if (["married", "closedTag", "marriedSpace"].includes(k) && claimed) leak("single", "שורת הסיכום · מודל", k + ": נשלח לסיכום");
-    if (["married", "closedForum", "marriedSpace", "circle"].includes(k) && seen) leak("single", "שורת הסיכום · קריאה", k + ": שורה של מקום סגור נקראה לחבר שאינו בו");
+    if ((k === "closedForum" || k === "closedTag") && !claimed) leak("staging", "שורת הסיכום · ביקורת", k + " לא נבחר. הבדיקה עיוורת");
+    if (["married", "marriedSpace"].includes(k) && claimed) leak("single", "שורת הסיכום · מודל", k + ": נשלח לסיכום");
+    if (["married", "closedTag", "closedForum", "marriedSpace", "circle"].includes(k) && seen) leak("single", "שורת הסיכום · קריאה", k + ": שורה של מקום סגור נקראה לחבר שאינו בו");
   }
   if (got.title !== 0) leak("single", "שורת הסיכום · כותרת", "מי שאינו בפורום הסגור קורא את כותרת הדיון");
   if (got.anon !== "denied") leak("visitor", "שורת הסיכום", "אורח קורא מהטבלה");

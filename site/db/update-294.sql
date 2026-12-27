@@ -6,9 +6,10 @@
 --   gist_save()    השרת בלבד.
 --   הודעה שנמחקה או הוסתרה: השורה של הדיון נמחקת (ונכתבת מחדש בפעם הבאה), כדי שלא יישאר בה מה שהוסר.
 --   גם פורום סגור וקבוצה, בלי אישור (משה 27.12: ״אין צורך... תשלח את זה בלי שמות לגימיני״; נוסח ההבטחה באתר עודכן). ai_enabled של המקום נשמר.
---   מקום לנשואים ותגית סגורה: אף פעם (כמו update-220).
+--   דיון עם תגית סגורה: נכנס (משה 27.12, דרך המנהל); את השורה קורא רק מי שרואה את הדיון (RLS של threads).
+--   מקום ותגית לנשואים: אף פעם.
 -- בטוח להריץ שוב. ביטול: update-294-revert.sql.
--- privacy: gist_claim רץ רק ב-service_role; גם פורום סגור (החלטת משה 27.12), בלי שמות; לא לנשואים ולא תגית סגורה; השורה נקראת לפי ההרשאות של threads
+-- privacy: gist_claim רץ רק ב-service_role; גם פורום סגור (החלטת משה 27.12), בלי שמות; לא לנשואים; תגית סגורה נכנסת (משה 27.12); השורה נקראת לפי ההרשאות של threads
 -- privacy-test: site/tools/tests/privacy-leaks.js, gists()
 create table if not exists public.thread_gist (
   thread_id  uuid primary key references public.threads(id) on delete cascade,
@@ -36,7 +37,7 @@ begin
     select t.id, t.title from threads t join spaces sp on sp.id = t.space_id
     where sp.kind = 'forum' and not sp.fixed and not coalesce(sp.married_only, false) and sp.ai_enabled and sp.deleted_at is null
       and t.deleted_at is null
-      and not exists (select 1 from categories c where c.name = any(coalesce(t.tags, '{}')) and (c.restricted or c.married_only))
+      and not exists (select 1 from categories c where c.name = any(coalesce(t.tags, '{}')) and c.married_only)
   ), stats as (
     select o.id, o.title, count(*) as n, max(p.created_at) as last_at
     from open_threads o join posts p on p.thread_id = o.id
