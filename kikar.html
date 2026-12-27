@@ -28675,7 +28675,7 @@ function renderThreadBody(s, t) {
       var out = await F.seal(data, o.key), files = await offFiles(F, data, o.key);
       if (handle) { var w = await handle.createWritable(); await w.write(out); await w.close(); }
       say("");
-      done.append(h("p", { class: "done", text: "נשלחו " + res.sent + " הודעות. נוספו לקובץ " + fresh + " הודעות חדשות." + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") + (answered ? " עוזר AI ענה על " + answered + " שאלות." : "") + (unanswered ? " " + unanswered + " שאלות לעוזר AI מחכות בצ'אט שלך באתר, בלי תשובה." : "") }));
+      done.append(h("p", { class: "done", text: (res.sent === 1 ? "נשלחה הודעה אחת. " : "נשלחו " + res.sent + " הודעות. ") + (fresh === 1 ? "נוספה לקובץ הודעה חדשה אחת." : "נוספו לקובץ " + fresh + " הודעות חדשות.") + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") + (answered ? (answered === 1 ? " עוזר AI ענה על שאלה אחת." : " עוזר AI ענה על " + answered + " שאלות.") : "") + (unanswered ? " " + unanswered + " שאלות לעוזר AI מחכות בצ'אט שלך באתר, בלי תשובה." : "") }));
       if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, out); } }, "להוריד את הקובץ המעודכן")));
       if (files) done.append(h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד קובץ קבצים מעודכן")));
     }
