@@ -5575,6 +5575,18 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .bei-link, .bei-in, .bei-pick button, .bei-row, .bei-rq { transition: none; }
 }
+/* אופליין מלא (27.12.2026): חלון ההורדה והסנכרון. כחול, קו זהב דק. */
+.off-full { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgb(15 30 48 / .45); }
+.off-box { width: min(480px, 100%); max-height: 92vh; overflow: auto; background: var(--surface); color: var(--ink); border-radius: var(--r-m); border: 1px solid color-mix(in srgb, var(--gilt) 45%, var(--line)); box-shadow: var(--sh-2); padding: 24px 28px; line-height: 1.6; }
+.off-box h3 { margin: 0; font-family: var(--f-display); font-size: 1.35rem; color: var(--accent); }
+.off-box h3::after { content: ""; display: block; width: 36px; height: 1px; margin-top: 8px; background: var(--gilt); }
+.off-box p { margin: 12px 0 0; }
+.off-box .sub { color: var(--muted); font-size: .9rem; }
+.off-box label { display: block; margin-top: 14px; font-weight: 600; font-size: .92rem; }
+.off-box input[type=password] { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 9px 12px; font: inherit; border: 1px solid var(--line); border-radius: var(--r-s); }
+.off-box .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+.off-box .err { color: var(--danger); min-height: 1.4em; }
+.off-box .done { border-inline-start: 2px solid var(--gilt); padding-inline-start: 12px; }
 </style>
 
 <div dir="rtl" lang="he">
@@ -8652,6 +8664,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     // demo site, not while offline, not in a browser where the way was already chosen (by this line or in the settings)
     if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineMode && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
       && !sharedAsked() && !document.getElementById("shared-ask") && sharedSlot()) { calmTake(); sharedAsk(); }
+    // "בית המדרש בלי אינטרנט" (Moshe 27.12.2026): the news of the offline app, once per member (prefs.offlineFullSeen)
+    if (!ui.modal && ui.tour == null && !writing && calmSlot() && offFullDue()) { calmTake(); prefsOf(state.me).offlineFullSeen = Date.now(); save(); ui.modal = { kind: "offlineFull" }; }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     // a one-time offer to bring back a mail the member switched off (prefs.mailAsk, see 11-home-glance); the visit's one window, never over writing
@@ -13359,6 +13373,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           toast(on ? "מצב אופליין פועל: התוכן נשמר במחשב הזה, לקריאה ולכתיבה גם בלי רשת." : "מצב אופליין כבוי. מה שנשמר במחשב הזה נמחק.");
         } }),
         h("span", null, "להפעיל מצב אופליין (פורום בלי רשת)", h("small", { text: "התוכן של החודשים האחרונים נשמר במחשב הזה בלבד. במחשב משותף כדאי לכבות; הכיבוי מוחק מיד את מה שנשמר." }))) : null,
+      offFullRow(),
       // the code lock for this computer, with its minutes and a new code (43-code-lock.js)
       lockPrefRow(),
       h("p", { class: "sub", text: "במחשב משותף, כדאי לצאת מהחשבון בסוף הלימוד, כדי שהבא אחריך לא יראה את הפורומים והשיחות שלך. ביציאה נמחק מהמחשב כל מה שנשמר בו." }),
@@ -25184,14 +25199,14 @@ function renderThreadBody(s, t) {
         on ? h("button", { class: "btn", type: "button", onclick: done }, "הבנתי")
           : h("button", { class: "btn", type: "button", onclick: function () { window.LADAAT_DB.offlineCopy(true); closeModal(); toast("מצב אופליין פועל."); } }, "להפעיל")));
   }
-  var MSG_FRAME = { mazal: 1, gift: 1, welcomed: 1, blessShow: 1, welcome: 1, offlineIntro: 1, invite: 1, invJoined: 1, profileNeeded: 1 };
+  var MSG_FRAME = { mazal: 1, gift: 1, welcomed: 1, blessShow: 1, welcome: 1, offlineIntro: 1, offlineFull: 1, invite: 1, invJoined: 1, profileNeeded: 1 };
   function renderModal() {
     // the same window drawn again (a redraw of the page) comes back as it stands, with no rise and no fade: only a window opened now moves in
     var old = document.getElementById("overlay"), again = !!(old && old.__m && old.__m === ui.modal); if (old) old.remove();
     var m = ui.modal; if (!m) return;
     if (!old) modalBackKeep();   // a window opened now, not one drawn again
     if (m.kind === "train" && !isAdmin()) { ui.modal = null; return; }
-    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "mailAsk" ? mailAskModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "toGroup" ? toGroupModal(m) : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
+    var box = m.kind === "hush" ? hushModal() : m.kind === "delForum" ? delForumModal(m) : m.kind === "profileNeeded" ? profileNeededModal(m) : m.kind === "offlineIntro" ? offlineIntroModal(m) : m.kind === "offlineFull" ? offFullModal() : m.kind === "sdShare" ? sdShareModal(m) : m.kind === "askIdea" ? askIdeaModal(m) : m.kind === "mailAsk" ? mailAskModal(m) : m.kind === "blessWrite" ? blessWriteModal(m) : m.kind === "blessShow" ? blessShowModal(m) : m.kind === "slow" ? slowModal(m) : m.kind === "serialAdd" ? serialAddModal(m) : m.kind === "lineAdd" ? lineAddModal(m) : m.kind === "track" ? trackModal(m) : m.kind === "threadSources" ? threadSourcesModal(m) : m.kind === "welcome" ? welcomeModal(m) : m.kind === "gift" ? giftModal(m) : m.kind === "mazal" ? mazalModal(m) : m.kind === "welcomed" ? welcomedModal(m) : m.kind === "simcha" ? simchaModal() : m.kind === "aiConsent" ? aiConsentModal(m) : m.kind === "daf" ? dafModal(m) : m.kind === "dafim" ? dafimModal(m) : m.kind === "source" ? sourceModal(m) : m.kind === "study" ? studyModal() : m.kind === "train" ? trainModal(m) : m.kind === "profile" ? profileModal() : m.kind === "mail" ? mailModal(m) : m.kind === "credits" ? creditsModal(m) : m.kind === "link" ? linkModal(m) : m.kind === "event" ? eventModal(m) : m.kind === "search" ? searchModal() : m.kind === "keys" ? keysModal() : m.kind === "chavruta" ? chavrutaModal() : m.kind === "recommend" ? recommendModal(m) : m.kind === "invite" && m.noteId ? inviteModal(m) : m.kind === "circleMembers" ? circleMembersModal() : m.kind === "toGroup" ? toGroupModal(m) : m.kind === "contact" ? contactModal(m) : m.kind === "sheet" ? sheetModal(m) : m.kind === "forward" ? forwardModal(m) : m.kind === "file" ? fileModal(m) : m.kind === "tourAsk" ? tourAskModal() : m.kind === "hide" ? hideModal(m) : m.kind === "waitingApps" ? waitingAppsModal() : m.kind === "aitour" ? aiTourModal(m) : m.kind === "invJoined" ? invJoinedModal(m) : m.kind === "branch" ? branchModal(m) : m.kind === "sig" ? sigModal() : peopleModal(m);
     // a window that brings a message (Moshe 24.11.2026, offer ב of the mock-up): the frame of "בקשה קטנה", a fine blue line outside and a
     // gold hairline inside, a short gold line along the top, and ❦ under the title. Only the messages: never the tour, the guide, a form or a
     // delete confirmation
@@ -28515,6 +28530,132 @@ function renderThreadBody(s, t) {
       h("p", { class: "ai-note bei-ai", text: "טיוטה של עוזר AI מתוך הדיון, ואושרה בידי פותח הדיון או הנהלת בית המדרש. זה סיכום של מה שנאמר, לא פסק." }));
   }
   NOTE_ICON.beirur = "shelf";
+  // ---------- אופליין מלא (27.12.2026, Moshe): the offline app and its "קובץ עדכון" for a disk on key ----------
+  // Level 2 (settings). The update file holds only what this member sees here: the places of the page (canSee) and, inside them,
+  // what the database's rules give. The file: site/pwa/offline-file.js; the app: site/pwa/offline-app.html; the data: db.js
+  var offFileP = null;
+  function offFileLib() {
+    if (window.LadaatFile) return Promise.resolve(window.LadaatFile);
+    return offFileP || (offFileP = new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "offline-file.js";
+      s.onload = function () { ok(window.LadaatFile); };
+      s.onerror = function () { offFileP = null; s.remove(); no(new Error("load")); };
+      document.head.appendChild(s);
+    }));
+  }
+  function offSpaces() { return state.spaces.filter(function (s) { return canSee(s) && !isAiChat(s); }).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
+  // the one-time window: not to who already downloaded, not to "צפייה בלבד", not in a member's first two days, not on a phone
+  function offFullDue() {
+    if (!LIVE || DEMO_SITE || !window.LADAAT_DB.offlineExport || (window.LADAAT_DB.offline && window.LADAAT_DB.offline()) || phoneNow() || isReadOnly()) return false;
+    var p = prefsOf(state.me);
+    return !p.offlineFullSeen && !p.offlineFullGot && Date.now() - (me().joined || 0) >= 2 * DAY;
+  }
+  function offFullModal() {
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בית המדרש בלי אינטרנט" },
+      h("h3", { text: "בית המדרש, גם בלי אינטרנט" }),
+      h("p", { class: "legend", text: "מעכשיו אפשר לקחת את בית המדרש על דיסק און קי: לקרוא ולכתוב בבית, בלי רשת. כשמתחברים שוב, מה שכתבת נשלח ומה שהתחדש מגיע." }),
+      h("p", { class: "legend", text: "אפשר להוריד בכל עת גם מההגדרות האישיות, תחת ״מתקדם״." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "תודה, אין לי צורך"),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn", type: "button", onclick: function () { closeModal(); offDialog("get"); } }, "להוריד עכשיו")));
+  }
+  function offFullRow() {
+    if (!LIVE || !window.LADAAT_DB.offlineExport) return null;
+    return h("div", { class: "row", style: "padding:0 16px 12px;gap:10px;flex-wrap:wrap" },
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { offDialog("get"); } }, "להוריד את בית המדרש לשימוש בלי אינטרנט"),
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { offDialog("sync"); } }, "לסנכרן קובץ עדכון"));
+  }
+  function offSaveAs(name, text, type) {
+    var url = URL.createObjectURL(new Blob([text], { type: type || "application/octet-stream" })), a = h("a", { href: url, download: name });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  // the app's own file, with the file format's code inside it, so it is one file that needs nothing
+  async function offAppText() {
+    var get = function (u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("load"); return r.text(); }); };
+    var both = await Promise.all([get("offline-app.html"), get("offline-file.js")]);
+    var tag = "<script src=\"offline-file.js\"><" + "/script>";
+    if (both[0].indexOf(tag) === -1) throw new Error("load");
+    return both[0].replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; });
+  }
+  function offWhy(e) {
+    var m = String(e && e.message || e);
+    return m === "wrong-password" ? "הסיסמה אינה נכונה." : m === "not-ladaat" ? "זה לא קובץ עדכון של לדעת."
+      : m === "other-member" ? "הקובץ הזה של חבר אחר. כדי לסנכרן אותו צריך להיכנס לחשבון שלו." : "זה לא הצליח. בדוק את החיבור ואת הדיסק, ונסה שוב.";
+  }
+  function offDialog(kind) {
+    var box = h("div", { class: "off-box", role: "dialog", "aria-modal": "true" }), wrap = h("div", { class: "off-full" }, box);
+    var msg = h("p", { class: "err", "aria-live": "polite" }), busy = false;
+    function close() { if (!busy) wrap.remove(); }
+    var shut = h("button", { class: "btn quiet", type: "button", onclick: close }, "סגירה");
+    function pass(label, id) { return h("input", { type: "password", id: id, autocomplete: "off" }); }
+    var p1 = pass("", "off-p1"), p2 = pass("", "off-p2"), done = h("div");
+    function say(t) { msg.textContent = t; }
+    async function run(fn) {
+      if (busy) return; busy = true; done.textContent = "";
+      try { await fn(); } catch (e) { if (e.name !== "AbortError") { say(offWhy(e)); if (window.console) console.warn(e); } else say(""); }
+      busy = false;
+    }
+    async function download(dir) {
+      if (p1.value.length < 4) return say("צריך לפחות 4 תווים.");
+      if (p1.value !== p2.value) return say("שתי הסיסמאות אינן זהות.");
+      var folder = dir ? await window.showDirectoryPicker({ mode: "readwrite" }) : null;
+      say("מכין את הקבצים…");
+      var F = await offFileLib(), data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow);
+      var text = await F.seal(data, await F.newKey(p1.value)), app = await offAppText();
+      if (folder) {
+        for (var x of [[F.APP, app], [F.NAME, text]]) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
+      }
+      say("");
+      prefsOf(state.me).offlineFullGot = true; save();
+      done.append(h("p", { class: "done", text: (folder ? "שני הקבצים נשמרו. " : "") + data.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
+      if (!folder) done.append(h("div", { class: "row" },
+        h("button", { class: "btn", type: "button", id: "off-dl-app", onclick: function () { offSaveAs(F.APP, app, "text/html"); } }, "להוריד את האפליקציה"),
+        h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, text); } }, "להוריד את קובץ העדכון")));
+    }
+    async function sync() {
+      if (!p1.value) return say("צריך להקליד את הסיסמה של הקובץ.");
+      var handle = null, text;
+      if (window.showOpenFilePicker) {
+        handle = (await window.showOpenFilePicker({ types: [{ description: "קובץ עדכון של לדעת", accept: { "application/octet-stream": [".ladaat"] } }] }))[0];
+        // asked now, while the press still counts: after the sending, the browser would no longer ask
+        if ((await handle.requestPermission({ mode: "readwrite" })) !== "granted") handle = null;
+        else text = await (await handle.getFile()).text();
+      }
+      if (!handle) {
+        text = await new Promise(function (ok, no) {
+          var i = h("input", { type: "file", accept: ".ladaat", id: "off-file" });
+          i.onchange = function () { i.files[0].text().then(ok, no); i.remove(); };
+          i.oncancel = function () { no(new DOMException("", "AbortError")); i.remove(); };
+          i.style.display = "none"; box.appendChild(i); i.click();
+        });
+      }
+      say("פותח את הקובץ…");
+      var F = await offFileLib(), o = await F.open(text, p1.value);
+      say("שולח ומעדכן…");
+      var res = await window.LADAAT_DB.offlineSend(o.data);
+      var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow);
+      var had = {}; o.data.posts.forEach(function (p) { had[p.id] = 1; });
+      var fresh = data.posts.filter(function (p) { return !had[p.id] && p.author !== data.me; }).length;
+      data.outbox = res.left;
+      var out = await F.seal(data, o.key);
+      if (handle) { var w = await handle.createWritable(); await w.write(out); await w.close(); }
+      say("");
+      done.append(h("p", { class: "done", text: "נשלחו " + res.sent + " הודעות. נוספו לקובץ " + fresh + " הודעות חדשות." + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") }));
+      if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, out); } }, "להוריד את הקובץ המעודכן")));
+    }
+    if (kind === "get") box.append(h("h3", null, "בית המדרש בלי אינטרנט"),
+      h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. בלי קבצים מצורפים." }),
+      h("label", { for: "off-p1" }, "סיסמה (4 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
+      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. ארבע ספרות בלבד נפרצות בקלות: עדיף לערב אותיות, או להאריך." }), msg, done,
+      h("div", { class: "row" }, window.showDirectoryPicker ? h("button", { class: "btn", type: "button", id: "off-dir", onclick: function () { run(function () { return download(true); }); } }, "לשמור על דיסק און קי") : null,
+        h("button", { class: window.showDirectoryPicker ? "btn quiet" : "btn", type: "button", id: "off-get", onclick: function () { run(function () { return download(false); }); } }, "להוריד למחשב"), shut));
+    else box.append(h("h3", null, "לסנכרן קובץ עדכון"),
+      h("p", { text: "בוחרים את קובץ העדכון מהדיסק. מה שכתבת בלי רשת יישלח, ומה שחדש יתווסף לקובץ." }),
+      h("label", { for: "off-p1" }, "הסיסמה של הקובץ"), p1, msg, done,
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-sync", onclick: function () { run(sync); } }, "לבחור קובץ ולסנכרן"), shut));
+    document.body.appendChild(wrap); p1.focus();
+  }
   // ---------- top bar ----------
   document.getElementById("persona").addEventListener("change", function (e) {
     state.me = e.target.value; save();

@@ -883,6 +883,9 @@ async function pages() {
   };
   const click = async (text) => { const b = p.locator("#side button, #side a, #topnav button, .top button").filter({ hasText: text }).first(); if (await b.count()) { await b.click({ timeout: 5000 }).catch(() => {}); return true; } return false; };
   await look("הבית");
+  // "אופליין מלא" (27.12.2026): the data of the update file, asked for every place the database gives him: not one private word in it
+  const off = await p.evaluate(async () => { const db = window.LADAAT_DB, r = await db.client.from("spaces").select("id,name"); return JSON.stringify(await db.offlineExport(r.data.map((s) => ({ id: s.id, kind: "chat", title: s.name || "" })))); });
+  { const h = hits(off); if (h.length) leak("single", "קובץ העדכון (אופליין מלא)", h.join("; ")); seen.push("קובץ העדכון"); }
   // "מאז שהיית כאן" (6.12.2026), as after six days away: of the beit midrash, only what the single member may see. The closed forum, the
   // married-only places and the closed tags all had messages; not a name, a title or a number of them may show
   await p.evaluate(() => { localStorage.setItem("ladaat-backsum-force", "1"); }); await p.reload(); await p.waitForTimeout(2500);
