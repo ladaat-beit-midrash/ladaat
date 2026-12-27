@@ -3048,8 +3048,45 @@
       threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at) }; }),
       posts: posts.filter(function (p) { return ids[p.space_id] && !p.deleted; }).map(function (p) {
         return { id: p.id, space: p.space_id, thread: p.thread_id || null, author: p.author, ai: p.by_ai || undefined, text: clean ? clean(p.text || "") : p.text || "",
-          ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: p.files && p.files.length || undefined };
+          ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: fileList(p.files) };
       }) };
+  }
+  function fileList(l) {
+    var out = (l || []).filter(function (a) { return a && a.path; }).map(function (a) { return { name: a.name, type: a.type, size: a.size, path: a.path }; });
+    return out.length ? out : undefined;
+  }
+  function toB64(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(",")[1] || ""); }; r.onerror = no; r.readAsDataURL(blob); }); }
+  // the attachments of those messages, newest first, for the second file ("קובץ קבצים"): up to 5MB each and 60MB together
+  async function offlineFiles(data) {
+    var files = {}, total = 0, left = 0, posts = data.posts.slice().sort(function (a, b) { return b.ts - a.ts; });
+    for (var i = 0; i < posts.length; i++) {
+      var list = posts[i].files || [];
+      for (var j = 0; j < list.length; j++) {
+        var a = list[j];
+        if (files[a.path]) continue;
+        if (a.size > 5e6 || total + (a.size || 0) > 60e6) { left++; continue; }
+        try {
+          var r = await fetch(await fileUrl("files:" + a.path));
+          if (!r.ok) throw new Error("file " + r.status);
+          var blob = await r.blob();
+          if (blob.size > 5e6 || total + blob.size > 60e6) { left++; continue; }
+          total += blob.size; files[a.path] = { type: a.type || blob.type, b64: await toB64(blob) };
+        } catch (e) { left++; }
+      }
+    }
+    return { v: 1, me: data.me, at: data.at, files: files, left: left };
+  }
+  // the files written with a message go up first, exactly as from the site's writing box (up to 3, 5MB each, the site's kinds only)
+  async function offlineUpload(o) {
+    var out = [], list = (o.files || []).slice(0, 3);
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!EXT[a.type]) throw new Error("kind");
+      var bytes = Uint8Array.from(atob(a.b64), function (c) { return c.charCodeAt(0); });
+      if (bytes.length > 5e6) throw new Error("big");
+      out.push({ name: String(a.name).slice(0, 200), type: a.type, size: bytes.length, path: await uploadFile(o.space, new Blob([bytes], { type: a.type }), a.type) });
+    }
+    return out;
   }
   async function offlineHave(table, ids) {
     var have = {};
@@ -3065,12 +3102,15 @@
     var box = (file.outbox || []).filter(function (o) { return o && o.id && o.space && typeof o.text === "string"; }).sort(function (a, b) { return a.ts - b.ts; });
     var ids = box.map(function (o) { return o.id; }), had = await offlineHave("posts", ids);
     var haveT = await offlineHave("threads", box.filter(function (o) { return o.title && o.thread; }).map(function (o) { return o.thread; }));
-    box.forEach(function (o) {
-      if (had[o.id]) return;
+    for (var n = 0; n < box.length; n++) {
+      var o = box[n], files = [];
+      if (had[o.id]) continue;
+      // a file that did not go up leaves its message waiting in the file, whole
+      if (o.files && o.files.length) try { files = await offlineUpload(o); } catch (e) { logFail("offline upload", e); continue; }
       var fresh = o.title && o.thread && !haveT[o.thread];
       if (fresh) enqueue("threads|" + o.thread, "threads", o.thread, { id: o.thread, space_id: o.space, kind: "thread", title: String(o.title).slice(0, 150), author: me, tags: [], created_at: ISO(o.ts) }, "upsert");
-      enqueue("posts|" + o.id, "posts", o.id, { id: o.id, space_id: o.space, thread_id: o.thread || null, author: me, by_ai: false, text: o.text, reply_to: o.replyTo || null, created_at: ISO(o.ts) }, fresh ? "upsert" : "insertOnly");
-    });
+      enqueue("posts|" + o.id, "posts", o.id, { id: o.id, space_id: o.space, thread_id: o.thread || null, author: me, by_ai: false, text: o.text, reply_to: o.replyTo || null, files: files, created_at: ISO(o.ts) }, fresh ? "upsert" : "insertOnly");
+    }
     // "לא נקרא": what was read in the file, only forward
     var now = {};
     (await keysetAll(function () { return sb.from("reads").select("*").eq("member_id", me); }, KEYS.reads)).forEach(function (r) { now[r.key] = T(r.read_at); });
@@ -3085,7 +3125,7 @@
     return { sent: box.filter(function (o) { return there[o.id] && !had[o.id]; }).length, left: left };
   }
 
-  window.LADAAT_DB = { offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

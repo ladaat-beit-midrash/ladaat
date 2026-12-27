@@ -28574,6 +28574,12 @@ function renderThreadBody(s, t) {
     if (both[0].indexOf(tag) === -1) throw new Error("load");
     return both[0].replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; });
   }
+  // the attachments go in a file of their own (the update file is written again on every message, and stays small)
+  async function offFiles(F, data, key) {
+    if (!data.posts.some(function (p) { return p.files; })) return null;
+    var b = await window.LADAAT_DB.offlineFiles(data);
+    return Object.keys(b.files).length ? F.seal(b, key) : null;
+  }
   function offWhy(e) {
     var m = String(e && e.message || e);
     return m === "wrong-password" ? "הסיסמה אינה נכונה." : m === "not-ladaat" ? "זה לא קובץ עדכון של לדעת."
@@ -28598,16 +28604,18 @@ function renderThreadBody(s, t) {
       var folder = dir ? await window.showDirectoryPicker({ mode: "readwrite" }) : null;
       say("מכין את הקבצים…");
       var F = await offFileLib(), data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow);
-      var text = await F.seal(data, await F.newKey(p1.value)), app = await offAppText();
+      var key = await F.newKey(p1.value), text = await F.seal(data, key), app = await offAppText();
+      var files = await offFiles(F, data, key);
       if (folder) {
-        for (var x of [[F.APP, app], [F.NAME, text]]) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
+        for (var x of [[F.APP, app], [F.NAME, text]].concat(files ? [[F.FILES, files]] : [])) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
       }
       say("");
       prefsOf(state.me).offlineFullGot = true; save();
-      done.append(h("p", { class: "done", text: (folder ? "שני הקבצים נשמרו. " : "") + data.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
+      done.append(h("p", { class: "done", text: (folder ? "הקבצים נשמרו. " : "") + data.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
       if (!folder) done.append(h("div", { class: "row" },
         h("button", { class: "btn", type: "button", id: "off-dl-app", onclick: function () { offSaveAs(F.APP, app, "text/html"); } }, "להוריד את האפליקציה"),
-        h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, text); } }, "להוריד את קובץ העדכון")));
+        h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, text); } }, "להוריד את קובץ העדכון"),
+        files ? h("button", { class: "btn", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד את הקבצים המצורפים") : null));
     }
     async function sync() {
       if (!p1.value) return say("צריך להקליד את הסיסמה של הקובץ.");
@@ -28634,14 +28642,15 @@ function renderThreadBody(s, t) {
       var had = {}; o.data.posts.forEach(function (p) { had[p.id] = 1; });
       var fresh = data.posts.filter(function (p) { return !had[p.id] && p.author !== data.me; }).length;
       data.outbox = res.left;
-      var out = await F.seal(data, o.key);
+      var out = await F.seal(data, o.key), files = await offFiles(F, data, o.key);
       if (handle) { var w = await handle.createWritable(); await w.write(out); await w.close(); }
       say("");
       done.append(h("p", { class: "done", text: "נשלחו " + res.sent + " הודעות. נוספו לקובץ " + fresh + " הודעות חדשות." + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") }));
       if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, out); } }, "להוריד את הקובץ המעודכן")));
+      if (files) done.append(h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד קובץ קבצים מעודכן")));
     }
     if (kind === "get") box.append(h("h3", null, "בית המדרש בלי אינטרנט"),
-      h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. בלי קבצים מצורפים." }),
+      h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. קבצים מצורפים (עד 5 מגה לקובץ) נשמרים בקובץ שלישי, לצד השניים." }),
       h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
       h("p", { class: "sub" }, h("a", { href: "offline-app", target: "_blank", rel: "noopener" }, "להתקין את האפליקציה במחשב הזה, עם סמל"), ". נפתחת אחר כך גם בלי רשת. במחשב בלי אינטרנט בכלל מעתיקים אליו את הקובץ."),
       h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות ומספרים." }), msg, done,

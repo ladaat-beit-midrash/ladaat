@@ -4,6 +4,7 @@
 const fs = require("fs"), os = require("os"), path = require("path"), { pathToFileURL } = require("url");
 const L = require("../e2e/lib.js"), api = require("./api.js");
 const shots = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), "off-")), PW = "ab12cd";
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 let bad = 0; const ok = (c, t) => { console.log((c ? "✓ " : "✗ ") + t); if (!c) bad++; };
 const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; });
 // the settings page is drawn again when the server's read arrives: the press is made in the page itself
@@ -25,10 +26,11 @@ async function sync(p, file, n) {
   await p.locator(".off-box .done, .off-box .err:not(:empty)").first().waitFor({ timeout: 90000 });
   await p.waitForFunction(() => document.querySelector(".off-box .done"), null, { timeout: 90000 });
   const text = await p.locator(".off-box .done").innerText();
-  if (shots && n === 1) await p.screenshot({ path: path.join(shots, "3-סנכרון.png"), scale: "css" });
+  if (0) await p.screenshot({ path: path.join(shots, "3-סנכרון.png"), scale: "css" });
   const out = await save(p, "#off-dl-data", "synced" + n + ".ladaat");
+  const files = (await p.locator("#off-dl-files").count()) ? await save(p, "#off-dl-files", "files" + n + ".ladaat") : null;
   await p.getByRole("button", { name: "סגירה" }).click();
-  return { text, out };
+  return { text, out, files };
 }
 (async () => {
   let ids = [], threads = [];
@@ -46,7 +48,7 @@ async function sync(p, file, n) {
     const a = await ctx.newPage(), errs = []; a.on("pageerror", (e) => errs.push(e.message)); a.on("console", (m) => m.type() === "error" && errs.push(m.text()));
     await a.addInitScript((t) => {
       window.__file = t;
-      window.showOpenFilePicker = async () => [{ getFile: async () => new File([window.__file], "u.ladaat"), queryPermission: async () => "granted", requestPermission: async () => "granted",
+      window.showOpenFilePicker = async () => [{ getFile: async () => new File([window.__next || window.__file], "u.ladaat"), queryPermission: async () => "granted", requestPermission: async () => "granted",
         createWritable: async () => { let x; return { write: async (s) => { x = s; }, close: async () => { window.__file = x; } }; } }];
     }, raw);
     await a.goto(pathToFileURL(app).href);
@@ -58,12 +60,11 @@ async function sync(p, file, n) {
     const items = a.locator("nav h3:first-of-type ~ button:not(.new)");
     await items.first().click(); await a.locator("article button", { hasText: "תגובה" }).first().click(); await send("בדיקת אופליין: תגובה");
     const chats = a.locator("nav h3", { hasText: "צ'אטים" });
-    await chats.locator("xpath=following-sibling::button[1]").click(); await send("בדיקת אופליין: צאט");
+    await chats.locator("xpath=following-sibling::button[1]").click(); await a.setInputFiles('#compose input[type=file]', { name: "a.png", mimeType: "image/png", buffer: png }); await send("בדיקת אופליין: צאט");
     await a.locator("nav button.new").first().click(); await a.fill("#title", "בדיקת אופליין: דיון חדש"); await send("ההודעה הראשונה בדיון");
     await a.waitForFunction(() => window.__file && !document.querySelector("#bar button.quiet"), null, { timeout: 30000 }); await a.waitForTimeout(1500);
     ok((await a.locator("#bar").innerText()).includes("3 ממתינות"), "three messages wait in the file, written with no network");
-    if (shots) await a.screenshot({ path: path.join(shots, "2-אפליקציה.png"), scale: "css" });
-    const written = path.join(dir, "written.ladaat"); fs.writeFileSync(written, await a.evaluate(() => window.__file));
+        const written = path.join(dir, "written.ladaat"); fs.writeFileSync(written, await a.evaluate(() => window.__file));
     ok(!errs.length, "the app ran with no errors " + errs.join(" | "));
     const box = await a.evaluate(async ([pw]) => (await LadaatFile.open(window.__file, pw)).data.outbox, [PW]);
     ids = box.map((o) => o.id); threads = box.filter((o) => o.title).map((o) => o.thread);
@@ -73,10 +74,20 @@ async function sync(p, file, n) {
     ok((await count()) === 0, "nothing reached the site before the sync");
     const one = await sync(p, written, 1);
     ok((await count()) === 3 && /נשלחו 3 /.test(one.text), "sync: " + one.text);
+    const sent = (await L.rest("married", "posts?select=files&id=in.(" + ids.join(",") + ")")).body.flatMap((x) => x.files || []);
+    ok(sent.length === 1 && sent[0].path && sent[0].type === "image/png", "the attached picture went up with its message");
     const two = await sync(p, written, 2);
     ok((await count()) === 3 && /נשלחו 0 /.test(two.text), "the same file again, nothing twice: " + two.text);
     const after = await a.evaluate(async ([t, pw]) => { const d = (await LadaatFile.open(t, pw)).data; return { box: d.outbox.length, ids: d.posts.map((x) => x.id) }; }, [fs.readFileSync(one.out, "utf8"), PW]);
     ok(after.box === 0 && ids.every((i) => after.ids.includes(i)), "the updated file: an empty queue, the three messages inside");
+    await a.evaluate(async (t) => { window.__file = t; }, fs.readFileSync(one.out, "utf8"));
+    await a.reload(); await a.evaluate((t) => { window.__file = t; }, fs.readFileSync(one.out, "utf8"));
+    await a.click("#pick"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#open-files").waitFor({ timeout: 30000 });
+    await a.evaluate((t) => { window.__next = t; }, fs.readFileSync(one.files, "utf8")); await a.click("#open-files");
+    await a.locator("nav h3", { hasText: "צ'אטים" }).locator("xpath=following-sibling::button[1]").click();
+    await a.locator("article img").last().waitFor({ timeout: 30000 });
+    ok(await a.locator("article img").last().evaluate((i) => i.complete && i.naturalWidth === 1), "with no network the app shows the picture, from the files file");
+    if (shots) await a.screenshot({ path: path.join(shots, "6-קבצים.png"), scale: "css" });
     ok(!p.errors.filter((e) => !/favicon|net::/.test(e)).length, "the site ran with no errors " + p.errors.join(" | ").slice(0, 300));
   } catch (e) { ok(false, e.message); }
   finally {

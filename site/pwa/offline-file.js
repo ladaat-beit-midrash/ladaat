@@ -30,5 +30,5 @@ var LadaatFile = (function () {
     catch (e) { throw new Error("wrong-password"); }
     return { data: JSON.parse(new TextDecoder().decode(await pipe(new Uint8Array(plain), DecompressionStream))), key: k };
   }
-  return { newKey: newKey, seal: seal, open: open, head: head, NAME: "לדעת-עדכון.ladaat", APP: "לדעת-אופליין.html" };
+  return { newKey: newKey, seal: seal, open: open, head: head, NAME: "לדעת-עדכון.ladaat", FILES: "לדעת-קבצים.ladaat", APP: "לדעת-אופליין.html" };
 })();

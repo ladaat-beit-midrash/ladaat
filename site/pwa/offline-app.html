@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; manifest-src 'self'; img-src 'self'; worker-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; manifest-src 'self'; img-src 'self' blob:; media-src blob:; worker-src 'self'">
 <title>לדעת · בלי אינטרנט</title>
 <style>
 :root{--bg:#f3f6f5;--surface:#fff;--sunk:#e9efed;--line:#d8e0de;--ink:#14202b;--muted:#55636d;--accent:#23405e;--soft:#e7edf3;--gilt:#a3814c;--head:#1d2f43;--danger:#a3271f;
@@ -40,6 +40,10 @@ article header strong{color:var(--accent)}
 article header time,article header em{font-style:normal;font-size:.8rem;color:var(--muted)}
 article p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 article blockquote{margin:4px 0;padding-inline-start:10px;border-inline-start:2px solid var(--line);color:var(--muted);font-size:.9rem}
+article img{max-width:100%;max-height:420px;display:block;margin-top:6px;border-radius:6px}
+article audio{display:block;margin-top:6px}
+article a{display:block;color:var(--accent)}
+#compose input[type=file]{width:100%;font-size:.85rem;border:0;padding:0}
 article button{padding:0;border:0;background:none;color:var(--muted);font-size:.85rem}
 .newline{color:var(--gilt);border-bottom:1px solid var(--gilt);font-size:.85rem;padding-top:12px}
 #compose{border-top:1px solid var(--line);background:var(--surface);padding:12px 32px}
@@ -154,6 +158,32 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     a.click(); dirty = false; note = "נשמר עותק חדש בתיקיית ההורדות. העבר אותו לדיסק במקום הישן."; bar();
   }
 
+  // ---------- attachments: a file of their own, opened when wanted ----------
+  var bundle = null, made = {};
+  var KINDS = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" };
+  async function openFiles(text) {
+    try { var o = await F.open(text, pw, key); if (o.data.me !== D.me) throw 0; bundle = o.data.files; made = {}; note = ""; render(); }
+    catch (e) { note = "זה לא קובץ הקבצים שלך, או שהסיסמה שלו אחרת."; bar(); }
+  }
+  async function pickFiles() {
+    if (window.showOpenFilePicker) {
+      try { openFiles(await (await (await showOpenFilePicker({ types: PICK }))[0].getFile()).text()); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    var i = h("input", { type: "file", accept: ".ladaat", id: "files-input" });
+    i.onchange = async function () { if (i.files[0]) openFiles(await i.files[0].text()); i.remove(); };
+    i.style.display = "none"; document.body.append(i); i.click();
+  }
+  function attView(a) {
+    var x = a.b64 ? a : bundle && bundle[a.path];
+    if (!x) return h("blockquote", null, "קובץ מצורף: " + a.name + (bundle ? " (נמצא רק באתר)" : ""));
+    var k = a.path || a.name + a.b64.length;
+    if (!made[k]) made[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function (c) { return c.charCodeAt(0); })], { type: x.type }));
+    if (/^image\//.test(x.type)) return h("img", { src: made[k], alt: a.name });
+    if (/^audio\//.test(x.type)) return h("audio", { src: made[k], controls: true });
+    return h("a", { href: made[k], download: a.name }, a.name);
+  }
+
   // ---------- reading ----------
   function all() { return D.posts.concat(D.outbox.filter(function (o) { return !D.posts.some(function (p) { return p.id === o.id; }); }).map(function (o) { return Object.assign({ author: D.me, pending: true }, o); })); }
   function inPlace(p, c) { return c.thread ? p.thread === c.thread : p.space === c.space && !p.thread; }
@@ -203,21 +233,37 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
         h("header", null, h("strong", null, name(p)), h("time", null, when(p.ts)), p.pending ? h("em", null, "ממתינה לשליחה") : p.written && p.ts - p.written > 300000 ? h("em", null, "נכתב ב-" + when(p.written)) : null),
         q ? h("blockquote", null, name(q) + ": " + q.text.slice(0, 120)) : null,
         h("p", null, p.text),
-        p.files ? h("blockquote", null, "יש כאן קובץ מצורף. הוא נמצא רק באתר.") : null,
+        p.files ? h("div", null, ...p.files.map(attView)) : null,
         p.pending ? h("button", { type: "button", onclick: function () { D.outbox = D.outbox.filter(function (o) { return o.id !== p.id; }); save(true); render(); } }, "מחיקה לפני השליחה")
           : h("button", { type: "button", onclick: function () { replyTo = p.id; render(); document.querySelector("#compose textarea").focus(); } }, "תגובה")));
     });
     var k = keyOf(cur) + (cur.fresh ? ":new" : ""), title = cur.fresh ? h("input", { id: "title", placeholder: "נושא הדיון", maxlength: "150", value: draft[k + ":title"] || "" }) : null;
     var ta = h("textarea", { rows: "2", placeholder: "כתיבת הודעה", maxlength: "20000" });
     ta.value = draft[k] || "";
+    var chosen = draft[k + ":files"] || [], pick = h("input", { type: "file", multiple: true, "aria-label": "צירוף קבצים" });
+    pick.onchange = async function () {
+      var list = [], total = D.outbox.reduce(function (n, o) { return n + (o.files || []).reduce(function (m, a) { return m + a.size; }, 0); }, 0), bad = "";
+      for (var f of Array.from(pick.files).slice(0, 3)) {
+        var type = KINDS[(f.name.split(".").pop() || "").toLowerCase()];
+        if (!type) bad = "אפשר לצרף תמונה, PDF, קובץ Word או הקלטה.";
+        else if (f.size > 5e6 || total + f.size > 15e6) bad = "הקובץ גדול מדי: עד 5 מגה לקובץ, ו-15 מגה לכל מה שממתין.";
+        else {
+          total += f.size;
+          var url = await new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.readAsDataURL(f); });
+          list.push({ name: f.name, type: type, size: f.size, b64: url.split(",")[1] || "" });
+        }
+      }
+      draft[k + ":files"] = list; note = bad; render();
+    };
     ta.oninput = function () { draft[k] = ta.value; };
     if (title) title.oninput = function () { draft[k + ":title"] = title.value; };
     function send() {
       var text = ta.value.trim(), t = title && title.value.trim();
-      if (!text || (title && !t)) { (title && !t ? title : ta).focus(); return; }
+      if ((!text && !chosen.length) || (title && !t)) { (title && !t ? title : ta).focus(); return; }
       var o = { id: crypto.randomUUID(), space: cur.space, thread: cur.fresh ? crypto.randomUUID() : cur.thread, text: text, ts: Date.now(), replyTo: replyTo };
       if (t) o.title = t;
-      D.outbox.push(o); delete draft[k]; delete draft[k + ":title"]; replyTo = null;
+      if (chosen.length) o.files = chosen;
+      D.outbox.push(o); delete draft[k + ":files"]; delete draft[k]; delete draft[k + ":title"]; replyTo = null;
       if (cur.fresh) cur = { space: cur.space, thread: o.thread, since: 0 };
       save(true); render();
       var l = document.getElementById("list"); l.scrollTop = l.scrollHeight;
@@ -226,7 +272,8 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     var r = replyTo && byId[replyTo];
     sec.append(h("div", { id: "compose" }, h("div", { class: "wrap" },
       r ? h("div", { class: "to" }, "בתגובה ל" + name(r) + " · ", h("button", { type: "button", class: "quiet", onclick: function () { replyTo = null; render(); } }, "ביטול")) : null,
-      title, ta, h("button", { type: "button", id: "send", onclick: send }, "שליחה"))));
+      title, ta, h("button", { type: "button", id: "send", onclick: send }, "שליחה"),
+      chosen.length ? h("div", { class: "to" }, "מצורפים: " + chosen.map(function (a) { return a.name; }).join(", ")) : null, pick)));
     return sec;
   }
   function bar() {
@@ -236,6 +283,7 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     el.append(h("span", null, "עודכן ב-" + when(D.at) + (n ? " · " + n + " ממתינות לשליחה" : "")), h("span", { class: "grow" }));
     if (dirty && !handle) el.append(h("button", { type: "button", class: "quiet", onclick: saveCopy }, "לשמור את קובץ העדכון"));
     else if (dirty) el.append(h("button", { type: "button", class: "quiet", onclick: function () { save(true); } }, "לשמור בקובץ"));
+    if (!bundle && D.posts.some(function (p) { return p.files; })) el.append(h("button", { type: "button", class: "quiet", id: "open-files", onclick: pickFiles }, "לפתוח את הקבצים המצורפים"));
     if (n && D.site) el.append(h("a", { href: D.site, target: "_blank", rel: "noopener", style: "color:#eef3f7" }, "לסנכרון באתר"));
     var w = document.getElementById("note"); w.textContent = note; w.hidden = !note;
   }
