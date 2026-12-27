@@ -3,7 +3,7 @@
 //   node site/tools/staging/offline-full-test.js [folder for two screenshots]
 const fs = require("fs"), os = require("os"), path = require("path"), { pathToFileURL } = require("url");
 const L = require("../e2e/lib.js"), api = require("./api.js");
-const shots = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), "off-")), PW = "ab12";
+const shots = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), "off-")), PW = "ab12cd";
 let bad = 0; const ok = (c, t) => { console.log((c ? "✓ " : "✗ ") + t); if (!c) bad++; };
 const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; });
 // the settings page is drawn again when the server's read arrives: the press is made in the page itself

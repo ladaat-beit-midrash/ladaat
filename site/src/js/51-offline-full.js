@@ -65,7 +65,7 @@
       busy = false;
     }
     async function download(dir) {
-      if (p1.value.length < 4) return say("צריך לפחות 4 תווים.");
+      if (p1.value.length < 6) return say("צריך לפחות 6 תווים.");
       if (p1.value !== p2.value) return say("שתי הסיסמאות אינן זהות.");
       var folder = dir ? await window.showDirectoryPicker({ mode: "readwrite" }) : null;
       say("מכין את הקבצים…");
@@ -114,8 +114,8 @@
     }
     if (kind === "get") box.append(h("h3", null, "בית המדרש בלי אינטרנט"),
       h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. בלי קבצים מצורפים." }),
-      h("label", { for: "off-p1" }, "סיסמה (4 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
-      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. ארבע ספרות בלבד נפרצות בקלות: עדיף לערב אותיות, או להאריך." }), msg, done,
+      h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
+      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות וספרות, או להאריך." }), msg, done,
       h("div", { class: "row" }, window.showDirectoryPicker ? h("button", { class: "btn", type: "button", id: "off-dir", onclick: function () { run(function () { return download(true); }); } }, "לשמור על דיסק און קי") : null,
         h("button", { class: window.showDirectoryPicker ? "btn quiet" : "btn", type: "button", id: "off-get", onclick: function () { run(function () { return download(false); }); } }, "להוריד למחשב"), shut));
     else box.append(h("h3", null, "לסנכרן קובץ עדכון"),
