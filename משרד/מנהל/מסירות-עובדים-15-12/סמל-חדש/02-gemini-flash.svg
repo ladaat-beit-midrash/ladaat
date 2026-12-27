@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#14263b"/>
+  <!-- קשת השער המשולבת עם מתווה ה-ל׳ -->
+  <path d="M20 46V18C20 13 24 13 29 13H33C42 13 46 20 46 30V46" stroke="#c9a35c" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <!-- ספר / בסיס השער -->
+  <path d="M18 42L32 47L46 42" stroke="#c9a35c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- אור הדעת במרכז השער -->
+  <circle cx="32" cy="27" r="4" fill="#f4f1ea"/>
+</svg>
