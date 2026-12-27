@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; manifest-src 'self'; img-src 'self'; worker-src 'self'">
 <title>לדעת · בלי אינטרנט</title>
 <style>
 :root{--bg:#f3f6f5;--surface:#fff;--sunk:#e9efed;--line:#d8e0de;--ink:#14202b;--muted:#55636d;--accent:#23405e;--soft:#e7edf3;--gilt:#a3814c;--head:#1d2f43;--danger:#a3271f;
@@ -66,16 +66,46 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
   function show() { var args = arguments; Array.from(document.body.children).forEach(function (c) { if (c.tagName !== "SCRIPT") c.remove(); }); document.body.append.apply(document.body, args); }
   var when = function (ms) { return new Date(ms).toLocaleString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
 
+  // ---------- installed as an app with its own icon (from the site's address only; a copy opened from the disk needs none) ----------
+  var web = /^https?:$/.test(location.protocol), installEvt = null, lastHandle = null;
+  if (web) {
+    document.head.append(h("link", { rel: "manifest", href: "offline.webmanifest" }), h("link", { rel: "icon", href: "icon-192.png" }));
+    if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(function () {});
+    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; var b = document.getElementById("install"); if (b) b.hidden = false; });
+    window.addEventListener("appinstalled", function () { installEvt = null; var b = document.getElementById("install"); if (b) b.hidden = true; });
+  }
+  // the browser remembers which file was opened last (the handle only, never its content or the password)
+  function handles(mode, fn) {
+    return new Promise(function (ok, no) {
+      var r = indexedDB.open("ladaat-offline-app", 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore("h"); };
+      r.onerror = function () { no(r.error); };
+      r.onsuccess = function () { var tx = r.result.transaction("h", mode), q = fn(tx.objectStore("h")); tx.oncomplete = function () { r.result.close(); ok(q.result); }; tx.onerror = function () { no(tx.error); }; };
+    });
+  }
+  async function openLast() {
+    try {
+      if ((await lastHandle.queryPermission({ mode: "readwrite" })) !== "granted" && (await lastHandle.requestPermission({ mode: "readwrite" })) !== "granted") return;
+      handle = lastHandle; ask(await (await handle.getFile()).text());
+    } catch (e) { gate("לא מצאתי את הקובץ. בדוק שהדיסק מחובר, או בחר אותו מחדש."); }
+  }
+
   // ---------- opening ----------
   function gate(msg) {
     show(h("div", { class: "gate" }, h("h1", null, "לדעת בלי אינטרנט"),
       h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + "), מהדיסק או מהמחשב."),
-      h("button", { type: "button", id: "pick", onclick: pickFile }, "לבחור קובץ עדכון"),
+      h("button", { type: "button", id: "pick", onclick: pickFile }, "לבחור קובץ עדכון"), " ",
+      lastHandle ? h("button", { type: "button", class: "quiet", onclick: openLast }, "הקובץ האחרון") : null,
+      web ? h("p", null, h("button", { type: "button", class: "quiet", id: "install", hidden: !installEvt, onclick: function () { var e = installEvt; installEvt = null; this.hidden = true; if (e) e.prompt(); } }, "להתקין במחשב, עם סמל")) : null,
       h("p", { class: "err" }, msg || "")));
   }
   async function pickFile() {
     if (window.showOpenFilePicker) {
-      try { handle = (await showOpenFilePicker({ types: PICK }))[0]; ask(await (await handle.getFile()).text()); return; }
+      try {
+        handle = (await showOpenFilePicker({ types: PICK }))[0];
+        handles("readwrite", function (s) { return s.put(handle, "last"); }).catch(function () {});
+        ask(await (await handle.getFile()).text()); return;
+      }
       catch (e) { if (e.name === "AbortError") return; handle = null; }
     }
     var i = h("input", { type: "file", accept: ".ladaat" });
@@ -223,6 +253,7 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
   }
   window.addEventListener("beforeunload", function (e) { if (dirty && D && (D.outbox.length || Object.keys(D.local).length)) { e.preventDefault(); e.returnValue = ""; } });
   gate();
+  if (window.showOpenFilePicker) handles("readonly", function (s) { return s.get("last"); }).then(function (x) { if (x && x.queryPermission && !D) { lastHandle = x; if (document.getElementById("pick")) gate(); } }).catch(function () {});
 })();
 </script>
 </body>
