@@ -12,6 +12,22 @@
     }));
   }
   function offSpaces() { return state.spaces.filter(function (s) { return canSee(s) && !isAiChat(s); }).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
+  // the one-time window: not to who already downloaded, not to "צפייה בלבד", not in a member's first two days, not on a phone
+  function offFullDue() {
+    if (!LIVE || DEMO_SITE || !window.LADAAT_DB.offlineExport || (window.LADAAT_DB.offline && window.LADAAT_DB.offline()) || phoneNow() || isReadOnly()) return false;
+    var p = prefsOf(state.me);
+    return !p.offlineFullSeen && !p.offlineFullGot && Date.now() - (me().joined || 0) >= 2 * DAY;
+  }
+  function offFullModal() {
+    return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בית המדרש בלי אינטרנט" },
+      h("h3", { text: "בית המדרש, גם בלי אינטרנט" }),
+      h("p", { class: "legend", text: "מעכשיו אפשר לקחת את בית המדרש על דיסק און קי: לקרוא ולכתוב בבית, בלי רשת. כשמתחברים שוב, מה שכתבת נשלח ומה שהתחדש מגיע." }),
+      h("p", { class: "legend", text: "אפשר להוריד בכל עת גם מההגדרות האישיות, תחת ״מתקדם״." }),
+      h("div", { class: "row end" },
+        h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "תודה, אין לי צורך"),
+        h("span", { class: "spacer" }),
+        h("button", { class: "btn", type: "button", onclick: function () { closeModal(); offDialog("get"); } }, "להוריד עכשיו")));
+  }
   function offFullRow() {
     if (!LIVE || !window.LADAAT_DB.offlineExport) return null;
     return h("div", { class: "row", style: "padding:0 16px 12px;gap:10px;flex-wrap:wrap" },
@@ -59,6 +75,7 @@
         for (var x of [[F.APP, app], [F.NAME, text]]) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
       }
       say("");
+      prefsOf(state.me).offlineFullGot = true; save();
       done.append(h("p", { class: "done", text: (folder ? "שני הקבצים נשמרו. " : "") + data.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
       if (!folder) done.append(h("div", { class: "row" },
         h("button", { class: "btn", type: "button", id: "off-dl-app", onclick: function () { offSaveAs(F.APP, app, "text/html"); } }, "להוריד את האפליקציה"),

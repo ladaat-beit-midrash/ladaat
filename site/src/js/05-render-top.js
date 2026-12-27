@@ -120,6 +120,8 @@
     // demo site, not while offline, not in a browser where the way was already chosen (by this line or in the settings)
     if (LIVE && !DEMO_SITE && state.me && !ui.modal && ui.tour == null && !writing && window.LADAAT_DB.offlineMode && !(window.LADAAT_DB.offline && window.LADAAT_DB.offline())
       && !sharedAsked() && !document.getElementById("shared-ask") && sharedSlot()) { calmTake(); sharedAsk(); }
+    // "בית המדרש בלי אינטרנט" (Moshe 27.12.2026): the news of the offline app, once per member (prefs.offlineFullSeen)
+    if (!ui.modal && ui.tour == null && !writing && calmSlot() && offFullDue()) { calmTake(); prefsOf(state.me).offlineFullSeen = Date.now(); save(); ui.modal = { kind: "offlineFull" }; }
     // a member who has written 50 messages is offered a personal signature, once (afterwards it lives in the personal settings)
     if (!ui.modal && ui.tour == null && !DEMO_SITE && !writing && calmSlot()) { var pf = prefsOf(state.me); if (!pf.sigAsked && !pf.sig && myPostCount() >= SIG_MIN) { calmTake(); pf.sigAsked = true; save(); ui.modal = { kind: "sig" }; } }
     // a one-time offer to bring back a mail the member switched off (prefs.mailAsk, see 11-home-glance); the visit's one window, never over writing
