@@ -27,6 +27,7 @@ css/23-share-offer.css
 css/24-read-only.css
 css/25-hidden-members.css
 css/26-beirurim.css
+css/27-offline-full.css
 shell/body.html
 js/01-core-switches.js
 js/02-sample-data.js
@@ -80,5 +81,6 @@ js/47-read-only.js
 js/48-hidden-members.js
 js/49-login-email.js
 js/50-beirurim.js
+js/51-offline-full.js
 js/35-top-bar-boot.js
 shell/end.html

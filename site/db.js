@@ -3028,7 +3028,63 @@
     vaultWaiters.splice(0).forEach(function (f) { f(); });
     try { await Promise.race([sb.auth.signOut({ scope: "local" }), new Promise(function (ok) { setTimeout(ok, 3000); })]); } catch (e) {}
   }
-  window.LADAAT_DB = { corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  // ---------- אופליין מלא (27.12.2026): the data of the "קובץ עדכון", and what was written in it (site/src/js/51-offline-full.js) ----------
+  // spaces: the places the page shows this member ({id, kind, title}); inside them, only what the database's rules give. No email,
+  // no key and no sign-in are put in it. Deleted messages are left out
+  async function offlineExport(spaces, clean) {
+    var me = meNow;
+    if (!me || offlineNow || !(await signedIn(me))) throw new Error("offline");
+    var ids = {}; spaces.forEach(function (s) { ids[spaceDbId(s.id)] = true; });
+    var posts = await keysetAll(function () { return sb.from("posts").select("*"); }, ["created_at", "id"]);
+    var threads = await keysetAll(function () { return sb.from("threads").select("*"); }, ["id"]);
+    var reads = await keysetAll(function () { return sb.from("reads").select("*").eq("member_id", me); }, KEYS.reads);
+    var profiles = await readProfiles(), users = {}, marks = {};
+    profiles.forEach(function (p) { users[p.id] = p.name; });
+    reads.forEach(function (r) { marks[r.key] = T(r.read_at); });
+    if (meNow !== me) throw new Error("offline");
+    return { v: 1, me: me, meName: users[me] || "", at: Date.now(), site: location.origin + location.pathname, users: users, reads: marks, local: {}, outbox: [],
+      spaces: spaces.map(function (s) { return { id: spaceDbId(s.id), kind: s.kind, title: s.title }; }),
+      threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at) }; }),
+      posts: posts.filter(function (p) { return ids[p.space_id] && !p.deleted; }).map(function (p) {
+        return { id: p.id, space: p.space_id, thread: p.thread_id || null, author: p.author, ai: p.by_ai || undefined, text: clean ? clean(p.text || "") : p.text || "",
+          ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: p.files && p.files.length || undefined };
+      }) };
+  }
+  async function offlineHave(table, ids) {
+    var have = {};
+    for (var i = 0; i < ids.length; i += 100) (await one(sb.from(table).select("id").in("id", ids.slice(i, i + 100)))).forEach(function (r) { have[r.id] = true; });
+    return have;
+  }
+  // what waits in the file goes through the site's own save queue, as the signed-in member. Every message has its fixed id from the
+  // moment it was written: one the database already holds is not sent again, and a plain reply is an insert, never written over
+  async function offlineSend(file) {
+    var me = meNow;
+    if (!file || file.me !== me) throw new Error("other-member");
+    if (offlineNow || !(await signedIn(me))) throw new Error("offline");
+    var box = (file.outbox || []).filter(function (o) { return o && o.id && o.space && typeof o.text === "string"; }).sort(function (a, b) { return a.ts - b.ts; });
+    var ids = box.map(function (o) { return o.id; }), had = await offlineHave("posts", ids);
+    var haveT = await offlineHave("threads", box.filter(function (o) { return o.title && o.thread; }).map(function (o) { return o.thread; }));
+    box.forEach(function (o) {
+      if (had[o.id]) return;
+      var fresh = o.title && o.thread && !haveT[o.thread];
+      if (fresh) enqueue("threads|" + o.thread, "threads", o.thread, { id: o.thread, space_id: o.space, kind: "thread", title: String(o.title).slice(0, 150), author: me, tags: [], created_at: ISO(o.ts) }, "upsert");
+      enqueue("posts|" + o.id, "posts", o.id, { id: o.id, space_id: o.space, thread_id: o.thread || null, author: me, by_ai: false, text: o.text, reply_to: o.replyTo || null, created_at: ISO(o.ts) }, fresh ? "upsert" : "insertOnly");
+    });
+    // "לא נקרא": what was read in the file, only forward
+    var now = {};
+    (await keysetAll(function () { return sb.from("reads").select("*").eq("member_id", me); }, KEYS.reads)).forEach(function (r) { now[r.key] = T(r.read_at); });
+    Object.keys(file.local || {}).forEach(function (k) {
+      var ms = +file.local[k];
+      if (/^[ts]:/.test(k) && ms > (now[k] || 0)) enqueue("reads|" + me + "|" + k, "reads", me + "|" + k, { member_id: me, key: k, read_at: ISO(Math.min(ms, Date.now())) }, "upsert");
+    });
+    announce();
+    await flushQueue();
+    var there = await offlineHave("posts", ids), left = box.filter(function (o) { return !there[o.id]; });
+    if (onLive) onLive(true);
+    return { sent: box.filter(function (o) { return there[o.id] && !had[o.id]; }).length, left: left };
+  }
+
+  window.LADAAT_DB = { offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
