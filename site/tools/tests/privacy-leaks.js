@@ -287,7 +287,7 @@ async function beirurim() {
 }
 
 // ---------- 1c2. the line of a discussion in "בית המדרש" (update-294; Moshe 27.12.2026) ----------
-// gist_claim (what goes to the model) takes only discussions of an open forum; a kept line is read only by who reads the discussion;
+// gist_claim (what goes to the model) never takes married-only places or closed tags; a kept line is read only by who reads the discussion;
 // a visitor reads nothing. All inside a transaction that is rolled back
 async function gists() {
   const P = {}; for (const r of ["admin", "married", "single"]) P[r] = (await L.session(r)).id;
@@ -297,21 +297,15 @@ async function gists() {
   const ins = Object.values(C).map(([n, sp, tags]) =>
     `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(n)}', '${sp}', 'thread', 'שורה ${n}', '${P.married}', '${tags}'); ` +
     `insert into posts (space_id, thread_id, author, text) select '${sp}', '${ID(n)}', '${P.married}', 'הודעה ' || g from generate_series(1, 3) g;`).join(" ");
-  // the closed forum: nothing of it is sent before a member of it approves; after that it is, and still only its members read the line
-  const body = "do $$ declare a jsonb; a2 jsonb; b jsonb; ti int; an text; nm text := 'set'; begin " + ins + " " +
-    `delete from space_gist_consent where space_id in ('${F.forum}', '${F.marriedSpace}', '${F.circle}'); ` +
+  // a closed forum and a group are sent too (Moshe 27.12.2026), still only their readers get the line and the title; married-only never
+  const body = "do $$ declare a jsonb; b jsonb; ti int; an text; begin " + ins + " " +
     `a := (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(public.gist_claim(8)) x where (x->>'id')::uuid in (${ids})); ` +
-    `insert into space_members (space_id, member_id) values ('${F.forum}', '${P.married}') on conflict do nothing; ` +
-    `insert into space_gist_consent (space_id, member_id) values ('${F.forum}', '${P.married}'), ('${F.marriedSpace}', '${P.married}') on conflict do nothing; ` +
-    `delete from thread_gist where thread_id in (${ids}); ` +
-    `a2 := (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(public.gist_claim(8)) x where (x->>'id')::uuid in (${ids})); ` +
     `insert into thread_gist (thread_id, line) select id, 'PRIVLEAK-GIST' from threads where id in (${ids}) on conflict (thread_id) do update set line = excluded.line; ` +
     `perform set_config('request.jwt.claims', '{"sub":"${P.single}","role":"authenticated"}', true); set local role authenticated; ` +
     `b := (select coalesce(jsonb_agg(thread_id::text), '[]') from thread_gist where thread_id in (${ids})); ` +
-    `ti := (select count(*) from threads where id = '${ID(C.closedForum[0])}'); ` +
-    `begin perform public.gist_consent_set('${F.forum}', true); exception when insufficient_privilege then nm := 'denied'; end; reset role; ` +
+    `ti := (select count(*) from threads where id = '${ID(C.closedForum[0])}'); reset role; ` +
     "begin set local role anon; perform 1 from thread_gist limit 1; an := 'read'; exception when insufficient_privilege then an := 'denied'; end; reset role; " +
-    "raise exception 'RESULT=%', jsonb_build_object('claimed', a, 'approved', a2, 'single', b, 'title', ti, 'set', nm, 'anon', an); end $$;";
+    "raise exception 'RESULT=%', jsonb_build_object('claimed', a, 'single', b, 'title', ti, 'anon', an); end $$;";
   let got;
   try { await sql(STAGING, body); leak("staging", "שורת הסיכום", "העסקה נשמרה?!"); return 0; }
   catch (e) {
@@ -322,13 +316,11 @@ async function gists() {
   for (const [k, [n]] of Object.entries(C)) {
     const claimed = got.claimed.includes(ID(n)), seen = got.single.includes(ID(n));
     if (k === "open" && (!claimed || !seen)) leak("staging", "שורת הסיכום · ביקורת", "הדיון הפתוח לא נבחר או לא נקרא. הבדיקה עיוורת");
-    if (k !== "open" && claimed) leak("single", "שורת הסיכום · מודל", k + ": דיון ממקום סגור נשלח לסיכום");
+    if (k === "closedForum" && !claimed) leak("staging", "שורת הסיכום · ביקורת", "פורום סגור לא נבחר. הבדיקה עיוורת");
+    if (["married", "closedTag", "marriedSpace"].includes(k) && claimed) leak("single", "שורת הסיכום · מודל", k + ": נשלח לסיכום");
     if (["married", "closedForum", "marriedSpace", "circle"].includes(k) && seen) leak("single", "שורת הסיכום · קריאה", k + ": שורה של מקום סגור נקראה לחבר שאינו בו");
   }
-  if (!got.approved.includes(ID(C.closedForum[0]))) leak("staging", "שורת הסיכום · ביקורת", "פורום סגור שאושר לא נבחר. הבדיקה עיוורת");
-  for (const k of ["married", "closedTag", "marriedSpace", "circle"]) if (got.approved.includes(ID(C[k][0]))) leak("single", "שורת הסיכום · מודל", k + ": נשלח לסיכום");
   if (got.title !== 0) leak("single", "שורת הסיכום · כותרת", "מי שאינו בפורום הסגור קורא את כותרת הדיון");
-  if (got.set !== "denied") leak("single", "שורת הסיכום · אישור", "מי שאינו בפורום אישר בשמו");
   if (got.anon !== "denied") leak("visitor", "שורת הסיכום", "אורח קורא מהטבלה");
   return Object.keys(C).length;
 }
@@ -921,7 +913,7 @@ async function pages() {
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
-  if (!QUICK) console.log("  שורת הסיכום לדיון (update-294), רק מדיון פתוח: " + (await gists()) + " מקרים");
+  if (!QUICK) console.log("  שורת הסיכום לדיון (update-294), לא לנשואים, ונקראת רק למי שרואה: " + (await gists()) + " מקרים");
   if (!QUICK) console.log("  ספריית בירורים (update-289), הצעה ומדף רק מדיון פתוח: " + (await beirurim()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");
