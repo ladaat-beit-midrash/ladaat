@@ -91,7 +91,9 @@ module.exports = function (root) {
       /var doc = new DOMParser\(\)\.parseFromString\("<div>" \+ html \+ "<\/div>", "text\/html"\), root = doc\.body\.firstChild, out = document\.createElement\("div"\);/,
       // the floating chat (6356de8, 8d6d93b): outerHTML is only READ, as a signature to tell an unchanged bubble or bar from a changed one;
       // nothing is ever written back as HTML; reviewed by the manager 18.11.2026
-      /head\.__sig = head\.outerHTML; head\.__s = s; fab\.__sig = fab\.outerHTML;/, /el\.__sig = el\.outerHTML/, /var k = c\.outerHTML; \(byHtml\[k\]/, /var same = byHtml\[c\.outerHTML\]/];   // the last: a picked member's tag, a span made with textContent (reviewed)
+      /head\.__sig = head\.outerHTML; head\.__s = s; fab\.__sig = fab\.outerHTML;/, /el\.__sig = el\.outerHTML/, /var k = c\.outerHTML; \(byHtml\[k\]/, /var same = byHtml\[c\.outerHTML\]/,
+      // offline export (51-offline-full.js): outerHTML of the site's own icons (fixed names, built with createElement) is only READ into the export; no member text; reviewed by the manager 27.12.2026
+      /data\.look\.icons\[n\] = icon\(n\)\.outerHTML;/];   // the last: a picked member's tag, a span made with textContent (reviewed)
     const re = /\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write|srcdoc|insertHTML|createContextualFragment|new DOMParser|\bnew Function\b|\beval\(/g;
     const hits = [];
     for (const [s, name] of [[kikar, "kikar.html"], [dbjs, "site/db.js"]]) for (const m of s.matchAll(re)) {
