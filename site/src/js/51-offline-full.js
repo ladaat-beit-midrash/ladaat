@@ -13,7 +13,7 @@
   }
   function offSpaces() { return state.spaces.filter(canSee).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: isAiChat(s) ? "עוזר AI" : spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
   async function offData() {
-    return { v: 2, me: state.me, at: Date.now(), copy: await window.LADAAT_DB.offlineCopy(), queue: [] };
+    return { v: 2, me: state.me, at: Date.now(), copy: await window.LADAAT_DB.offlineData(), queue: [] };
   }
   async function offDataOld() {
     var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow), a = state.spaces.find(isAiChat);
