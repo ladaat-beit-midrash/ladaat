@@ -796,6 +796,8 @@
       s.classList.toggle("open", open);
       this.setAttribute("aria-expanded", open ? "true" : "false"); this.title = open ? "הסתרה חוזרת" : "תוכן מוסתר. לחיצה חושפת";
       this.replaceChild(icon(open ? "eyeOff" : "eye"), this.firstChild);
+      // the margin notes on words inside it appear or hide with it (contact f3549dc5)
+      if (document.querySelector(".mn-col.on")) window.dispatchEvent(new Event("resize"));
     };
     spBtn.addEventListener("click", flip); spBtn.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); flip.call(this, ev); } });
     // the hidden words stand in their place, lightly blurred, and a click on them reveals them (Moshe 29.11.2026, "ספוילר קריא, בטשטוש

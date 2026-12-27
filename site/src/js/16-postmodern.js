@@ -321,6 +321,10 @@
       // sentence that was written later stood below the other one, far from its words); one whose words are not found goes last
       var groups = [].slice.call(col.querySelectorAll(":scope > .mn-group")).map(function (g) {
         var r = mnFind(body, g.getAttribute("data-q")), rects = r ? r.getClientRects() : [];
+        // a note on words inside a closed spoiler waits until the spoiler is opened (Moshe 27.12.2026, contact f3549dc5)
+        var pe = r && (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement), shut = !!(pe && pe.closest(".spoiler:not(.open)"));
+        g.classList.toggle("mn-shut", shut);
+        if (shut) { r = null; rects = []; }
         return { g: g, r: r, rects: rects, y: rects.length ? rects[0].top : Infinity, x: rects.length ? rects[0].right : 0 };
       }).sort(function (a, b) { return a.y - b.y || b.x - a.x; });
       // only when the order really changed, and the box being written in keeps the cursor: moving a node takes the focus out of it
@@ -333,6 +337,7 @@
     }
       groups.forEach(function (o) {
         var g = o.g, r = o.r, rects = o.rects;
+        if (g.classList.contains("mn-shut")) return;
         var want = rects.length ? rects[0].top - hr.top - 6 : Math.max(0, last + 16);
         var top = Math.max(want, last + 16);
         g.style.top = top + "px";

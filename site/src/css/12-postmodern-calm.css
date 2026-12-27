@@ -830,3 +830,11 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 #side .topics-words { display: flex; gap: 14px; padding: 0 44px 6px 0; font-size: .8rem; }
 #side .topics-word { background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0 0 1px; color: var(--muted); font: inherit; cursor: pointer; }
 #side .topics-word:hover, #side .topics-word:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+/* a note on words inside a closed spoiler stays hidden until it is opened (Moshe 27.12.2026) */
+.mn-group.mn-shut { display: none !important; }
+/* margin notes: the replies of one note close together, and the room goes between one note and the next (Yossi 25.12.2026, contact fbb7f55a) */
+.mn-replies { gap: 1px; margin-top: 4px; }
+.mn-reply .mn-acts { margin-top: 0; }
+.mn-reply .mn-text { line-height: 1.45; }
+.mn-note { padding-bottom: 12px; }
+.mn-note + .mn-note { padding-top: 12px; }
