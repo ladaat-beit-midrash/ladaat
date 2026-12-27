@@ -1409,7 +1409,7 @@
       return db.client.from("thread_gist").select("thread_id, line").not("line", "is", null).order("at", { ascending: false }).limit(1000).then(function (r) {
         var changed = false;
         (r.data || []).forEach(function (x) { if (gists.line[x.thread_id] !== x.line) { gists.line[x.thread_id] = x.line; changed = true; } });
-        if (changed) forumListCame(sid, 0);
+        if (changed) forumListCame(ui.space, 0);   // the list the member stands on now
       });
     };
     read().then(function () {
@@ -1444,34 +1444,6 @@
         h("span", { class: "gr-who", text: who }),
         h("span", { class: "gr-when", text: ago(lastP ? lastP.ts : t.ts) }),
         n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null)));
-  }
-  // in a closed forum or a group nothing is sent to the model until one of its members approves (as update-291 in a private chat; the site
-  // promises "תוכן ממרחב פרטי נשלח רק באישורך"). One quiet line above the list
-  var gistOk = {};
-  function gistConsent(s) {
-    var db = LIVE && window.LADAAT_DB;
-    if (!db || !db.client || (s.public && !s.circle)) return null;
-    var st = gistOk[s.id];
-    if (!st) {
-      st = gistOk[s.id] = {};
-      db.client.rpc("gist_consent_state", { p_space: db.spaceId(s.id) }).then(function (r) { if (r.data) { st.data = r.data; forumListCame(s.id, 0); } }, function () {});
-    }
-    var d = st.data;
-    if (!d || !d.can || (d.active && !d.mine)) return null;
-    function set(on) {
-      db.client.rpc("gist_consent_set", { p_space: db.spaceId(s.id), p_on: on }).then(function (r) {
-        if (r.error || !r.data) { toast("לא נשמר. נסה שוב בעוד רגע."); return; }
-        st.data = r.data; st.open = false;
-        if (!on) gists.line = {};
-        gists.at = null; gists.asked = false; forumListCame(s.id, 0);
-      });
-    }
-    var act = function (text, fn) { return h("button", { class: "act", type: "button", onclick: fn }, text); };
-    if (d.mine) return h("p", { class: "gist-consent" }, "שורות הסיכום כאן נכתבות בידי עוזר AI, באישורך. ", act("להפסיק", function () { set(false); }));
-    if (!st.open) return h("p", { class: "gist-consent" }, act("שורת סיכום לכל דיון בפורום הזה", function () { st.open = true; forumListCame(s.id, 0); }));
-    return h("p", { class: "gist-consent" }, "עוזר AI יכתוב שורה לכל דיון כאן. ההודעות, בלי שמות, יישלחו ל-Google, שבשירות החינמי רשאית להשתמש בטקסט. ",
-      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { set(true); } }, "אישור"), " ",
-      act("לא עכשיו", function () { st.open = false; forumListCame(s.id, 0); }));
   }
   function renderThreadList(s) {
     loadGists(s.id);
@@ -1544,7 +1516,6 @@
         rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       drawer,
-      tab === "insp" ? null : gistConsent(s),
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },

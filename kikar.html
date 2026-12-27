@@ -4956,7 +4956,6 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
 .gr-ai { margin-inline-end: 7px; font-size: .72rem; color: var(--muted); }
 .gr-side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .84rem; color: var(--muted); }
-.gist-consent { margin: 0; padding: 0 18px; font-size: .86rem; color: var(--muted); line-height: 1.8; }
 /* a message that was written without a connection (update-295) */
 .written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
@@ -11509,7 +11508,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           h("li", { text: "פותחים את העוזר בכפתור ״✦ עוזר AI״ שבראש הפורום או השיחה, ובוחרים ״שאלה״ או ״סיכום״." }),
           free.length ? h("li", { text: "המשימות הקצרות חינמיות, עד " + memberCap() + " פניות ביום לכל חבר. עם מפתח AI אישי, בלי המגבלה הזו." }) : null,
           h("li", { text: "המשימות המעמיקות משולמות בקרדיטים, במחיר עלות. קונים אותם ב״קרדיטים ל-AI״ שבסרגל הצד." }),
-          h("li", { text: "תוכן פרטי לא יוצא בלי אישור שלך, ושמות החברים מוחלפים בכינויים." })),
+          h("li", { text: "תוכן פרטי לא יוצא בלי אישור שלך, חוץ מהדיונים בפורום פרטי לצורך שורת הסיכום. שמות החברים מוחלפים בכינויים." })),
         h("div", { class: "row" },
           h("button", { class: "btn sm", type: "button", onclick: function () { openModal({ kind: "credits" }); } }, "לקרדיטים שלי"),
           h("button", { class: "btn quiet sm", type: "button", onclick: openAiTour }, "הסיור: קרדיטים ו-AI"))),
@@ -14601,7 +14600,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       return db.client.from("thread_gist").select("thread_id, line").not("line", "is", null).order("at", { ascending: false }).limit(1000).then(function (r) {
         var changed = false;
         (r.data || []).forEach(function (x) { if (gists.line[x.thread_id] !== x.line) { gists.line[x.thread_id] = x.line; changed = true; } });
-        if (changed) forumListCame(sid, 0);
+        if (changed) forumListCame(ui.space, 0);   // the list the member stands on now
       });
     };
     read().then(function () {
@@ -14636,34 +14635,6 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         h("span", { class: "gr-who", text: who }),
         h("span", { class: "gr-when", text: ago(lastP ? lastP.ts : t.ts) }),
         n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null)));
-  }
-  // in a closed forum or a group nothing is sent to the model until one of its members approves (as update-291 in a private chat; the site
-  // promises "תוכן ממרחב פרטי נשלח רק באישורך"). One quiet line above the list
-  var gistOk = {};
-  function gistConsent(s) {
-    var db = LIVE && window.LADAAT_DB;
-    if (!db || !db.client || (s.public && !s.circle)) return null;
-    var st = gistOk[s.id];
-    if (!st) {
-      st = gistOk[s.id] = {};
-      db.client.rpc("gist_consent_state", { p_space: db.spaceId(s.id) }).then(function (r) { if (r.data) { st.data = r.data; forumListCame(s.id, 0); } }, function () {});
-    }
-    var d = st.data;
-    if (!d || !d.can || (d.active && !d.mine)) return null;
-    function set(on) {
-      db.client.rpc("gist_consent_set", { p_space: db.spaceId(s.id), p_on: on }).then(function (r) {
-        if (r.error || !r.data) { toast("לא נשמר. נסה שוב בעוד רגע."); return; }
-        st.data = r.data; st.open = false;
-        if (!on) gists.line = {};
-        gists.at = null; gists.asked = false; forumListCame(s.id, 0);
-      });
-    }
-    var act = function (text, fn) { return h("button", { class: "act", type: "button", onclick: fn }, text); };
-    if (d.mine) return h("p", { class: "gist-consent" }, "שורות הסיכום כאן נכתבות בידי עוזר AI, באישורך. ", act("להפסיק", function () { set(false); }));
-    if (!st.open) return h("p", { class: "gist-consent" }, act("שורת סיכום לכל דיון בפורום הזה", function () { st.open = true; forumListCame(s.id, 0); }));
-    return h("p", { class: "gist-consent" }, "עוזר AI יכתוב שורה לכל דיון כאן. ההודעות, בלי שמות, יישלחו ל-Google, שבשירות החינמי רשאית להשתמש בטקסט. ",
-      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { set(true); } }, "אישור"), " ",
-      act("לא עכשיו", function () { st.open = false; forumListCame(s.id, 0); }));
   }
   function renderThreadList(s) {
     loadGists(s.id);
@@ -14736,7 +14707,6 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       drawer,
-      tab === "insp" ? null : gistConsent(s),
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
@@ -19284,7 +19254,7 @@ function renderThreadBody(s, t) {
         h("p", { text: "לכל שאלה אפשר לבחור. חינם: תשובה קצרה ופשוטה יותר, בתוך המכסה היומית. בקרדיטים: תשובה מעמיקה יותר." }),
         h("p", { text: "הבחירה נשמרת אצלך, ואפשר להחליף אותה בכל רגע: מתחת לתיבת השאלה בחלונית העוזר, ופה." }),
         engineRow(),
-        h("p", { class: "legend", text: "בשירות החינמי, Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. תוכן ממרחב פרטי נשלח רק באישורך, ובכל פעם החלון אומר לאן הוא נשלח." })]; } },
+        h("p", { class: "legend", text: "בשירות החינמי, Google רשאית להשתמש בטקסט לשיפור המוצרים שלה. תוכן ממרחב פרטי נשלח רק באישורך, ובכל פעם החלון אומר לאן הוא נשלח. חוץ משורת הסיכום של דיון: היא נכתבת ב-Google גם בפורום פרטי, בלי שמות." })]; } },
       { t: "קונים, ורואים את היתרה", body: function () { return [
         h("p", { text: "היתרה מופיעה בראש חלונית העוזר ובדף הקרדיטים. שם בוחרים חבילה, או כותבים סכום משלך, ורואים את הסכום המדויק לתשלום לפני שמשלמים." }),
         h("p", { text: "הקרדיטים נוספים ליתרה כשהתשלום מאושר. ״סכום אחר״ הוא רק עוד דרך לבחור סכום." })]; } }
@@ -27276,7 +27246,7 @@ function renderThreadBody(s, t) {
   function officeHealthFetch(c) {
     Promise.all([
       c.from("settings").select("value").eq("key", "office_health").maybeSingle(),
-      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%")
+      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%").not("message", "like", "[sign-in]%").not("message", "like", "[live connection] reading every%")
     ]).then(function (r) {
       OFFICE.health = { daily: r[0].error ? null : (r[0].data && r[0].data.value) || null, errors: r[1].error ? null : r[1].count || 0 };
       var el = document.querySelector(".ofm-health"); if (el) el.replaceWith(officeHealthLine());
@@ -27285,7 +27255,11 @@ function renderThreadBody(s, t) {
   function officeHealthLine() {
     var hl = OFFICE.health;
     if (!hl) return h("div", { class: "ofm-health" }, h("b", { style: "background:" + OFFICE_ST.off[1] }), h("span", { text: "בודק את מצב האתר…" }));
-    var d = hl.daily, fresh = !!(d && d.at && Date.now() - new Date(d.at).getTime() < 36 * 3600000);
+    // since the work moved to the cloud (16.12.2026) no computer writes d.at every day: the night's tests, written from GitHub every night,
+    // count as the check too (Moshe 27.12.2026: "לא נבדקו מאז 14.12" while they ran each night). A sign-in is not an error.
+    var d = hl.daily, dAt = d ? Math.max(d.at ? new Date(d.at).getTime() : 0, d.nightly && d.nightly.at ? new Date(d.nightly.at).getTime() : 0) : 0;
+    if (d && dAt) d = Object.assign({}, d, { at: new Date(dAt).toISOString() });
+    var fresh = !!(d && d.at && Date.now() - new Date(d.at).getTime() < 36 * 3600000);
     var stops = fresh && d.deploys ? d.deploys.stops || 0 : 0, night = fresh && d.nightly && d.nightly.ok === false;
     var parts = [];
     if (hl.errors) parts.push(hl.errors === 1 ? "שגיאה אחת בדפים של חברים" : hl.errors + " שגיאות בדפים של חברים");
@@ -28683,7 +28657,7 @@ function renderThreadBody(s, t) {
       h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. קבצים מצורפים (עד 5 מגה לקובץ) נשמרים בקובץ שלישי, לצד השניים." }),
       h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
       h("p", { class: "sub" }, h("a", { href: "offline-app", target: "_blank", rel: "noopener" }, "להתקין את האפליקציה במחשב הזה, עם סמל"), ". נפתחת אחר כך גם בלי רשת. במחשב בלי אינטרנט בכלל מעתיקים אליו את הקובץ."),
-      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות ומספרים." }), msg, done,
+      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות וספרות, או להאריך." }), msg, done,
       h("div", { class: "row" }, window.showDirectoryPicker ? h("button", { class: "btn", type: "button", id: "off-dir", onclick: function () { run(function () { return download(true); }); } }, "לשמור על דיסק און קי") : null,
         h("button", { class: window.showDirectoryPicker ? "btn quiet" : "btn", type: "button", id: "off-get", onclick: function () { run(function () { return download(false); }); } }, "להוריד למחשב"), shut));
     else box.append(h("h3", null, "לסנכרן קובץ עדכון"),

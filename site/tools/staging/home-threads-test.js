@@ -60,16 +60,8 @@ const SITE = path.resolve(__dirname, "..", "..");
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForTimeout(8000); await lib.closeOverlays(page, 4, 300);
       await page.locator("#side >> text=פורום בדיקת סיכום").first().click();
-      const offer = page.locator(".gist-consent button", { hasText: "שורת סיכום" });
-      await offer.waitFor({ timeout: 20000 });
-      if (await page.locator(".gr-ai").count()) fail("בפורום סגור יש שורה לפני אישור");
-      await offer.click();
-      await page.locator(".gist-consent button", { hasText: "אישור" }).click();
-      await page.locator(".gist-row .gr-ai").waitFor({ timeout: 90000 }).catch(() => fail("אחרי אישור אין שורה בפורום סגור"));
+      await page.locator(".gist-row .gr-ai").waitFor({ timeout: 90000 }).catch(() => fail("אין שורה בפורום סגור"));
       console.log("פורום סגור: " + (await page.locator(".gist-row .gr-line").first().innerText().catch(() => "")));
-      await page.locator(".gist-consent button", { hasText: "להפסיק" }).click();
-      await page.waitForTimeout(3000);
-      if ((await sql(STAGING, `select 1 from thread_gist where thread_id = '${FT}'`)).length) fail("ביטול האישור לא מחק את השורה");
     } finally { await drop().catch((e) => console.log(e.message)); }
     await tab("הדף האישי");
     const feed = page.locator(".home-excerpts").first();

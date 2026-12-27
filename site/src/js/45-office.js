@@ -88,7 +88,7 @@
   function officeHealthFetch(c) {
     Promise.all([
       c.from("settings").select("value").eq("key", "office_health").maybeSingle(),
-      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%")
+      c.from("client_errors").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 864e5).toISOString()).not("message", "like", "[info]%").not("message", "like", "[sign-in]%").not("message", "like", "[live connection] reading every%")
     ]).then(function (r) {
       OFFICE.health = { daily: r[0].error ? null : (r[0].data && r[0].data.value) || null, errors: r[1].error ? null : r[1].count || 0 };
       var el = document.querySelector(".ofm-health"); if (el) el.replaceWith(officeHealthLine());
@@ -97,7 +97,11 @@
   function officeHealthLine() {
     var hl = OFFICE.health;
     if (!hl) return h("div", { class: "ofm-health" }, h("b", { style: "background:" + OFFICE_ST.off[1] }), h("span", { text: "בודק את מצב האתר…" }));
-    var d = hl.daily, fresh = !!(d && d.at && Date.now() - new Date(d.at).getTime() < 36 * 3600000);
+    // since the work moved to the cloud (16.12.2026) no computer writes d.at every day: the night's tests, written from GitHub every night,
+    // count as the check too (Moshe 27.12.2026: "לא נבדקו מאז 14.12" while they ran each night). A sign-in is not an error.
+    var d = hl.daily, dAt = d ? Math.max(d.at ? new Date(d.at).getTime() : 0, d.nightly && d.nightly.at ? new Date(d.nightly.at).getTime() : 0) : 0;
+    if (d && dAt) d = Object.assign({}, d, { at: new Date(dAt).toISOString() });
+    var fresh = !!(d && d.at && Date.now() - new Date(d.at).getTime() < 36 * 3600000);
     var stops = fresh && d.deploys ? d.deploys.stops || 0 : 0, night = fresh && d.nightly && d.nightly.ok === false;
     var parts = [];
     if (hl.errors) parts.push(hl.errors === 1 ? "שגיאה אחת בדפים של חברים" : hl.errors + " שגיאות בדפים של חברים");

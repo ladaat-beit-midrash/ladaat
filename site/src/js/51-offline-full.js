@@ -155,7 +155,7 @@
       h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. קבצים מצורפים (עד 5 מגה לקובץ) נשמרים בקובץ שלישי, לצד השניים." }),
       h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
       h("p", { class: "sub" }, h("a", { href: "offline-app", target: "_blank", rel: "noopener" }, "להתקין את האפליקציה במחשב הזה, עם סמל"), ". נפתחת אחר כך גם בלי רשת. במחשב בלי אינטרנט בכלל מעתיקים אליו את הקובץ."),
-      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות ומספרים." }), msg, done,
+      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות וספרות, או להאריך." }), msg, done,
       h("div", { class: "row" }, window.showDirectoryPicker ? h("button", { class: "btn", type: "button", id: "off-dir", onclick: function () { run(function () { return download(true); }); } }, "לשמור על דיסק און קי") : null,
         h("button", { class: window.showDirectoryPicker ? "btn quiet" : "btn", type: "button", id: "off-get", onclick: function () { run(function () { return download(false); }); } }, "להוריד למחשב"), shut));
     else box.append(h("h3", null, "לסנכרן קובץ עדכון"),
