@@ -84,7 +84,7 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
       var r = indexedDB.open("ladaat-offline-app", 1);
       r.onupgradeneeded = function () { r.result.createObjectStore("h"); };
       r.onerror = function () { no(r.error); };
-      r.onsuccess = function () { var tx = r.result.transaction("h", mode), q = fn(tx.objectStore("h")); tx.oncomplete = function () { r.result.close(); ok(q.result); }; tx.onerror = function () { no(tx.error); }; };
+      r.onsuccess = function () { var tx = r.result.transaction("h", mode), q; try { q = fn(tx.objectStore("h")); } catch (e) { return no(e); } tx.oncomplete = function () { r.result.close(); ok(q.result); }; tx.onerror = function () { no(tx.error); }; };
     });
   }
   async function openLast() {
