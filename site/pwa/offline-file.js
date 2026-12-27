@@ -49,9 +49,13 @@ var LadaatFile = (function () {
     return out;
   }
   async function look(page) {
-    var css = /<style>([\s\S]*?)<\/style>/.exec(page)[1], found = {}, re = /url\("(media\/[^"]+)"\)/g, x;
+    // on the site the sheet is a file of its own (kikar.<fingerprint>.css); a page built in one piece holds it inside
+    var link = /href="([^"]*kikar[^"]*\.css[^"]*)"/.exec(page), css;
+    if (link) { var r = await fetch(link[1]); if (!r.ok) throw new Error("load"); css = await r.text(); }
+    else css = /<style>([\s\S]*?)<\/style>/.exec(page)[1];
+    var found = {}, re = /url\(["']?(media\/[^"')]+)["']?\)/g, x;
     while ((x = re.exec(css))) found[x[1]] = 1;
-    for (var u in found) { try { var d = await dataUrl(u); css = css.split('url("' + u + '")').join('url("' + d + '")'); } catch (e) { /* a picture missing: the colour under it stays */ } }
+    for (var u in found) { try { var d = await dataUrl(u); css = css.split('url("' + u + '")').join('url("' + d + '")').split("url(" + u + ")").join('url("' + d + '")').split("url('" + u + "')").join('url("' + d + '")'); } catch (e) { /* a picture missing: the colour under it stays */ } }
     var f = ""; try { f = await fonts(page); } catch (e) { /* no fonts: the computer's own */ }
     return f + css;
   }
