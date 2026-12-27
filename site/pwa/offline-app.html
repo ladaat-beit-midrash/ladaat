@@ -3,226 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>לדעת · בלי אינטרנט</title>
-<style>
-:root{--bg:#f3f6f5;--surface:#fff;--sunk:#e9efed;--line:#d8e0de;--ink:#14202b;--muted:#55636d;--accent:#23405e;--soft:#e7edf3;--gilt:#a3814c;--head:#1d2f43;--danger:#a3271f;
-  --fd:"Frank Ruhl Libre","David",serif;--fb:"Heebo","Segoe UI",Arial,sans-serif}
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--fb);display:flex;flex-direction:column}
-header{display:flex;gap:16px;align-items:center;padding:10px 24px;background:var(--head);color:#eef3f7;border-bottom:1px solid var(--gilt)}
-header b{font:700 1.3rem var(--fd)}
-header span{font-size:.88rem;color:#a9b8c9}
-header .grow{flex:1}
-button{font:inherit;cursor:pointer;padding:8px 18px;border:1px solid var(--accent);border-radius:8px;background:var(--accent);color:#fff}
-button.quiet{background:var(--surface);color:var(--accent)}
-input,textarea{font:inherit;width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
-.gate{margin:auto;width:min(440px,92%);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:28px 32px}
-h1,h2{font-family:var(--fd);color:var(--accent);margin:0}
-.gate h1::after{content:"";display:block;width:36px;height:1px;background:var(--gilt);margin:8px 0 14px}
-.gate input{margin:6px 0 14px}
-.err{color:var(--danger);min-height:1.5em;margin:8px 0 0}
-main{flex:1;display:flex;min-height:0}
-nav{width:320px;flex:none;overflow:auto;background:var(--surface);border-inline-end:1px solid var(--line);padding:8px 0}
-nav h3{margin:16px 20px 4px;font:700 .95rem var(--fd);color:var(--gilt)}
-nav button{display:flex;gap:8px;width:100%;text-align:start;background:none;border:0;border-radius:0;color:var(--ink);padding:6px 20px}
-nav button span{flex:1}
-nav button.on{background:var(--soft);color:var(--accent)}
-nav button.new{font-weight:700;color:var(--accent)}
-nav button i{font-style:normal;font-size:.8rem;color:var(--accent)}
-section{flex:1;display:flex;flex-direction:column;min-width:0}
-#list{flex:1;overflow:auto;padding:20px 32px}
-.wrap{max-width:720px;margin:0 auto}
-article{padding:12px 0;border-bottom:1px solid var(--line)}
-article header{all:unset;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
-article header strong{color:var(--accent)}
-article header time,article header em{font-style:normal;font-size:.8rem;color:var(--muted)}
-article p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-article blockquote{margin:4px 0;padding-inline-start:10px;border-inline-start:2px solid var(--line);color:var(--muted);font-size:.9rem}
-article button{padding:0;border:0;background:none;color:var(--muted);font-size:.85rem}
-.newline{color:var(--gilt);border-bottom:1px solid var(--gilt);font-size:.85rem;padding-top:12px}
-#compose{border-top:1px solid var(--line);background:var(--surface);padding:12px 32px}
-#compose .wrap{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
-#compose .to{width:100%;font-size:.85rem;color:var(--muted)}
-#compose textarea{flex:1;resize:vertical;min-height:44px}
-.banner{background:#f6efe2;border-bottom:1px solid var(--gilt);padding:8px 24px;font-size:.92rem}
-.banner a{color:var(--accent)}
-</style>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self'; font-src data:; manifest-src 'self'; img-src data: blob: 'self'; media-src data: blob:">
+<title>לדעת</title>
+<style>body{font:16px/1.6 "Segoe UI",Arial,sans-serif;background:#f3f6f5;color:#14202b;display:flex;min-height:100vh;margin:0}
+div,form{margin:auto;width:min(420px,90%);background:#fff;border:1px solid #d8e0de;border-radius:12px;padding:28px}
+h2{margin:0 0 12px;color:#23405e}input,button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid #23405e}
+input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e;color:#fff;cursor:pointer}p.err{color:#a3271f}</style>
 </head>
 <body>
 <script src="offline-file.js"></script>
 <script>
 (function () {
   "use strict";
-  var F = LadaatFile, D = null, key = null, handle = null, pw = "", at = null, dirty = false, note = "", cur = null, replyTo = null, draft = {};
-  var PICK = [{ description: "קובץ עדכון של לדעת", accept: { "application/octet-stream": [".ladaat"] } }];
-  function h(tag, a) {
-    var e = document.createElement(tag), i, k;
-    for (k in a || {}) { if (k.slice(0, 2) === "on") e[k] = a[k]; else if (a[k] != null && a[k] !== false) e.setAttribute(k, a[k] === true ? "" : a[k]); }
-    for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]);
-    return e;
-  }
-  function show() { var args = arguments; Array.from(document.body.children).forEach(function (c) { if (c.tagName !== "SCRIPT") c.remove(); }); document.body.append.apply(document.body, args); }
-  var when = function (ms) { return new Date(ms).toLocaleString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
-
-  // ---------- opening ----------
-  function gate(msg) {
-    show(h("div", { class: "gate" }, h("h1", null, "לדעת בלי אינטרנט"),
-      h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + "), מהדיסק או מהמחשב."),
-      h("button", { type: "button", id: "pick", onclick: pickFile }, "לבחור קובץ עדכון"),
-      h("p", { class: "err" }, msg || "")));
-  }
-  async function pickFile() {
+  var F = LadaatFile, SITE = /*SITE*/"", handle = null;
+  function h(tag, a) { var e = document.createElement(tag), k, i; for (k in a || {}) { if (k.slice(0, 2) === "on") e[k] = a[k]; else e.setAttribute(k, a[k]); } for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]); return e; }
+  function show(x) { var o = document.querySelector("body>div,body>form"); if (o) o.remove(); document.body.append(x); }
+  function gate(msg) { show(h("div", null, h("h2", null, "לדעת"), h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + ")."), h("button", { type: "button", id: "pick", onclick: pick }, "לבחור קובץ עדכון"), h("p", { class: "err" }, msg || ""))); }
+  async function pick() {
     if (window.showOpenFilePicker) {
-      try { handle = (await showOpenFilePicker({ types: PICK }))[0]; ask(await (await handle.getFile()).text()); return; }
+      try { handle = (await showOpenFilePicker())[0]; ask(await (await handle.getFile()).text()); return; }
       catch (e) { if (e.name === "AbortError") return; handle = null; }
     }
-    var i = h("input", { type: "file", accept: ".ladaat" });
-    i.onchange = async function () { if (i.files[0]) ask(await i.files[0].text()); };
-    i.click();
+    var i = h("input", { type: "file", accept: ".ladaat" }); i.onchange = async function () { ask(await i.files[0].text()); }; i.click();
   }
   function ask(text) {
     try { F.head(text); } catch (e) { return gate("זה לא קובץ עדכון של לדעת."); }
     var inp = h("input", { type: "password", id: "pw", autocomplete: "off" }), err = h("p", { class: "err" });
-    var form = h("form", { class: "gate" }, h("h1", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
+    var form = h("form", null, h("h2", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
     form.onsubmit = async function (ev) {
       ev.preventDefault(); err.textContent = "רגע…";
       try {
-        var o = await F.open(text, inp.value); D = o.data; key = o.key; pw = inp.value; at = D.at;
-        D.outbox = D.outbox || []; D.reads = D.reads || {}; D.local = D.local || {};
-        main();
+        var o = await F.open(text, inp.value);
+        if (o.data.v !== 2) { err.textContent = "הקובץ ישן. מורידים אותו מחדש מהאתר."; return; }
+        open(o.data, o.key);
       } catch (e) { err.textContent = e.message === "wrong-password" ? "הסיסמה אינה נכונה." : "לא הצלחתי לפתוח את הקובץ."; }
     };
     show(form); inp.focus();
   }
-
-  // ---------- saving: into the same file, when the browser lets; else the member saves a fresh copy ----------
-  var saving = Promise.resolve();
-  function save(askFirst) { dirty = true; saving = saving.then(function () { return write(askFirst); }).catch(function () { note = "לא הצלחתי לשמור בקובץ. בדוק שהדיסק מחובר."; bar(); }); return saving; }
-  async function write(askFirst) {
-    if (!handle) return bar();
-    var rw = { mode: "readwrite" };
-    if ((await handle.queryPermission(rw)) !== "granted" && (!askFirst || (await handle.requestPermission(rw)) !== "granted")) return bar();
-    await merge();
-    var text = await F.seal(D, key), w = await handle.createWritable();
-    await w.write(text); await w.close();
-    dirty = false; note = ""; bar();
-  }
-  // the site synced this file while it was open here: take what it holds, and keep what was written here and is not in it
-  async function merge() {
-    var other;
-    try { other = (await F.open(await (await handle.getFile()).text(), pw, key)).data; } catch (e) { return; }
-    if (other.me !== D.me || other.at === at) return;
-    var have = {}; other.posts.forEach(function (p) { have[p.id] = 1; }); (other.outbox || []).forEach(function (p) { have[p.id] = 1; });
-    var mine = D.outbox.filter(function (p) { return !have[p.id]; }), local = D.local;
-    D = other; at = D.at; D.outbox = (D.outbox || []).concat(mine); D.local = Object.assign(D.local || {}, local);
-    render();
-  }
-  async function saveCopy() {
-    var url = URL.createObjectURL(new Blob([await F.seal(D, key)])), a = h("a", { href: url, download: F.NAME });
-    a.click(); dirty = false; note = "נשמר עותק חדש בתיקיית ההורדות. העבר אותו לדיסק במקום הישן."; bar();
-  }
-
-  // ---------- reading ----------
-  function all() { return D.posts.concat(D.outbox.filter(function (o) { return !D.posts.some(function (p) { return p.id === o.id; }); }).map(function (o) { return Object.assign({ author: D.me, pending: true }, o); })); }
-  function inPlace(p, c) { return c.thread ? p.thread === c.thread : p.space === c.space && !p.thread; }
-  function seen(k) { return Math.max(D.reads[k] || 0, D.local[k] || 0); }
-  function keyOf(c) { return c.thread ? "t:" + c.thread : "s:" + c.space; }
-  function unread(c, posts) { var s = seen(keyOf(c)); return posts.filter(function (p) { return !p.pending && p.author !== D.me && p.ts > s && inPlace(p, c); }).length; }
-  function threadsOf(space) { return D.threads.concat(D.outbox.filter(function (o) { return o.title && !D.threads.some(function (t) { return t.id === o.thread; }); }).map(function (o) { return { id: o.thread, space: o.space, title: o.title, ts: o.ts }; })).filter(function (t) { return t.space === space; }); }
-  function name(p) { return p.ai ? "עוזר AI" : D.users[p.author] || "חבר"; }
-
-  function side() {
-    var posts = all(), nav = h("nav"), last = {};
-    posts.forEach(function (p) { var k = p.thread || p.space; if (!(last[k] > p.ts)) last[k] = p.ts; });
-    function item(c, title) {
-      var n = unread(c, posts), on = cur && keyOf(cur) === keyOf(c) && !cur.fresh;
-      return h("button", { type: "button", class: on ? "on" : "", onclick: function () { open(c); } }, h("span", null, title), n ? h("i", null, n + " חדשות") : null);
+  function open(data, key) {
+    var saving = Promise.resolve(), dirty = false;
+    // nothing of the content is left in this computer's browser: it lives in the file alone
+    var mem = {}, store = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; }, clear: function () { mem = {}; }, key: function (i) { return Object.keys(mem)[i] || null; }, get length() { return Object.keys(mem).length; } };
+    Object.defineProperty(window, "localStorage", { configurable: true, value: store });
+    Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
+    async function write() {
+      data.queue = window.LADAAT_FILE.queue;
+      var text = await F.seal(data, key);
+      if (handle && (await handle.requestPermission({ mode: "readwrite" })) === "granted") { var w = await handle.createWritable(); await w.write(text); await w.close(); dirty = false; return; }
+      offer(text);
     }
-    var by = function (a, b) { return (last[b.id] || 0) - (last[a.id] || 0); };
-    D.spaces.filter(function (s) { return s.kind !== "chat"; }).forEach(function (s) {
-      nav.append(h("h3", null, s.title));
-      threadsOf(s.id).sort(by).forEach(function (t) { nav.append(item({ space: s.id, thread: t.id }, t.title)); });
-      nav.append(h("button", { type: "button", class: "new", onclick: function () { cur = { space: s.id, thread: null, fresh: true }; replyTo = null; render(); } }, "דיון חדש"));
-    });
-    nav.append(h("h3", null, "צ'אטים"));
-    D.spaces.filter(function (s) { return s.kind === "chat"; }).sort(by).forEach(function (s) { nav.append(item({ space: s.id, thread: null }, s.title)); });
-    return nav;
-  }
-  function open(c) {
-    var posts = all(), had = unread(c, posts);
-    cur = c; replyTo = null; cur.since = seen(keyOf(c));
-    if (had) { D.local[keyOf(c)] = Math.max.apply(null, posts.filter(function (p) { return inPlace(p, c); }).map(function (p) { return p.ts; })); save(false); }
-    render();
-    var l = document.getElementById("list"), mark = l.querySelector(".newline");
-    if (mark) mark.scrollIntoView({ block: "center" }); else l.scrollTop = l.scrollHeight;
-  }
-  function body() {
-    var list = h("div", { id: "list" }), wrap = h("div", { class: "wrap" }), sec = h("section", null, list);
-    list.append(wrap);
-    if (!cur) { wrap.append(h("p", null, "בוחרים דיון או צ'אט מהרשימה.")); return sec; }
-    var space = D.spaces.find(function (s) { return s.id === cur.space; }), th = cur.thread && threadsOf(cur.space).find(function (t) { return t.id === cur.thread; });
-    wrap.append(h("h2", null, cur.fresh ? "דיון חדש ב" + space.title : th ? th.title : space.title));
-    var posts = all(), byId = {}, marked = false;
-    posts.forEach(function (p) { byId[p.id] = p; });
-    if (!cur.fresh) posts.filter(function (p) { return inPlace(p, cur); }).sort(function (a, b) { return a.ts - b.ts; }).forEach(function (p) {
-      if (!marked && !p.pending && p.author !== D.me && p.ts > cur.since && cur.since) { wrap.append(h("div", { class: "newline" }, "מכאן לא נקראו")); marked = true; }
-      var q = p.replyTo && byId[p.replyTo];
-      wrap.append(h("article", null,
-        h("header", null, h("strong", null, name(p)), h("time", null, when(p.ts)), p.pending ? h("em", null, "ממתינה לשליחה") : p.written && p.ts - p.written > 300000 ? h("em", null, "נכתב ב-" + when(p.written)) : null),
-        q ? h("blockquote", null, name(q) + ": " + q.text.slice(0, 120)) : null,
-        h("p", null, p.text),
-        p.files ? h("blockquote", null, "יש כאן קובץ מצורף. הוא נמצא רק באתר.") : null,
-        p.pending ? h("button", { type: "button", onclick: function () { D.outbox = D.outbox.filter(function (o) { return o.id !== p.id; }); save(true); render(); } }, "מחיקה לפני השליחה")
-          : h("button", { type: "button", onclick: function () { replyTo = p.id; render(); document.querySelector("#compose textarea").focus(); } }, "תגובה")));
-    });
-    var k = keyOf(cur) + (cur.fresh ? ":new" : ""), title = cur.fresh ? h("input", { id: "title", placeholder: "נושא הדיון", maxlength: "150", value: draft[k + ":title"] || "" }) : null;
-    var ta = h("textarea", { rows: "2", placeholder: "כתיבת הודעה", maxlength: "20000" });
-    ta.value = draft[k] || "";
-    ta.oninput = function () { draft[k] = ta.value; };
-    if (title) title.oninput = function () { draft[k + ":title"] = title.value; };
-    function send() {
-      var text = ta.value.trim(), t = title && title.value.trim();
-      if (!text || (title && !t)) { (title && !t ? title : ta).focus(); return; }
-      var o = { id: crypto.randomUUID(), space: cur.space, thread: cur.fresh ? crypto.randomUUID() : cur.thread, text: text, ts: Date.now(), replyTo: replyTo };
-      if (t) o.title = t;
-      D.outbox.push(o); delete draft[k]; delete draft[k + ":title"]; replyTo = null;
-      if (cur.fresh) cur = { space: cur.space, thread: o.thread, since: 0 };
-      save(true); render();
-      var l = document.getElementById("list"); l.scrollTop = l.scrollHeight;
+    // where the browser cannot write back into the file, a quiet button hands over the updated one
+    function offer(text) {
+      var b = document.getElementById("off-save") || document.body.appendChild(h("button", { type: "button", id: "off-save", style: "position:fixed;left:16px;bottom:16px;z-index:9999;padding:10px 18px;border-radius:8px;border:0;background:#23405e;color:#fff" }, "לשמור את קובץ העדכון"));
+      b.onclick = function () { var a = h("a", { href: URL.createObjectURL(new Blob([text])), download: F.NAME }); a.click(); dirty = false; b.remove(); };
     }
-    ta.onkeydown = function (e) { if (e.key === "Enter" && e.ctrlKey) send(); };
-    var r = replyTo && byId[replyTo];
-    sec.append(h("div", { id: "compose" }, h("div", { class: "wrap" },
-      r ? h("div", { class: "to" }, "בתגובה ל" + name(r) + " · ", h("button", { type: "button", class: "quiet", onclick: function () { replyTo = null; render(); } }, "ביטול")) : null,
-      title, ta, h("button", { type: "button", id: "send", onclick: send }, "שליחה"))));
-    return sec;
+    window.LADAAT_FILE = { me: data.me, copy: data.copy, queue: data.queue || [], save: function () { dirty = true; saving = saving.then(write).catch(function () { alert("לא הצלחתי לשמור בקובץ. בדוק שהדיסק מחובר."); }); } };
+    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    document.open(); document.write(SITE); document.close();
   }
-  function bar() {
-    var el = document.getElementById("bar"); if (!el || !D) return;
-    el.textContent = "";
-    var n = D.outbox.length;
-    el.append(h("span", null, "עודכן ב-" + when(D.at) + (n ? " · " + n + " ממתינות לשליחה" : "")), h("span", { class: "grow" }));
-    if (dirty && !handle) el.append(h("button", { type: "button", class: "quiet", onclick: saveCopy }, "לשמור את קובץ העדכון"));
-    else if (dirty) el.append(h("button", { type: "button", class: "quiet", onclick: function () { save(true); } }, "לשמור בקובץ"));
-    if (n && D.site) el.append(h("a", { href: D.site, target: "_blank", rel: "noopener", style: "color:#eef3f7" }, "לסנכרון באתר"));
-    var w = document.getElementById("note"); w.textContent = note; w.hidden = !note;
-  }
-  function render() {
-    var l = document.getElementById("list"), n = document.querySelector("nav"), top = l ? l.scrollTop : 0, ntop = n ? n.scrollTop : 0;
-    show(h("header", null, h("b", null, "לדעת"), h("span", null, D.meName), h("div", { id: "bar", style: "display:flex;flex:1;gap:14px;align-items:center" })),
-      h("div", { class: "banner", id: "note" }), h("main", null, side(), body()));
-    bar();
-    document.getElementById("list").scrollTop = top; document.querySelector("nav").scrollTop = ntop;
-  }
-  function main() {
-    cur = null; render();
-    if (!D.outbox.length) return;
-    note = "יש הודעות שמחכות. במחשב עם אינטרנט: נכנסים לאתר, הגדרות, ״לסנכרן קובץ עדכון״, ובוחרים את הקובץ הזה."; bar();
-  }
-  window.addEventListener("beforeunload", function (e) { if (dirty && D && (D.outbox.length || Object.keys(D.local).length)) { e.preventDefault(); e.returnValue = ""; } });
-  gate();
+  // opened from the site's own address there is no page inside: the site itself is the thing to install
+  if (!SITE) location.replace("./"); else gate();
 })();
 </script>
 </body>

@@ -17,7 +17,7 @@ var PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/", PDFJS_FIL
 var FONTS = "https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;600;700;900&family=Noto+Rashi+Hebrew:wght@400;600&family=Suez+One&family=Heebo:wght@400;500;600;700&family=Noto+Sans+Hebrew:wght@400;500;600;700&display=swap";
 // the site's style and script, in their own files named by their content (site/tools/page-split.js stamps the names here on every build)
 var APP = ["__LADAAT_APP__"].filter(function (u) { return u.indexOf("app/") === 0; });
-var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg"];   // icon-192.png: keepMore()
+var PRECACHE = ["./", "db.js", "config.js", "manifest.webmanifest", "favicon.svg", "offline-app", "offline-file.js", "offline.webmanifest"];   // icon-192.png: keepMore()
 var MEDIA_MAX = 80;   // photos kept at most; the oldest go first
 
 self.addEventListener("install", function (e) {
@@ -161,7 +161,7 @@ self.addEventListener("fetch", function (e) {
   if (url.origin === location.origin && url.pathname.indexOf("/storage/") === 0) return;
   if (url.origin === location.origin) {
     var name = url.pathname.split("/").pop();
-    if (name === "db.js" || name === "config.js" || name === "manifest.webmanifest") return networkFirst(e, url.origin + url.pathname);
+    if (name === "db.js" || name === "config.js" || name === "manifest.webmanifest" || name === "offline-file.js" || name === "offline.webmanifest") return networkFirst(e, url.origin + url.pathname);
     // the style and the script: a name is one content for ever, so the kept copy is always right and is never fetched again
     if (/^\/app\/kikar\.[0-9a-f]+\.(js|css)$/.test(url.pathname)) return appFile(e);
     if (/^\/media\//.test(url.pathname)) return keptFirst(e, MEDIA, MEDIA_MAX);

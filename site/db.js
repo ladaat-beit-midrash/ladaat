@@ -1411,7 +1411,9 @@
   // its files and pictures). Kept per browser (OFF_MODE); the older switch (OFF_FLAG "1") still reads as "off"
   var OFF_MODE = "ladaat-offline-mode";
   function offMode() { var m = storeGet(OFF_MODE); return m === "off" || m === "light" || m === "full" ? m : storeGet(OFF_FLAG) === "1" ? "off" : "light"; }
-  function offOn() { return offMode() !== "off" && typeof indexedDB !== "undefined"; }
+  // the site opened from a file on a disk (offline-app.html): the copy and the waiting messages live in that file, not in this browser
+  var FILE = window.LADAAT_FILE || null;
+  function offOn() { if (FILE) return true; return offMode() !== "off" && typeof indexedDB !== "undefined"; }
   function offFull() { return offMode() === "full" && typeof indexedDB !== "undefined"; }
   // opened at whatever version it is; a database that lacks its store (an interrupted first opening) is opened once more, one version up
   function offDb(up) {
@@ -1439,6 +1441,7 @@
     });
   }
   function offRead(meId) {
+    if (FILE) return Promise.resolve(JSON.parse(JSON.stringify(FILE.copy)));
     if (!offOn()) return Promise.resolve(null);
     return offDo("readonly", function (st) { return st.get(String(meId)); }).then(offUnseal).then(function (c) {
       if (!c || c.v !== 1) return null;
@@ -1448,6 +1451,7 @@
   }
   function offWrite() {
     offT = null;
+    if (FILE) return;
     if (!offDirty || !raw || !meNow || !offOn()) return;
     offDirty = false;
     var cut = ISO(Date.now() - archDays * 86400000), tables = {};
@@ -1595,6 +1599,7 @@
   }
   // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
   function storedUser() {
+    if (FILE) return { id: FILE.me, expired: true };
     try {
       var j = JSON.parse(vGet(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);   // sealed with the code lock: known once it is open
       if (!sess || !sess.user || !sess.user.id) return null;
@@ -1605,6 +1610,7 @@
   // Remembered for 10 seconds, so the sign-in and the first read knock only once
   var knockAt = 0, knockP = null;
   function reachable() {
+    if (FILE) return Promise.resolve(false);
     if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
     if (knockP && Date.now() - knockAt < 10000) return knockP;
     knockAt = Date.now();
@@ -1760,11 +1766,13 @@
   var memQueue = null;
   function queueName() { return "ladaat-outbox:" + meNow; }
   function queue() {
+    if (FILE) return FILE.queue.slice();
     if (memQueue) return memQueue;
     try { return JSON.parse(vGet(queueName()) || "[]"); } catch (e) { return []; }   // through the code lock, when it is on (vGet)
   }
   function queueWrite(list) {
     sendMap = null;
+    if (FILE) { FILE.queue = list; FILE.save(); return; }
     if (memQueue) { memQueue = list; return; }
     try { if (list.length) { if (lockConf) vSet(queueName(), JSON.stringify(list)); else localStorage.setItem(queueName(), JSON.stringify(list)); } else vSet(queueName(), null); }
     catch (e) { memQueue = list; }   // the browser's storage is full or closed: the queue goes on in memory, and only a reload can lose it
@@ -3045,11 +3053,51 @@
     if (meNow !== me) throw new Error("offline");
     return { v: 1, me: me, meName: users[me] || "", at: Date.now(), site: location.origin + location.pathname, users: users, reads: marks, local: {}, outbox: [],
       spaces: spaces.map(function (s) { return { id: spaceDbId(s.id), kind: s.kind, title: s.title }; }),
-      threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at) }; }),
+      threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, abstract: t.abstract ? clean ? clean(t.abstract) : t.abstract : undefined }; }),
+      // "סיכומי סוגיות": the approved shelf only, by the database's own reading rule
+      summaries: (await sb.from("beirur_library").select("thread_id, space_id, data, approved_at").eq("state", "approved").then(function (r) { return r.data || []; }))
+        .filter(function (b) { return ids[b.space_id] && b.data; }).map(function (b) { return { thread: b.thread_id, space: b.space_id, data: b.data }; }),
       posts: posts.filter(function (p) { return ids[p.space_id] && !p.deleted; }).map(function (p) {
         return { id: p.id, space: p.space_id, thread: p.thread_id || null, author: p.author, ai: p.by_ai || undefined, text: clean ? clean(p.text || "") : p.text || "",
-          ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: p.files && p.files.length || undefined };
+          ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: fileList(p.files) };
       }) };
+  }
+  function fileList(l) {
+    var out = (l || []).filter(function (a) { return a && a.path; }).map(function (a) { return { name: a.name, type: a.type, size: a.size, path: a.path }; });
+    return out.length ? out : undefined;
+  }
+  function toB64(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(String(r.result).split(",")[1] || ""); }; r.onerror = no; r.readAsDataURL(blob); }); }
+  // the attachments of those messages, newest first, for the second file ("קובץ קבצים"): up to 5MB each and 60MB together
+  async function offlineFiles(data) {
+    var files = {}, total = 0, left = 0, posts = data.posts.slice().sort(function (a, b) { return b.ts - a.ts; });
+    for (var i = 0; i < posts.length; i++) {
+      var list = posts[i].files || [];
+      for (var j = 0; j < list.length; j++) {
+        var a = list[j];
+        if (files[a.path]) continue;
+        if (a.size > 5e6 || total + (a.size || 0) > 60e6) { left++; continue; }
+        try {
+          var r = await fetch(await fileUrl("files:" + a.path));
+          if (!r.ok) throw new Error("file " + r.status);
+          var blob = await r.blob();
+          if (blob.size > 5e6 || total + blob.size > 60e6) { left++; continue; }
+          total += blob.size; files[a.path] = { type: a.type || blob.type, b64: await toB64(blob) };
+        } catch (e) { left++; }
+      }
+    }
+    return { v: 1, me: data.me, at: data.at, files: files, left: left };
+  }
+  // the files written with a message go up first, exactly as from the site's writing box (up to 3, 5MB each, the site's kinds only)
+  async function offlineUpload(o) {
+    var out = [], list = (o.files || []).slice(0, 3);
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!EXT[a.type]) throw new Error("kind");
+      var bytes = Uint8Array.from(atob(a.b64), function (c) { return c.charCodeAt(0); });
+      if (bytes.length > 5e6) throw new Error("big");
+      out.push({ name: String(a.name).slice(0, 200), type: a.type, size: bytes.length, path: await uploadFile(o.space, new Blob([bytes], { type: a.type }), a.type) });
+    }
+    return out;
   }
   async function offlineHave(table, ids) {
     var have = {};
@@ -3058,6 +3106,23 @@
   }
   // what waits in the file goes through the site's own save queue, as the signed-in member. Every message has its fixed id from the
   // moment it was written: one the database already holds is not sent again, and a plain reply is an insert, never written over
+  // what the member's own browser keeps for reading with no network, as one object, for the file
+  async function offlineCopy() {
+    var tables = {}; TABLES.forEach(function (t) { if (raw[t]) tables[t] = Array.from(raw[t].values()); });
+    var arch = await archRead(meNow).catch(function () { return null; });
+    return { v: 1, me: String(meNow), at: Date.now(), tables: tables, tally: pollTally, unread: unreadNow, v44: hasV44, arch: arch };
+  }
+  // what was written in the file joins this browser's own waiting list, and goes out the usual way (same rows, same ids: never twice)
+  async function offlinePush(file) {
+    if (!file || file.me !== meNow) throw new Error("other-member");
+    if (offlineNow || !(await signedIn(meNow))) throw new Error("offline");
+    var list = queue(), have = {}, mine = {};
+    list.forEach(function (e) { have[e.k] = 1; });
+    (file.queue || []).forEach(function (e) { mine[e.k] = 1; if (!have[e.k]) { e.state = "wait"; e.why = ""; list.push(e); applyToRaw(e); } });
+    queueWrite(list); await flushQueue();
+    var left = queue().filter(function (e) { return mine[e.k]; });
+    return { left: left, sent: (file.queue || []).filter(function (e) { return e.table === "posts"; }).length - left.filter(function (e) { return e.table === "posts"; }).length };
+  }
   async function offlineSend(file) {
     var me = meNow;
     if (!file || file.me !== me) throw new Error("other-member");
@@ -3065,12 +3130,15 @@
     var box = (file.outbox || []).filter(function (o) { return o && o.id && o.space && typeof o.text === "string"; }).sort(function (a, b) { return a.ts - b.ts; });
     var ids = box.map(function (o) { return o.id; }), had = await offlineHave("posts", ids);
     var haveT = await offlineHave("threads", box.filter(function (o) { return o.title && o.thread; }).map(function (o) { return o.thread; }));
-    box.forEach(function (o) {
-      if (had[o.id]) return;
+    for (var n = 0; n < box.length; n++) {
+      var o = box[n], files = [];
+      if (had[o.id]) continue;
+      // a file that did not go up leaves its message waiting in the file, whole
+      if (o.files && o.files.length) try { files = await offlineUpload(o); } catch (e) { logFail("offline upload", e); continue; }
       var fresh = o.title && o.thread && !haveT[o.thread];
       if (fresh) enqueue("threads|" + o.thread, "threads", o.thread, { id: o.thread, space_id: o.space, kind: "thread", title: String(o.title).slice(0, 150), author: me, tags: [], created_at: ISO(o.ts) }, "upsert");
-      enqueue("posts|" + o.id, "posts", o.id, { id: o.id, space_id: o.space, thread_id: o.thread || null, author: me, by_ai: false, text: o.text, reply_to: o.replyTo || null, created_at: ISO(o.ts) }, fresh ? "upsert" : "insertOnly");
-    });
+      enqueue("posts|" + o.id, "posts", o.id, { id: o.id, space_id: o.space, thread_id: o.thread || null, author: me, by_ai: false, text: o.text, reply_to: o.replyTo || null, files: files, created_at: ISO(o.ts) }, fresh ? "upsert" : "insertOnly");
+    }
     // "לא נקרא": what was read in the file, only forward
     var now = {};
     (await keysetAll(function () { return sb.from("reads").select("*").eq("member_id", me); }, KEYS.reads)).forEach(function (r) { now[r.key] = T(r.read_at); });
@@ -3082,10 +3150,11 @@
     await flushQueue();
     var there = await offlineHave("posts", ids), left = box.filter(function (o) { return !there[o.id]; });
     if (onLive) onLive(true);
-    return { sent: box.filter(function (o) { return there[o.id] && !had[o.id]; }).length, left: left };
+    var fresh = box.filter(function (o) { return there[o.id] && !had[o.id]; });
+    return { sent: fresh.length, sentIds: fresh.map(function (o) { return o.id; }), left: left };
   }
 
-  window.LADAAT_DB = { offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { offlineCopy: offlineCopy, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts
