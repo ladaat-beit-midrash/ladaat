@@ -10,5 +10,7 @@
 .off-box .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
 .off-box .row .btn { min-height: 40px; margin: 0; padding: 8px 18px; font-size: .95rem; line-height: 1.3; box-sizing: border-box; }
 .off-box .row .btn:not(.quiet) { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+#off-get.btn, #off-sync.btn { min-height: 40px; padding: 8px 18px; font-size: .95rem; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
+.off-box .row .btn.quiet { font-size: .95rem; min-height: 40px; }
 .off-box .err { color: var(--danger); min-height: 1.4em; }
 .off-box .done { border-inline-start: 2px solid var(--gilt); padding-inline-start: 12px; }
