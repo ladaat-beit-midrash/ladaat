@@ -215,8 +215,10 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     (D.summaries || []).forEach(function (b) {
       nav.append(h("button", { type: "button", class: cur && cur.sum === b ? "on" : "", onclick: function () { cur = { space: b.space, thread: b.thread, sum: b }; replyTo = null; render(); } }, h("span", null, b.data.title || "סיכום")));
     });
+    var ai = D.aiSpace || "ai";
+    if (D.aiAllowed) nav.append(h("h3", null, "עוזר AI"), item({ space: ai, thread: null, ai: true }, "השאלות שלי לעוזר"));
     nav.append(h("h3", null, "צ'אטים"));
-    D.spaces.filter(function (s) { return s.kind === "chat"; }).sort(by).forEach(function (s) { nav.append(item({ space: s.id, thread: null }, s.title)); });
+    D.spaces.filter(function (s) { return s.kind === "chat" && s.id !== D.aiSpace; }).sort(by).forEach(function (s) { nav.append(item({ space: s.id, thread: null }, s.title)); });
     return nav;
   }
   function open(c) {
@@ -240,8 +242,9 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
       if (full) wrap.append(h("p", null, h("button", { type: "button", class: "quiet", onclick: function () { open({ space: full.space, thread: full.id }); } }, "לדיון המלא")));
       return sec;
     }
-    var space = D.spaces.find(function (s) { return s.id === cur.space; }), th = cur.thread && threadsOf(cur.space).find(function (t) { return t.id === cur.thread; });
+    var space = D.spaces.find(function (s) { return s.id === cur.space; }) || { title: "עוזר AI" }, th = cur.thread && threadsOf(cur.space).find(function (t) { return t.id === cur.thread; });
     wrap.append(h("h2", null, cur.fresh ? "דיון חדש ב" + space.title : th ? th.title : space.title));
+    if (cur.ai) wrap.append(h("p", null, "כותבים כאן שאלה. היא תישלח בסנכרון, והתשובה תגיע לקובץ."));
     if (th && th.abstract && !cur.fresh) wrap.append(h("article", null, h("p", null, th.abstract)));
     var posts = all(), byId = {}, marked = false;
     posts.forEach(function (p) { byId[p.id] = p; });
@@ -281,6 +284,7 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
       if ((!text && !chosen.length) || (title && !t)) { (title && !t ? title : ta).focus(); return; }
       var o = { id: crypto.randomUUID(), space: cur.space, thread: cur.fresh ? crypto.randomUUID() : cur.thread, text: text, ts: Date.now(), replyTo: replyTo };
       if (t) o.title = t;
+      if (cur.ai) o.toAi = true;
       if (chosen.length) o.files = chosen;
       D.outbox.push(o); delete draft[k + ":files"]; delete draft[k]; delete draft[k + ":title"]; replyTo = null;
       if (cur.fresh) cur = { space: cur.space, thread: o.thread, since: 0 };

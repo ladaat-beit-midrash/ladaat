@@ -786,7 +786,7 @@
       .catch(function (e) {
         done();
         refund("post"); save(); render();
-        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok, hide);
+        if (e && e.code === "needs_strong" && !ok.offline) askStrong(s, t, request, replyToId, ok, hide);
         else if (e && e.code === "voice_empty") toast(aiError(e));
         else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail", hide);
       });

@@ -23340,7 +23340,7 @@ function renderThreadBody(s, t) {
       .catch(function (e) {
         done();
         refund("post"); save(); render();
-        if (e && e.code === "needs_strong") askStrong(s, t, request, replyToId, ok, hide);
+        if (e && e.code === "needs_strong" && !ok.offline) askStrong(s, t, request, replyToId, ok, hide);
         else if (e && e.code === "voice_empty") toast(aiError(e));
         else aiFailBubble(s, t, replyToId, e && e.code === "member_cap" ? "cap" : "fail", hide);
       });
@@ -28539,7 +28539,34 @@ function renderThreadBody(s, t) {
       document.head.appendChild(s);
     }));
   }
-  function offSpaces() { return state.spaces.filter(function (s) { return canSee(s) && !isAiChat(s); }).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
+  function offSpaces() { return state.spaces.filter(canSee).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: isAiChat(s) ? "עוזר AI" : spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
+  async function offData() {
+    var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow), a = state.spaces.find(isAiChat);
+    data.aiSpace = a ? a.id : null; data.aiAllowed = aiOn(a) && aiFeat("post") && !isReadOnly();
+    return data;
+  }
+  // ---------- questions to עוזר AI that were written with no network ----------
+  // They go only to the member's own chat with it (his own chat is his consent: aiGate, 20-ai-privacy), and only when answering
+  // costs nothing (freeAI); the strong, paid model is never offered from here (askPublic, ok.offline)
+  function offWait(test, ms) {
+    return new Promise(function (ok) { var end = Date.now() + ms; (async function again() { var v = false; try { v = await test(); } catch (e) {} if (v || Date.now() > end) return ok(!!v); setTimeout(again, 2000); })(); });
+  }
+  async function offAiRoom(asks) {
+    var s = state.spaces.find(isAiChat);
+    if (!s) {
+      s = { id: uid("c"), kind: "chat", public: false, name: "עוזר AI", owner: state.me, members: [state.me], created: Date.now(), messages: [] }; state.spaces.push(s); save();
+      await offWait(async function () { return (await window.LADAAT_DB.client.from("spaces").select("id").eq("id", s.id)).data.length; }, 20000);
+    }
+    asks.forEach(function (x) { x.space = s.id; x.thread = null; delete x.title; });
+  }
+  async function offAsk(x) {
+    var has = function () { var s = space(x.space); return s && (s.messages || []).some(function (m) { return m.id === x.id; }); };
+    if (!(await offWait(has, 20000))) return false;
+    var s = space(x.space);
+    if (!aiOn(s) || !aiFeat("post") || !freeAI("post") || isReadOnly() || !needSample()) return false;
+    askPublic(s, null, x.text, x.id, { consent: true, offline: true, voiced: true }, false);
+    return offWait(async function () { return (await window.LADAAT_DB.client.from("posts").select("id").eq("reply_to", x.id).eq("by_ai", true)).data.length; }, 90000);
+  }
   // the one-time window: not to who already downloaded, not to "צפייה בלבד", not in a member's first two days, not on a phone
   function offFullDue() {
     if (!LIVE || DEMO_SITE || !window.LADAAT_DB.offlineExport || (window.LADAAT_DB.offline && window.LADAAT_DB.offline()) || phoneNow() || isReadOnly()) return false;
@@ -28603,7 +28630,7 @@ function renderThreadBody(s, t) {
       if (p1.value !== p2.value) return say("שתי הסיסמאות אינן זהות.");
       var folder = dir ? await window.showDirectoryPicker({ mode: "readwrite" }) : null;
       say("מכין את הקבצים…");
-      var F = await offFileLib(), data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow);
+      var F = await offFileLib(), data = await offData();
       var key = await F.newKey(p1.value), text = await F.seal(data, key), app = await offAppText();
       var files = await offFiles(F, data, key);
       if (folder) {
@@ -28637,15 +28664,18 @@ function renderThreadBody(s, t) {
       say("פותח את הקובץ…");
       var F = await offFileLib(), o = await F.open(text, p1.value);
       say("שולח ומעדכן…");
-      var res = await window.LADAAT_DB.offlineSend(o.data);
-      var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow);
+      var asks = o.data.me === state.me ? (o.data.outbox || []).filter(function (x) { return x.toAi; }) : [];
+      if (asks.length) await offAiRoom(asks);
+      var res = await window.LADAAT_DB.offlineSend(o.data), answered = 0, unanswered = 0;
+      for (var q of asks.filter(function (x) { return res.sentIds.indexOf(x.id) !== -1; })) { say("עוזר AI כותב תשובה…"); if (await offAsk(q)) answered++; else unanswered++; }
+      var data = await offData();
       var had = {}; o.data.posts.forEach(function (p) { had[p.id] = 1; });
       var fresh = data.posts.filter(function (p) { return !had[p.id] && p.author !== data.me; }).length;
       data.outbox = res.left;
       var out = await F.seal(data, o.key), files = await offFiles(F, data, o.key);
       if (handle) { var w = await handle.createWritable(); await w.write(out); await w.close(); }
       say("");
-      done.append(h("p", { class: "done", text: "נשלחו " + res.sent + " הודעות. נוספו לקובץ " + fresh + " הודעות חדשות." + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") }));
+      done.append(h("p", { class: "done", text: "נשלחו " + res.sent + " הודעות. נוספו לקובץ " + fresh + " הודעות חדשות." + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") + (answered ? " עוזר AI ענה על " + answered + " שאלות." : "") + (unanswered ? " " + unanswered + " שאלות לעוזר AI מחכות בצ'אט שלך באתר, בלי תשובה." : "") }));
       if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, out); } }, "להוריד את הקובץ המעודכן")));
       if (files) done.append(h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד קובץ קבצים מעודכן")));
     }

@@ -3125,7 +3125,8 @@
     await flushQueue();
     var there = await offlineHave("posts", ids), left = box.filter(function (o) { return !there[o.id]; });
     if (onLive) onLive(true);
-    return { sent: box.filter(function (o) { return there[o.id] && !had[o.id]; }).length, left: left };
+    var fresh = box.filter(function (o) { return there[o.id] && !had[o.id]; });
+    return { sent: fresh.length, sentIds: fresh.map(function (o) { return o.id; }), left: left };
   }
 
   window.LADAAT_DB = { offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,

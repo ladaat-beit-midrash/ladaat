@@ -61,25 +61,30 @@ async function sync(p, file, n) {
     await items.first().click(); await a.locator("article button", { hasText: "תגובה" }).first().click(); await send("בדיקת אופליין: תגובה");
     const chats = a.locator("nav h3", { hasText: "צ'אטים" });
     await chats.locator("xpath=following-sibling::button[1]").click(); await a.setInputFiles('#compose input[type=file]', { name: "a.png", mimeType: "image/png", buffer: png }); await send("בדיקת אופליין: צאט");
+    await a.locator("nav button", { hasText: "השאלות שלי לעוזר" }).click(); await send("בדיקת אופליין: מהו עירוב תבשילין? במשפט אחד");
     await a.locator("nav button.new").first().click(); await a.fill("#title", "בדיקת אופליין: דיון חדש"); await send("ההודעה הראשונה בדיון");
     await a.waitForFunction(() => window.__file && !document.querySelector("#bar button.quiet:not(#open-files)"), null, { timeout: 30000 }); await a.waitForTimeout(1500);
-    ok((await a.locator("#bar").innerText()).includes("3 ממתינות"), "three messages wait in the file, written with no network");
+    ok((await a.locator("#bar").innerText()).includes("4 ממתינות"), "four messages wait in the file, written with no network");
         const written = path.join(dir, "written.ladaat"); fs.writeFileSync(written, await a.evaluate(() => window.__file));
     ok(!errs.length, "the app ran with no errors " + errs.join(" | "));
     const box = await a.evaluate(async ([pw]) => (await LadaatFile.open(window.__file, pw)).data.outbox, [PW]);
     ids = box.map((o) => o.id); threads = box.filter((o) => o.title).map((o) => o.thread);
-    ok(box.length === 3, "the queue is saved inside the file");
+    ok(box.length === 4, "the queue is saved inside the file");
 
     const count = async () => (await L.rest("married", "posts?select=id&id=in.(" + ids.join(",") + ")")).body.length;
     ok((await count()) === 0, "nothing reached the site before the sync");
     const one = await sync(p, written, 1);
-    ok((await count()) === 3 && /נשלחו 3 /.test(one.text), "sync: " + one.text);
+    ok((await count()) === 4 && /נשלחו 4 /.test(one.text), "sync: " + one.text);
+    const q = box.find((o) => o.toAi);
+    const ans = (await L.rest("married", "posts?select=id,text&by_ai=eq.true&reply_to=eq." + q.id)).body;
+    ok(ans.length === 1, "the question to the assistant was answered once: " + (ans[0] ? ans[0].text.slice(0, 80) : "no answer") + " | " + one.text);
+    ok((await a.evaluate(async ([t, pw, id]) => (await LadaatFile.open(t, pw)).data.posts.some((p) => p.id === id), [fs.readFileSync(one.out, "utf8"), PW, ans[0] && ans[0].id])), "the answer is in the updated file");
     const sent = (await L.rest("married", "posts?select=files&id=in.(" + ids.join(",") + ")")).body.flatMap((x) => x.files || []);
     ok(sent.length === 1 && sent[0].path && sent[0].type === "image/png", "the attached picture went up with its message");
     const two = await sync(p, written, 2);
-    ok((await count()) === 3 && /נשלחו 0 /.test(two.text), "the same file again, nothing twice: " + two.text);
+    ok((await count()) === 4 && /נשלחו 0 /.test(two.text), "the same file again, nothing twice: " + two.text);
     const after = await a.evaluate(async ([t, pw]) => { const d = (await LadaatFile.open(t, pw)).data; return { box: d.outbox.length, ids: d.posts.map((x) => x.id) }; }, [fs.readFileSync(one.out, "utf8"), PW]);
-    ok(after.box === 0 && ids.every((i) => after.ids.includes(i)), "the updated file: an empty queue, the three messages inside");
+    ok(after.box === 0 && ids.every((i) => after.ids.includes(i)), "the updated file: an empty queue, the messages inside");
     await a.evaluate(async (t) => { window.__file = t; }, fs.readFileSync(one.out, "utf8"));
     await a.reload(); await a.evaluate((t) => { window.__file = t; }, fs.readFileSync(one.out, "utf8"));
     await a.click("#pick"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#open-files").waitFor({ timeout: 30000 });
@@ -87,11 +92,12 @@ async function sync(p, file, n) {
     await a.locator("nav h3", { hasText: "צ'אטים" }).locator("xpath=following-sibling::button[1]").click();
     await a.locator("article img").last().waitFor({ timeout: 30000 });
     ok(await a.locator("article img").last().evaluate((i) => i.complete && i.naturalWidth === 1), "with no network the app shows the picture, from the files file");
-    if (shots) await a.screenshot({ path: path.join(shots, "6-קבצים.png"), scale: "css" });
+    await a.locator("nav button", { hasText: "השאלות שלי לעוזר" }).click(); await a.locator("#list").evaluate((e) => (e.scrollTop = e.scrollHeight));
+    if (shots) await a.screenshot({ path: path.join(shots, "8-עוזר.png"), scale: "css" });
     ok(!p.errors.filter((e) => !/favicon|net::/.test(e)).length, "the site ran with no errors " + p.errors.join(" | ").slice(0, 300));
   } catch (e) { ok(false, e.message); }
   finally {
-    if (ids.length) await api.sql(api.STAGING, `delete from posts where id in (${ids.map((i) => "'" + i + "'").join(",")}); ${threads.map((t) => `delete from threads where id='${t}';`).join("")}`).catch((e) => console.log("cleanup:", e.message));
+    if (ids.length) await api.sql(api.STAGING, `delete from posts where reply_to in (${ids.map((i) => "'" + i + "'").join(",")}); delete from posts where id in (${ids.map((i) => "'" + i + "'").join(",")}); ${threads.map((t) => `delete from threads where id='${t}';`).join("")}`).catch((e) => console.log("cleanup:", e.message));
     await L.close(); fs.rmSync(dir, { recursive: true, force: true });
     process.exit(bad ? 1 : 0);
   }
