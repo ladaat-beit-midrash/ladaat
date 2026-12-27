@@ -4,7 +4,7 @@ const fs = require("fs"), os = require("os"), path = require("path"), { pathToFi
 const L = require("../e2e/lib.js"), api = require("./api.js");
 const shots = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), "off-")), PW = "ab12cd", MSG = "בדיקת אופליין " + Date.now();
 let bad = 0; const ok = (c, t) => { console.log((c ? "✓ " : "✗ ") + t); if (!c) bad++; };
-const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; });
+const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; delete window.showSaveFilePicker; });
 const press = (p, t) => p.evaluate((t) => { document.querySelector("details.prefs-adv").open = true; [...document.querySelectorAll("button")].find((b) => b.textContent === t).click(); }, t);
 async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEvent("download"), p.click(sel)]); const f = path.join(dir, name); await d.saveAs(f); return f; }
 (async () => {
@@ -14,29 +14,39 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     for (const b of await p.locator("#topbar button, header button, .top button").all()) { if (await row.isVisible().catch(() => false)) break; await b.click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(300); }
     await row.click(); await p.locator("details.prefs-adv").waitFor(); await p.waitForTimeout(3000);
     await press(p, "להוריד את בית המדרש לשימוש בלי אינטרנט");
-    await p.fill("#off-p1", PW); await p.fill("#off-p2", PW); await p.click("#off-get");
-    await p.locator("#off-dl-app").waitFor({ timeout: 90000 });
-    const app = await save(p, "#off-dl-app", "app.html"), data = await save(p, "#off-dl-data", "update.ladaat");
-    console.log("  app " + Math.round(fs.statSync(app).size / 1024) + "KB, data " + Math.round(fs.statSync(data).size / 1024) + "KB");
-    await p.getByRole("button", { name: "סגירה" }).click();
-    const b = await L.launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL", offline: true });
+    await p.fill("#off-p1", PW); await p.fill("#off-p2", PW);
+    if (shots) await p.locator(".off-box").screenshot({ path: path.join(shots, "חלון.png"), scale: "css" });
+    const [d] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#off-get")]);
+    const one = path.join(dir, "ladaat.html"); await d.saveAs(one); if (process.env.NC) fs.writeFileSync(one, fs.readFileSync(one, "utf8").replace("connect-src https://*.supabase.co wss://*.supabase.co;", "connect-src 'none';"));
+    console.log("  file " + Math.round(fs.statSync(one).size / 1024) + "KB");
+    const b = await L.launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL", acceptDownloads: true });
     const a = await ctx.newPage(), errs = []; a.on("pageerror", (e) => errs.push(e.message));
-    await noPickers(a); await a.goto(pathToFileURL(app).href);
-    const [fc] = await Promise.all([a.waitForEvent("filechooser"), a.click("#pick")]); await fc.setFiles(data);
-    await a.fill("#pw", PW); await a.keyboard.press("Enter");
-    await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.waitForTimeout(4000);
-    ok(true, "the site itself opens from the file, with no network");
-    if (shots) await a.screenshot({ path: path.join(shots, "אתר-מהקובץ.png"), scale: "css" });
-    await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter");
-    await a.locator("#off-save").waitFor({ timeout: 20000 });
-    const written = await save(a, "#off-save", "written.ladaat");
-    ok(!errs.length, "no errors " + errs.join(" | ").slice(0, 300));
-    await press(p, "לסנכרן קובץ עדכון"); await p.fill("#off-p1", PW);
-    const [fc2] = await Promise.all([p.waitForEvent("filechooser"), p.click("#off-sync")]); await fc2.setFiles(written);
-    await p.locator(".off-box .done").first().waitFor({ timeout: 90000 });
-    ok(true, "sync: " + (await p.locator(".off-box .done").innerText()));
+    await noPickers(a); await ctx.setOffline(true); await a.goto(pathToFileURL(one).href);
+    const enter = async () => { await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.locator("#off-bar").waitFor(); await a.waitForTimeout(3000); };
+    await enter(); ok(true, "the one file opens with no network");
+    await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter"); await a.waitForTimeout(3000);
+    // not saved to the disk: the copy this browser keeps still has it after closing and opening again
+    a.on("dialog", (x) => x.accept()); await a.reload(); await enter();
+    const [d2] = await Promise.all([a.waitForEvent("download"), a.click("#off-save")]);
+    const two = path.join(dir, "saved.html"); await d2.saveAs(two);
+    // the other copy (the older one, with nothing waiting) and the one on the computer become the same
+    const c3 = await b.newContext({ locale: "he-IL", offline: true }), k = await c3.newPage(); k.on("pageerror", (e) => errs.push(e.message));
+    let w = ""; await k.exposeFunction("__got", (x) => { w = x; }); await k.addInitScript((t) => { window.__w = ""; window.showOpenFilePicker = async () => [{ requestPermission: async () => "granted", getFile: async () => ({ text: async () => t }), createWritable: async () => ({ write: async (x) => { window.__w = x; await window.__got(x); }, close: async () => {} }) }]; }, fs.readFileSync(one, "utf8"));
+    k.on("dialog", (x) => x.accept()); await k.goto(pathToFileURL(two).href); await k.fill("#pw", PW); await k.keyboard.press("Enter"); await k.locator("#off-disk").waitFor({ timeout: 30000 }); await k.waitForTimeout(2000);
+    await k.click("#off-disk"); for (let i = 0; i < 60 && !w; i++) await k.waitForTimeout(500);
+    const F = new Function("crypto", fs.readFileSync(path.join(__dirname, "../../pwa/offline-file.js"), "utf8") + ";return LadaatFile;")(globalThis.crypto);
+    const q3 = (await F.open(/<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(w)[1], PW)).data.queue;
+    ok(q3.some((e) => JSON.stringify(e).includes(MSG)), "disk sync: the other copy got what was written (" + q3.length + ")");
+    const c2 = await b.newContext({ locale: "he-IL", viewport: { width: 1280, height: 800 } }), q = await c2.newPage(); q.on("pageerror", (e) => errs.push(e.message)); q.on("console", (m) => { if (m.type() === "error") console.log("  console " + m.text().slice(0, 200)); });
+    await noPickers(q); await q.goto(pathToFileURL(two).href);
+    await q.fill("#pw", PW); await q.keyboard.press("Enter"); await q.locator("#off-update").waitFor({ timeout: 30000 }); await q.waitForTimeout(3000);
+    const m = L.member("married");
+    await q.click("#off-update"); await q.fill("input[type=email]", m.email); await q.fill("input[placeholder='הסיסמה לאתר']", m.password); await q.getByRole("button", { name: "לעדכן", exact: true }).click();
+    await q.getByText(/^(עודכן|כדי לעדכן)/).waitFor({ timeout: 90000 });
+    ok(true, "update from inside the file: " + (await q.getByText(/^(עודכן|כדי לעדכן)/).innerText()));
     const got = (await L.rest("married", "posts?select=id&text=eq." + encodeURIComponent(MSG))).body;
-    ok(got.length === 1, "the message is on the site once");
+    ok(got.length === 1, "the message is on the site once (" + got.length + ")");
+    ok(!errs.length, "no errors " + errs.join(" | ").slice(0, 300));
   } catch (e) { ok(false, e.message); }
   finally {
     await api.sql(api.STAGING, `delete from posts where text = '${MSG}'`).catch(() => {});
