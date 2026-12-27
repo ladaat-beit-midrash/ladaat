@@ -914,9 +914,6 @@
     var appears = sinceWasEmpty === true && !!total && !STILL; sinceWasEmpty = !total;
     if (!total) return null;
     order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
-    order = favFirst(order, function (k) { return groups[k].last.author; });   // by the ranking of who wrote last, nothing left out
-    // and what is new in the member's own groups comes first of all
-    order = order.filter(function (k) { return !groups[k].s.public; }).concat(order.filter(function (k) { return groups[k].s.public; }));
     return h("div", { class: "panel since-panel" + (appears ? " row-in" : "") }, h("h4", null, "מה חדש מאז ביקורך"),
       h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
         var g = groups[k];
@@ -1040,9 +1037,9 @@
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
       .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
-    // of the 30 freshest, what fits this member first ("for you"), then older ones by time; up to 48 are drawn, and balanceHome keeps
+    // the newest first, by the last message alone (Moshe 27.12.2026: "לפי סדר של ההודעות אחורה"; "for you" mixed the order); up to 48 are drawn, and balanceHome keeps
     // as many as end level with the other column, measured after drawing and again on resize (never fewer than 6; Moshe 10.11.2026)
-    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).concat(recent.slice(30, 48));
+    recent = recent.slice(0, 48);
     // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
     function capped(key, items, n) {
       if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };

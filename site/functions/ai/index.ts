@@ -1605,6 +1605,13 @@ Deno.serve(async (req) => {
     // pressed "כן". The database says whether he may, and gives the discussion's own messages (beirur_draft_claim); the answer is checked here, in code,
     // and kept as a DRAFT only: a member reads nothing of it until the opener approves it
     if (body.action === "beirur") return await beirurDraft(admin, me, String(body.thread || ""));
+    // the lines of the discussions in "בית המדרש" (update-294): a member on the page asks for what is due; the database decides what that is
+    if (body.action === "gists") {
+      const { data: sa } = await setting(admin, "ai");
+      const c = sa?.value || {};
+      if (c.enabled === false || c.features?.gist?.on === false) return reply({ n: 0 });
+      return reply({ n: await gistRun(admin, c) });
+    }
     // the member's own Gemini key (update-221): checked with Google, kept in the Vault, and never sent back; the settings see only its last four
     // "המשך עיון" (Moshe 23.11.2026, update-229): two open questions for a discussion quiet for a week. Read in the member's own view (asMe),
     // so only a discussion he may read; written once on the free Gemini, kept in thread_iyun, and written again only when messages were added.
@@ -5758,6 +5765,70 @@ function beirurShape(d: any, title: string, material: string, who: Record<string
   if (!question || !reached || !methods.length) return null;
   return { data: { title: String(title || "").slice(0, 200), question, methods, sources, reached }, domain: ["halacha", "machshava", "avoda"].includes(d.domain) ? d.domain : null };
 }
+// the writers of a discussion as "משתתף N" for the model, and no name goes out of the database: the names of the members inside the messages
+// ("@יהונתן ...", a greeting by name) become the writer's number, or "אחד החברים" for someone who did not write here
+async function nameless(admin: any, posts: any[]) {
+  const ids: string[] = [...new Set<string>(posts.map((p: any) => p.author))];
+  const label: Record<string, string> = {};
+  ids.forEach((id, i) => { label[id] = "משתתף " + (i + 1); });
+  const { data: ppl } = await admin.from("profiles").select("id, name, hidden, removed_at");
+  const who: Record<string, string> = {};
+  for (const r of ppl || []) if (label[r.id] && !r.hidden && !r.removed_at && String(r.name || "").trim()) who[label[r.id].split(" ")[1]] = String(r.name).trim();
+  const known = (ppl || []).map((r: any) => ({ id: r.id, name: String(r.name || "").trim() }))
+    .filter((r: any) => r.name.length >= 3 && (r.name.includes(" ") || !BEIRUR_COMMON.has(r.name))).sort((x: any, y: any) => y.name.length - x.name.length);
+  const unname = (s: string) => known.reduce((t: string, r: any) => t.includes(r.name) ? t.split("@" + r.name).join(r.name).split(r.name).join(label[r.id] || "אחד החברים") : t, s);
+  return { label, who, unname };
+}
+// ---------- the line of a discussion in "בית המדרש" (update-294; Moshe 27.12.2026) ----------
+// The database chooses what is due (open forums only; a new one from 3 messages, a kept one only after 5 more) and claims it, so two members
+// at once do not pay twice. The light free Gemini writes one line, the writers as "משתתף N". No member's quota and no credits
+const GIST_SYSTEM = `<role>
+אתה עורך את תוכן העניינים של בית מדרש מקוון.
+</role>
+
+<task>
+קרא את הדיון שבתגית discussion וכתוב שורה אחת שאומרת במה הדיון עוסק: השאלה או הנושא שנידון בו, ואם התפתח, לאן הוא מגיע עכשיו.
+</task>
+
+<rules>
+1. משפט אחד בעברית, 6 עד 16 מילים, עד 110 תווים.
+2. כתוב את העניין עצמו: פתח בשאלה או בנושא, בלי ״הדיון עוסק ב״ ובלי ״בדיון זה״.
+3. כתוב רק מה שכתוב בדיון, בלשון שקטה ועניינית.
+4. כתוב על הרעיונות ולא על הכותבים: בלי שמות, ובלי ״משתתף״.
+5. הוסף על הכותרת, ואל תחזור עליה.
+</rules>
+
+<format>
+JSON בלבד: {"line": "..."}
+</format>
+
+<examples>
+<example>{"line": "האם מותר להכין בשבת לצורך מוצאי שבת, ומה נחשב הכנה ניכרת"}</example>
+<example>{"line": "איך שומרים על כוונה בתפילה קבועה; עלתה הצעה להתמקד בברכה אחת בכל יום"}</example>
+</examples>`;
+async function gistRun(admin: any, c: any): Promise<number> {
+  const { data: due, error } = await admin.rpc("gist_claim", { p_lim: 4 });
+  if (error || !Array.isArray(due)) return 0;
+  let n = 0;
+  for (const t of due) {
+    const { label, unname } = await nameless(admin, t.posts || []);
+    const lines = (t.posts || []).map((p: any) => label[p.author] + ": " + unname(String(p.text || "").replace(/\s+/g, " ").trim()));
+    const input = "<discussion>\n<title>" + unname(String(t.title || "")) + "</title>\n" + lines.join("\n") + "\n</discussion>\n\nכתוב את השורה.";
+    try {
+      const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], GIST_SYSTEM, input, 2000);
+      const line = String(out?.line || "").replace(/\s+/g, " ").replace(/[*_#]/g, "").trim().replace(/[.:]+$/, "");
+      // Hebrew only, short, and nothing about the writers; otherwise the opening line stays, and it is tried again later
+      if (line.length < 8 || line.length > 140 || /משתתף|אחד החברים/.test(line) || beirurForeign({ line }) || (line.match(/[A-Za-z]+/g) || []).some((w: string) => !input.includes(" " + w + " "))) continue;
+      await admin.rpc("gist_save", { p_thread: t.id, p_line: line, p_posts: Number(t.n) || 0, p_model: model });
+      n++;
+    } catch (e) {
+      if (e instanceof GuardStop) break;
+      if (e instanceof AIError && ["rate_limited", "model_day", "free_quota"].includes(e.code)) break;
+      console.log("gist failed", String(e).slice(0, 200));
+    }
+  }
+  return n;
+}
 async function beirurDraft(admin: any, me: string, threadId: string): Promise<Response> {
   if (!isId(threadId)) return reply({ error: "בקשה לא תקינה" }, 400);
   const [{ data: sb }, { data: sa }] = await Promise.all([setting(admin, "billing"), setting(admin, "ai")]);
@@ -5777,15 +5848,7 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
   try {
     // the writers are "משתתף N" for the model, and no name goes out of the database: the names of the members inside the messages ("@יהונתן ...",
     // a greeting by name) become the writer's number, or "אחד החברים" for someone who did not write here. The names come back in beirurShape
-    const ids: string[] = [...new Set<string>((got.posts || []).map((p: any) => p.author))];
-    const label: Record<string, string> = {};
-    ids.forEach((id, i) => { label[id] = "משתתף " + (i + 1); });
-    const { data: ppl } = await admin.from("profiles").select("id, name, hidden, removed_at");
-    const who: Record<string, string> = {};
-    for (const r of ppl || []) if (label[r.id] && !r.hidden && !r.removed_at && String(r.name || "").trim()) who[label[r.id].split(" ")[1]] = String(r.name).trim();
-    const known = (ppl || []).map((r: any) => ({ id: r.id, name: String(r.name || "").trim() }))
-      .filter((r: any) => r.name.length >= 3 && (r.name.includes(" ") || !BEIRUR_COMMON.has(r.name))).sort((x: any, y: any) => y.name.length - x.name.length);
-    const unname = (s: string) => known.reduce((t: string, r: any) => t.includes(r.name) ? t.split("@" + r.name).join(r.name).split(r.name).join(label[r.id] || "אחד החברים") : t, s);
+    const { label, who, unname } = await nameless(admin, got.posts || []);
     const lines: string[] = (got.posts || []).map((p: any) => label[p.author] + ": " + unname(String(p.text || "").replace(/\s+/g, " ").trim()));
     // files the writers attached (Moshe 23.12.2026: "אתה צריך לקרוא ולסכם גם קבצים שהועלו... על שם מי שהביא את הקובץ"): PDF and plain text,
     // at most 3 of 4MB, kept under the discussion's own space. The model reads them beside the messages, and a line in the material says who
