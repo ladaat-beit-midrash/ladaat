@@ -1411,7 +1411,9 @@
   // its files and pictures). Kept per browser (OFF_MODE); the older switch (OFF_FLAG "1") still reads as "off"
   var OFF_MODE = "ladaat-offline-mode";
   function offMode() { var m = storeGet(OFF_MODE); return m === "off" || m === "light" || m === "full" ? m : storeGet(OFF_FLAG) === "1" ? "off" : "light"; }
-  function offOn() { return offMode() !== "off" && typeof indexedDB !== "undefined"; }
+  // the site opened from a file on a disk (offline-app.html): the copy and the waiting messages live in that file, not in this browser
+  var FILE = window.LADAAT_FILE || null;
+  function offOn() { if (FILE) return true; return offMode() !== "off" && typeof indexedDB !== "undefined"; }
   function offFull() { return offMode() === "full" && typeof indexedDB !== "undefined"; }
   // opened at whatever version it is; a database that lacks its store (an interrupted first opening) is opened once more, one version up
   function offDb(up) {
@@ -1439,6 +1441,7 @@
     });
   }
   function offRead(meId) {
+    if (FILE) return Promise.resolve(JSON.parse(JSON.stringify(FILE.copy)));
     if (!offOn()) return Promise.resolve(null);
     return offDo("readonly", function (st) { return st.get(String(meId)); }).then(offUnseal).then(function (c) {
       if (!c || c.v !== 1) return null;
@@ -1448,6 +1451,7 @@
   }
   function offWrite() {
     offT = null;
+    if (FILE) return;
     if (!offDirty || !raw || !meNow || !offOn()) return;
     offDirty = false;
     var cut = ISO(Date.now() - archDays * 86400000), tables = {};
@@ -1595,6 +1599,7 @@
   }
   // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
   function storedUser() {
+    if (FILE) return { id: FILE.me, expired: true };
     try {
       var j = JSON.parse(vGet(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);   // sealed with the code lock: known once it is open
       if (!sess || !sess.user || !sess.user.id) return null;
@@ -1605,6 +1610,7 @@
   // Remembered for 10 seconds, so the sign-in and the first read knock only once
   var knockAt = 0, knockP = null;
   function reachable() {
+    if (FILE) return Promise.resolve(false);
     if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
     if (knockP && Date.now() - knockAt < 10000) return knockP;
     knockAt = Date.now();
@@ -1760,11 +1766,13 @@
   var memQueue = null;
   function queueName() { return "ladaat-outbox:" + meNow; }
   function queue() {
+    if (FILE) return FILE.queue.slice();
     if (memQueue) return memQueue;
     try { return JSON.parse(vGet(queueName()) || "[]"); } catch (e) { return []; }   // through the code lock, when it is on (vGet)
   }
   function queueWrite(list) {
     sendMap = null;
+    if (FILE) { FILE.queue = list; FILE.save(); return; }
     if (memQueue) { memQueue = list; return; }
     try { if (list.length) { if (lockConf) vSet(queueName(), JSON.stringify(list)); else localStorage.setItem(queueName(), JSON.stringify(list)); } else vSet(queueName(), null); }
     catch (e) { memQueue = list; }   // the browser's storage is full or closed: the queue goes on in memory, and only a reload can lose it
@@ -3098,6 +3106,23 @@
   }
   // what waits in the file goes through the site's own save queue, as the signed-in member. Every message has its fixed id from the
   // moment it was written: one the database already holds is not sent again, and a plain reply is an insert, never written over
+  // what the member's own browser keeps for reading with no network, as one object, for the file
+  async function offlineCopy() {
+    var tables = {}; TABLES.forEach(function (t) { if (raw[t]) tables[t] = Array.from(raw[t].values()); });
+    var arch = await archRead(meNow).catch(function () { return null; });
+    return { v: 1, me: String(meNow), at: Date.now(), tables: tables, tally: pollTally, unread: unreadNow, v44: hasV44, arch: arch };
+  }
+  // what was written in the file joins this browser's own waiting list, and goes out the usual way (same rows, same ids: never twice)
+  async function offlinePush(file) {
+    if (!file || file.me !== meNow) throw new Error("other-member");
+    if (offlineNow || !(await signedIn(meNow))) throw new Error("offline");
+    var list = queue(), have = {}, mine = {};
+    list.forEach(function (e) { have[e.k] = 1; });
+    (file.queue || []).forEach(function (e) { mine[e.k] = 1; if (!have[e.k]) { e.state = "wait"; e.why = ""; list.push(e); applyToRaw(e); } });
+    queueWrite(list); await flushQueue();
+    var left = queue().filter(function (e) { return mine[e.k]; });
+    return { left: left, sent: (file.queue || []).filter(function (e) { return e.table === "posts"; }).length - left.filter(function (e) { return e.table === "posts"; }).length };
+  }
   async function offlineSend(file) {
     var me = meNow;
     if (!file || file.me !== me) throw new Error("other-member");
@@ -3129,7 +3154,7 @@
     return { sent: fresh.length, sentIds: fresh.map(function (o) { return o.id; }), left: left };
   }
 
-  window.LADAAT_DB = { offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { offlineCopy: offlineCopy, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

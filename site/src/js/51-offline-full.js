@@ -13,6 +13,9 @@
   }
   function offSpaces() { return state.spaces.filter(canSee).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: isAiChat(s) ? "עוזר AI" : spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
   async function offData() {
+    return { v: 2, me: state.me, at: Date.now(), copy: await window.LADAAT_DB.offlineCopy(), queue: [] };
+  }
+  async function offDataOld() {
     var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow), a = state.spaces.find(isAiChat);
     data.aiSpace = a ? a.id : null; data.aiAllowed = aiOn(a) && aiFeat("post") && !isReadOnly();
     data.look = { cls: document.documentElement.className, side: document.documentElement.getAttribute("data-side"), body: document.body.className, icons: {} };
@@ -73,13 +76,17 @@
   async function offAppText() {
     var get = function (u) { return fetch(u, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("load"); return r.text(); }); };
     var both = await Promise.all([get("offline-app.html"), get("offline-file.js"), get("./")]);
-    var tag = "<script src=\"offline-file.js\"><" + "/script>";
-    if (both[0].indexOf(tag) === -1) throw new Error("load");
-    var css = await offFileLib().then(function (F) { return F.look(both[2]); }), mark = "<style id=\"app-css\">";
-    if (both[0].indexOf(mark) === -1) throw new Error("load");
-    // the downloaded file holds everything, and may talk to no one
-    return both[0].replace(/ connect-src [^;"]+;/, "").replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
-      .replace(mark, function () { return "<style id=\"site-css\">\n" + css + "\n</style>\n" + mark; });
+    var page = both[2], css = await offFileLib().then(function (F) { return F.look(page); });
+    var re = /<script src="([^"]+)"><\/script>/g, js = {}, m;
+    while ((m = re.exec(page))) js[m[1]] = await get(m[1]);
+    page = page.replace(/<link [^>]*>/g, "").replace(/<noscript>[\s\S]*?<\/noscript>/g, "").replace(/<style>[\s\S]*?<\/style>/, "")
+      .replace("</title>", function () { return "</title>\n<style>" + css + "</style>"; })
+      .replace(re, function (all, u) { return "<script>" + js[u].replace(/<\/(script)/gi, "<\\/$1") + "<" + "/script>"; });
+    var tag = "<script src=\"offline-file.js\"><" + "/script>", mark = "/*SITE*/\"\"";
+    if (both[0].indexOf(tag) === -1 || both[0].indexOf(mark) === -1) throw new Error("load");
+    // the file holds everything, and may talk to no one
+    return both[0].replace(/ connect-src [^;"]+;/, " connect-src 'none';").replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
+      .replace(mark, function () { return JSON.stringify(page).replace(/<\//g, "<\\/").replace(/<!--/g, "<\\!--"); });
   }
   // the attachments go in a file of their own (the update file is written again on every message, and stays small)
   async function offFiles(F, data, key) {
@@ -112,13 +119,13 @@
       say("מכין את הקבצים…");
       var F = await offFileLib(), data = await offData();
       var key = await F.newKey(p1.value), text = await F.seal(data, key), app = await offAppText();
-      var files = await offFiles(F, data, key);
+      var files = null;
       if (folder) {
         for (var x of [[F.APP, app], [F.NAME, text]].concat(files ? [[F.FILES, files]] : [])) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
       }
       say("");
       prefsOf(state.me).offlineFullGot = true; save();
-      done.append(h("p", { class: "done", text: (folder ? "הקבצים נשמרו. " : "") + data.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
+      done.append(h("p", { class: "done", text: (folder ? "הקבצים נשמרו. " : "") + data.copy.tables.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
       if (!folder) done.append(h("div", { class: "row" },
         h("button", { class: "btn", type: "button", id: "off-dl-app", onclick: function () { offSaveAs(F.APP, app, "text/html"); } }, "להוריד את האפליקציה"),
         h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, text); } }, "להוריד את קובץ העדכון"),
@@ -144,6 +151,16 @@
       say("פותח את הקובץ…");
       var F = await offFileLib(), o = await F.open(text, p1.value);
       say("שולח ומעדכן…");
+      if (o.data.v === 2) {
+        var got = await window.LADAAT_DB.offlinePush(o.data), next = await offData();
+        next.queue = got.left;
+        var sealed = await F.seal(next, o.key);
+        if (handle) { var wr = await handle.createWritable(); await wr.write(sealed); await wr.close(); }
+        say("");
+        done.append(h("p", { class: "done", text: (got.sent === 1 ? "נשלחה הודעה אחת." : "נשלחו " + got.sent + " הודעות.") + " הקובץ עודכן." + (got.left.length ? " " + got.left.length + " פעולות לא נשלחו ונשארו בקובץ." : "") }));
+        if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, sealed); } }, "להוריד את הקובץ המעודכן")));
+        return;
+      }
       var asks = o.data.me === state.me ? (o.data.outbox || []).filter(function (x) { return x.toAi; }) : [];
       if (asks.length) await offAiRoom(asks);
       var res = await window.LADAAT_DB.offlineSend(o.data), answered = 0, unanswered = 0;

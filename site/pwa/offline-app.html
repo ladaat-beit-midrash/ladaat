@@ -3,369 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; font-src data:; manifest-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src 'self'">
-<title>לדעת · בלי אינטרנט</title>
-<style id="app-css">
-body.off-gate{display:flex;min-height:100vh;margin:0}
-.gate-box{margin:auto;width:min(440px,92%);padding:28px 32px}
-.gate-box input{display:block;width:100%;margin:8px 0 14px}
-.err{color:#a3271f;min-height:1.5em}
-#compose-files{display:none}
-.posts img,.bubbles img.att{max-width:100%;max-height:420px;display:block;margin-top:6px;border-radius:6px}
-.off-note{padding:8px 24px;text-align:center}
-.off-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end;padding-top:8px}
-.off-when{font-size:.8rem;opacity:.75;white-space:nowrap}
-</style>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self'; font-src data:; manifest-src 'self'; img-src data: blob: 'self'; media-src data: blob:">
+<title>לדעת</title>
+<style>body{font:16px/1.6 "Segoe UI",Arial,sans-serif;background:#f3f6f5;color:#14202b;display:flex;min-height:100vh;margin:0}
+div,form{margin:auto;width:min(420px,90%);background:#fff;border:1px solid #d8e0de;border-radius:12px;padding:28px}
+h2{margin:0 0 12px;color:#23405e}input,button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid #23405e}
+input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e;color:#fff;cursor:pointer}p.err{color:#a3271f}</style>
 </head>
 <body>
 <script src="offline-file.js"></script>
 <script>
 (function () {
   "use strict";
-  var F = LadaatFile, D = null, key = null, handle = null, pw = "", at = null, dirty = false, note = "", cur = null, replyTo = null, draft = {};
-  var PICK = [{ description: "קובץ עדכון של לדעת", accept: { "application/octet-stream": [".ladaat"] } }];
-  function h(tag, a) {
-    var e = document.createElement(tag), i, k;
-    for (k in a || {}) { if (k.slice(0, 2) === "on") e[k] = a[k]; else if (a[k] != null && a[k] !== false) e.setAttribute(k, a[k] === true ? "" : a[k]); }
-    for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]);
-    return e;
-  }
-  function show() { var args = arguments; Array.from(document.body.children).forEach(function (c) { if (c.tagName !== "SCRIPT") c.remove(); }); document.body.append.apply(document.body, args); }
-  // the classes the site puts on <html> (its look, and the member's own display choices), so the same style sheet draws the same page
-  var LOOK = "priv-look-1 luxe macos lx-rise lx-genie blue-only side-groups sw-member-card profile-polish sw-mac-motion sw-glass-gate sw-hist-float sw-side-links";
-  function dress() {
-    var l = (D && D.look) || {};
-    document.documentElement.className = l.cls || LOOK; document.documentElement.setAttribute("data-side", l.side || "a");
-    document.body.className = (l.body || "") + (D ? "" : " off-gate");
-  }
-  // the installed app (from the site's address) has no sheet inside it: it gathers it once from the site, and the service worker keeps it
-  var web0 = /^https?:$/.test(location.protocol);
-  if (web0 && !document.getElementById("site-css")) fetch("./").then(function (r) { return r.text(); }).then(F.look).then(function (css) {
-    var st = document.createElement("style"); st.id = "site-css"; st.textContent = css; document.head.insertBefore(st, document.getElementById("app-css"));
-  }).catch(function () {});
-  function ic(n) { var t = document.createElement("template"); t.innerHTML = (D.look && D.look.icons && /^<svg[^<]*(<(path|circle|rect|line|polyline|polygon|g|\/)[^<]*)*$/.test(D.look.icons[n] || "") ? D.look.icons[n] : ""); return t.content.firstChild; }
-  function av(p, small) {
-    if (p.ai) return h("span", { class: "av ai" }, "AI");
-    var a = (D.av || {})[p.author] || {}, n = name(p);
-    return h("span", { class: "av seal hued" + (small ? " sm" : ""), style: a.s || "", title: n }, small ? n.charAt(0) : a.t || n.charAt(0));
-  }
-  var when = function (ms) { return new Date(ms).toLocaleString("he-IL", { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
-
-  // ---------- installed as an app with its own icon (from the site's address only; a copy opened from the disk needs none) ----------
-  var web = /^https?:$/.test(location.protocol), installEvt = null, lastHandle = null;
-  if (web) {
-    document.head.append(h("link", { rel: "manifest", href: "offline.webmanifest" }), h("link", { rel: "icon", href: "icon-192.png" }));
-    if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(function () {});
-    window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; var b = document.getElementById("install"); if (b) b.hidden = false; });
-    window.addEventListener("appinstalled", function () { installEvt = null; var b = document.getElementById("install"); if (b) b.hidden = true; });
-  }
-  // the browser remembers which file was opened last (the handle only, never its content or the password)
-  function handles(mode, fn) {
-    return new Promise(function (ok, no) {
-      var r = indexedDB.open("ladaat-offline-app", 1);
-      r.onupgradeneeded = function () { r.result.createObjectStore("h"); };
-      r.onerror = function () { no(r.error); };
-      r.onsuccess = function () { var tx = r.result.transaction("h", mode), q; try { q = fn(tx.objectStore("h")); } catch (e) { return no(e); } tx.oncomplete = function () { r.result.close(); ok(q.result); }; tx.onerror = function () { no(tx.error); }; };
-    });
-  }
-  async function openLast() {
-    try {
-      if ((await lastHandle.queryPermission({ mode: "readwrite" })) !== "granted" && (await lastHandle.requestPermission({ mode: "readwrite" })) !== "granted") return;
-      handle = lastHandle; ask(await (await handle.getFile()).text());
-    } catch (e) { gate("לא מצאתי את הקובץ. בדוק שהדיסק מחובר, או בחר אותו מחדש."); }
-  }
-
-  // ---------- opening ----------
-  function gate(msg) {
-    dress();
-    show(h("div", { class: "panel gate-box" }, h("h2", null, "לדעת בלי אינטרנט"),
-      h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + "), מהדיסק או מהמחשב."),
-      h("button", { type: "button", class: "btn btn-main", id: "pick", onclick: pickFile }, "לבחור קובץ עדכון"), " ",
-      lastHandle ? h("button", { type: "button", class: "btn quiet", onclick: openLast }, "הקובץ האחרון") : null,
-      web ? h("p", null, h("button", { type: "button", class: "btn quiet", id: "install", hidden: !installEvt, onclick: function () { var e = installEvt; installEvt = null; this.hidden = true; if (e) e.prompt(); } }, "להתקין במחשב, עם סמל")) : null,
-      h("p", { class: "err" }, msg || "")));
-  }
-  async function pickFile() {
+  var F = LadaatFile, SITE = /*SITE*/"", handle = null;
+  function h(tag, a) { var e = document.createElement(tag), k, i; for (k in a || {}) { if (k.slice(0, 2) === "on") e[k] = a[k]; else e.setAttribute(k, a[k]); } for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]); return e; }
+  function show(x) { var o = document.querySelector("body>div,body>form"); if (o) o.remove(); document.body.append(x); }
+  function gate(msg) { show(h("div", null, h("h2", null, "לדעת"), h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + ")."), h("button", { type: "button", id: "pick", onclick: pick }, "לבחור קובץ עדכון"), h("p", { class: "err" }, msg || ""))); }
+  async function pick() {
     if (window.showOpenFilePicker) {
-      try {
-        handle = (await showOpenFilePicker({ types: PICK }))[0];
-        handles("readwrite", function (s) { return s.put(handle, "last"); }).catch(function () {});
-        ask(await (await handle.getFile()).text()); return;
-      }
+      try { handle = (await showOpenFilePicker())[0]; ask(await (await handle.getFile()).text()); return; }
       catch (e) { if (e.name === "AbortError") return; handle = null; }
     }
-    var i = h("input", { type: "file", accept: ".ladaat" });
-    i.onchange = async function () { if (i.files[0]) ask(await i.files[0].text()); };
-    i.click();
+    var i = h("input", { type: "file", accept: ".ladaat" }); i.onchange = async function () { ask(await i.files[0].text()); }; i.click();
   }
   function ask(text) {
     try { F.head(text); } catch (e) { return gate("זה לא קובץ עדכון של לדעת."); }
     var inp = h("input", { type: "password", id: "pw", autocomplete: "off" }), err = h("p", { class: "err" });
-    var form = h("form", { class: "panel gate-box" }, h("h2", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit", class: "btn btn-main" }, "פתיחה"), err);
+    var form = h("form", null, h("h2", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
     form.onsubmit = async function (ev) {
       ev.preventDefault(); err.textContent = "רגע…";
       try {
-        var o = await F.open(text, inp.value); D = o.data; key = o.key; pw = inp.value; at = D.at;
-        D.outbox = D.outbox || []; D.reads = D.reads || {}; D.local = D.local || {};
-        main();
+        var o = await F.open(text, inp.value);
+        if (o.data.v !== 2) { err.textContent = "הקובץ ישן. מורידים אותו מחדש מהאתר."; return; }
+        open(o.data, o.key);
       } catch (e) { err.textContent = e.message === "wrong-password" ? "הסיסמה אינה נכונה." : "לא הצלחתי לפתוח את הקובץ."; }
     };
     show(form); inp.focus();
   }
-
-  // ---------- saving: into the same file, when the browser lets; else the member saves a fresh copy ----------
-  var saving = Promise.resolve();
-  function save(askFirst) { dirty = true; saving = saving.then(function () { return write(askFirst); }).catch(function () { note = "לא הצלחתי לשמור בקובץ. בדוק שהדיסק מחובר."; bar(); }); return saving; }
-  async function write(askFirst) {
-    if (!handle) return bar();
-    var rw = { mode: "readwrite" };
-    if ((await handle.queryPermission(rw)) !== "granted" && (!askFirst || (await handle.requestPermission(rw)) !== "granted")) return bar();
-    await merge();
-    var text = await F.seal(D, key), w = await handle.createWritable();
-    await w.write(text); await w.close();
-    dirty = false; note = ""; bar();
-  }
-  // the site synced this file while it was open here: take what it holds, and keep what was written here and is not in it
-  async function merge() {
-    var other;
-    try { other = (await F.open(await (await handle.getFile()).text(), pw, key)).data; } catch (e) { return; }
-    if (other.me !== D.me || other.at === at) return;
-    var have = {}; other.posts.forEach(function (p) { have[p.id] = 1; }); (other.outbox || []).forEach(function (p) { have[p.id] = 1; });
-    var mine = D.outbox.filter(function (p) { return !have[p.id]; }), local = D.local;
-    D = other; at = D.at; D.outbox = (D.outbox || []).concat(mine); D.local = Object.assign(D.local || {}, local);
-    render();
-  }
-  async function saveCopy() {
-    var url = URL.createObjectURL(new Blob([await F.seal(D, key)])), a = h("a", { href: url, download: F.NAME });
-    a.click(); dirty = false; note = "נשמר עותק חדש בתיקיית ההורדות. העבר אותו לדיסק במקום הישן."; bar();
-  }
-
-  // ---------- attachments: a file of their own, opened when wanted ----------
-  var bundle = null, made = {};
-  var KINDS = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" };
-  async function openFiles(text) {
-    try { var o = await F.open(text, pw, key); if (o.data.me !== D.me) throw 0; bundle = o.data.files; made = {}; note = ""; render(); }
-    catch (e) { note = "זה לא קובץ הקבצים שלך, או שהסיסמה שלו אחרת."; bar(); }
-  }
-  async function pickFiles() {
-    if (window.showOpenFilePicker) {
-      try { openFiles(await (await (await showOpenFilePicker({ types: PICK }))[0].getFile()).text()); return; }
-      catch (e) { if (e.name === "AbortError") return; }
+  function open(data, key) {
+    var saving = Promise.resolve(), dirty = false;
+    // nothing of the content is left in this computer's browser: it lives in the file alone
+    var mem = {}, store = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; }, clear: function () { mem = {}; }, key: function (i) { return Object.keys(mem)[i] || null; }, get length() { return Object.keys(mem).length; } };
+    Object.defineProperty(window, "localStorage", { configurable: true, value: store });
+    Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
+    async function write() {
+      data.queue = window.LADAAT_FILE.queue;
+      var text = await F.seal(data, key);
+      if (handle && (await handle.requestPermission({ mode: "readwrite" })) === "granted") { var w = await handle.createWritable(); await w.write(text); await w.close(); dirty = false; return; }
+      offer(text);
     }
-    var i = h("input", { type: "file", accept: ".ladaat", id: "files-input" });
-    i.onchange = async function () { if (i.files[0]) openFiles(await i.files[0].text()); i.remove(); };
-    i.style.display = "none"; document.body.append(i); i.click();
-  }
-  function attView(a) {
-    var x = a.b64 ? a : bundle && bundle[a.path];
-    if (!x) return h("blockquote", null, "קובץ מצורף: " + a.name + (bundle ? " (נמצא רק באתר)" : ""));
-    var k = a.path || a.name + a.b64.length;
-    if (!made[k]) made[k] = URL.createObjectURL(new Blob([Uint8Array.from(atob(x.b64), function (c) { return c.charCodeAt(0); })], { type: x.type }));
-    if (/^image\//.test(x.type)) return h("img", { class: "att", src: made[k], alt: a.name });
-    if (/^audio\//.test(x.type)) return h("audio", { src: made[k], controls: true });
-    return h("a", { href: made[k], download: a.name }, a.name);
-  }
-
-  // ---------- reading ----------
-  function all() { return D.posts.concat(D.outbox.filter(function (o) { return !D.posts.some(function (p) { return p.id === o.id; }); }).map(function (o) { return Object.assign({ author: D.me, pending: true }, o); })); }
-  function inPlace(p, c) { return c.thread ? p.thread === c.thread : p.space === c.space && !p.thread; }
-  function seen(k) { return Math.max(D.reads[k] || 0, D.local[k] || 0); }
-  function keyOf(c) { return c.thread ? "t:" + c.thread : "s:" + c.space; }
-  function unread(c, posts) { var s = seen(keyOf(c)); return posts.filter(function (p) { return !p.pending && p.author !== D.me && p.ts > s && inPlace(p, c); }).length; }
-  function threadsOf(space) { return D.threads.concat(D.outbox.filter(function (o) { return o.title && !D.threads.some(function (t) { return t.id === o.thread; }); }).map(function (o) { return { id: o.thread, space: o.space, title: o.title, ts: o.ts }; })).filter(function (t) { return t.space === space; }); }
-  function name(p) { return p.ai ? "עוזר AI" : D.users[p.author] || "חבר"; }
-
-  function navItem(icon, label, on, n, go) {
-    return h("li", null, h("button", { type: "button", class: "navitem" + (n ? " has-new" : ""), "aria-current": on ? "true" : "false", onclick: go }, ic(icon), h("span", { class: "nm" }, label), n ? h("span", { class: "unread-b" }, String(n)) : null));
-  }
-  function lasts(posts) { var last = {}; posts.forEach(function (p) { var k = p.thread || p.space; if (!(last[k] > p.ts)) last[k] = p.ts; }); return last; }
-  function forums() { return D.spaces.filter(function (s) { return s.kind !== "chat"; }); }
-  function chats() { var last = lasts(all()); return D.spaces.filter(function (s) { return s.kind === "chat" && s.id !== D.aiSpace; }).sort(function (a, b) { return (last[b.id] || 0) - (last[a.id] || 0); }); }
-  function go(c) { cur = c; replyTo = null; render(); document.getElementById("scroller").scrollTop = 0; }
-  function sec(cat, title, items) { return h("div", { class: "side-cat " + cat }, h("section", null, title ? h("h3", null, title) : null, h("ul", { class: "navlist" }, ...items))); }
-  function side() {
-    var posts = all(), nav = h("nav", { class: "side side-cats", id: "side" });
-    nav.append(sec("cat-spaces", "מרחבים", [navItem("textlines", "בית המדרש", !cur, 0, function () { go(null); })].concat(forums().map(function (s) {
-      var n = threadsOf(s.id).reduce(function (m, t) { return m + unread({ space: s.id, thread: t.id }, posts); }, 0);
-      return navItem("msgs", s.title, cur && !cur.thread && !cur.fresh && cur.space === s.id, n, function () { go({ space: s.id, thread: null, forum: true }); });
-    }))));
-    var list = chats();
-    if (list.length) nav.append(sec("cat-private", "שיחות פרטיות", list.map(function (s) {
-      return navItem("chat", s.title, cur && cur.space === s.id && !cur.thread, unread({ space: s.id, thread: null }, posts), function () { open({ space: s.id, thread: null }); });
-    })));
-    var more = [];
-    if (D.aiAllowed) more.push(navItem("spark", "השאלות שלי לעוזר", cur && cur.ai, 0, function () { open({ space: D.aiSpace || "ai", thread: null, ai: true }); }));
-    [["article", "מאמרים", "feather"], ["inspiration", "השראות", "plus"]].forEach(function (k) {
-      if (D.threads.some(function (t) { return t.kind === k[0]; })) more.push(navItem(k[2], k[1], cur && cur.list === k[0], 0, function () { go({ list: k[0], title: k[1] }); }));
-    });
-    if ((D.summaries || []).length) more.push(navItem("book", "סיכומי סוגיות", cur && cur.list === "sum", 0, function () { go({ list: "sum", title: "סיכומי סוגיות" }); }));
-    if (more.length) nav.append(sec("cat-tools", null, more));
-    return nav;
-  }
-  function row(title, line, who, ts, n, press) {
-    return h("li", null, h("div", { class: "thread-row gist-row" + (n ? " has-new" : ""), role: "button", tabindex: "0", onclick: press, onkeydown: function (e) { if (e.key === "Enter") press(); } },
-      h("span", { class: "gr-main" }, h("span", { class: "gr-head" }, h("b", null, title)), line ? h("span", { class: "gr-line" }, h("span", null, line.slice(0, 160))) : null),
-      h("span", { class: "gr-side" }, who ? h("span", { class: "gr-who" }, who) : null, ts ? h("span", { class: "gr-when" }, when(ts)) : null, n ? h("span", { class: "unread-b" }, n + " חדשות") : null)));
-  }
-  function threadRows(list) {
-    var posts = all(), last = lasts(posts);
-    return h("div", { class: "panel" }, h("ul", { class: "threads gist-list" }, ...list.sort(function (a, b) { return (last[b.id] || b.ts || 0) - (last[a.id] || a.ts || 0); }).map(function (t) {
-      var mine = posts.filter(function (p) { return p.thread === t.id; }).sort(function (a, b) { return a.ts - b.ts; }), end = mine[mine.length - 1];
-      return row(t.title, t.abstract || (end && end.text), end && name(end), last[t.id], unread({ space: t.space, thread: t.id }, posts), function () { open({ space: t.space, thread: t.id }); });
-    })));
-  }
-  function threadsOfAll() { var out = []; forums().forEach(function (s) { out = out.concat(threadsOf(s.id).filter(function (t) { return !t.kind; })); }); return out; }
-  function open(c) {
-    var posts = all(), had = unread(c, posts);
-    cur = c; replyTo = null; cur.since = seen(keyOf(c));
-    if (had) { D.local[keyOf(c)] = Math.max.apply(null, posts.filter(function (p) { return inPlace(p, c); }).map(function (p) { return p.ts; })); save(false); }
-    render();
-    var mk = document.querySelector(".newline"), bb = document.getElementById("bubbles");
-    if (bb) bb.scrollTop = bb.scrollHeight;
-    if (mk) mk.scrollIntoView({ block: "center" }); else document.getElementById("scroller").scrollTop = 0;
-  }
-  function body() {
-    var main = h("main", { class: "main", id: "main" }), box = h("div", { class: "main" });
-    var back = function (to, label) { return h("button", { class: "back", type: "button", onclick: function () { go(to); } }, label); };
-    if (!cur) {
-      var posts0 = all(), fresh = D.spaces.reduce(function (n, s) { return n + (s.kind === "chat" ? unread({ space: s.id, thread: null }, posts0) : threadsOf(s.id).reduce(function (m, t) { return m + unread({ space: s.id, thread: t.id }, posts0); }, 0)); }, 0);
-      main.append(h("div", { class: "home-hero" }, h("div", null, h("h2", null, "בית המדרש"), h("p", null, "שלום " + String(D.meName).split(" ")[0] + ". " + (fresh ? "יש " + fresh + " הודעות שלא קראת" : "הכול נקרא")))), box);
-      box.append(threadRows(threadsOfAll()));
-      return main;
+    // where the browser cannot write back into the file, a quiet button hands over the updated one
+    function offer(text) {
+      var b = document.getElementById("off-save") || document.body.appendChild(h("button", { type: "button", id: "off-save", style: "position:fixed;left:16px;bottom:16px;z-index:9999;padding:10px 18px;border-radius:8px;border:0;background:#23405e;color:#fff" }, "לשמור את קובץ העדכון"));
+      b.onclick = function () { var a = h("a", { href: URL.createObjectURL(new Blob([text])), download: F.NAME }); a.click(); dirty = false; b.remove(); };
     }
-    main.append(box);
-    if (cur.forum || cur.list === "article" || cur.list === "inspiration") {
-      var sp = cur.forum && D.spaces.find(function (s) { return s.id === cur.space; });
-      box.append(back(null, "בית המדרש"), h("div", { class: "head" }, h("h2", null, sp ? sp.title : cur.title), h("span", { class: "spacer" }),
-        sp ? h("button", { type: "button", class: "btn btn-main sm new", onclick: function () { go({ space: sp.id, thread: null, fresh: true }); } }, "דיון חדש") : null));
-      box.append(threadRows(sp ? threadsOf(sp.id).filter(function (t) { return !t.kind; }) : D.threads.filter(function (t) { return t.kind === cur.list; })));
-      return main;
-    }
-    if (cur.list === "sum") {
-      box.append(back(null, "בית המדרש"), h("div", { class: "head" }, h("h2", null, cur.title)), h("div", { class: "panel" }, h("ul", { class: "threads gist-list" }, ...D.summaries.map(function (b) {
-        return row(b.data.title || "סיכום", b.data.question, null, null, 0, function () { go({ space: b.space, thread: b.thread, sum: b }); });
-      }))));
-      return main;
-    }
-    var posts = all(), byId = {}; posts.forEach(function (p) { byId[p.id] = p; });
-    if (cur.sum) {
-      var d = cur.sum.data, full = D.threads.find(function (t) { return t.id === cur.thread; });
-      var part = function (t, text) { return text ? h("div", null, h("h3", { class: "disc-head" }, t), h("div", { class: "body" }, text)) : null; };
-      box.append(back({ list: "sum", title: "סיכומי סוגיות" }, "סיכומי סוגיות"), h("div", { class: "thread-title" }, h("h2", null, d.title || "סיכום")),
-        h("article", { class: "article" }, h("div", { class: "body" }, d.question || ""),
-          ...(d.methods || []).map(function (m) { return part(m.name || "", m.text || ""); }), part("מקורות", (d.sources || []).join("\n")), part("לאן הגיע הדיון", d.reached),
-          full ? h("p", null, h("button", { type: "button", class: "btn quiet", onclick: function () { open({ space: full.space, thread: full.id }); } }, "לדיון המלא")) : null));
-      return main;
-    }
-    var space = D.spaces.find(function (s) { return s.id === cur.space; }) || { title: "עוזר AI" }, th = cur.thread && threadsOf(cur.space).find(function (t) { return t.id === cur.thread; });
-    var isChat = !cur.thread && !cur.fresh, list = cur.fresh ? [] : posts.filter(function (p) { return inPlace(p, cur); }).sort(function (a, b) { return a.ts - b.ts; });
-    var isLine = function (p, marked) { return !marked && !p.pending && p.author !== D.me && p.ts > cur.since && cur.since; };
-    var drop = function (p) { D.outbox = D.outbox.filter(function (o) { return o.id !== p.id; }); save(true); render(); };
-    var answer = function (p) { replyTo = p.id; render(); document.querySelector(".composer textarea").focus(); };
-    var actions = function (p) { return h("div", { class: "actions" }, p.pending ? h("button", { type: "button", class: "act", onclick: function () { drop(p); } }, "מחיקה לפני השליחה") : h("button", { type: "button", class: "act", onclick: function () { answer(p); } }, "תגובה")); };
-    var quote = function (p) { var q = p.replyTo && byId[p.replyTo]; return q ? h("blockquote", { class: "quote" }, h("b", null, name(q) + ": "), q.text.slice(0, 160)) : null; };
-    var files = function (p) { return p.files ? h("div", null, ...p.files.map(attView)) : null; };
-    var marked = false, mark = function () { marked = true; return h("div", { class: "newline" }, "מכאן לא נקראו"); };
-    if (isChat) {
-      var bub = h("div", { class: "bubbles", id: "bubbles" }), prev = null;
-      list.forEach(function (p) {
-        if (isLine(p, marked)) bub.append(mark());
-        var mine = p.author === D.me && !p.ai, cont = prev && prev.author === p.author && !!prev.ai === !!p.ai; prev = p;
-        bub.append(h("div", { class: "bubble " + (mine ? "mine" : "theirs") + (cont ? " cont" : "") },
-          mine ? null : cont ? h("span", { class: "av-space" }) : av(p, true),
-          h("div", { class: "col" }, h("div", { class: "bx" }, mine || cont ? null : h("div", { class: "who" }, name(p)), quote(p), h("div", { class: "body" }, p.text), files(p),
-            h("div", { class: "tm" }, h("time", null, when(p.ts) + (p.pending ? " · ממתינה לשליחה" : "")))), actions(p))));
-      });
-      if (!list.length) bub.append(h("div", { class: "empty" }, cur.ai ? "כותבים כאן שאלה. היא תישלח בסנכרון, והתשובה תגיע לקובץ." : "עוד אין הודעות."));
-      box.append(h("div", { class: "head" }, h("h2", null, cur.ai ? "עוזר AI" : space.title)), h("div", { class: "panel chat-panel" }, bub));
-    } else {
-      box.append(back({ space: cur.space, thread: null, forum: true }, space.title), h("div", { class: "thread-title" }, h("h2", null, cur.fresh ? "דיון חדש ב" + space.title : th ? th.title : space.title),
-        th && !cur.fresh ? h("div", { class: "row th-meta" }, h("span", { class: "th-sub" }, h("span", null, list.length === 1 ? "הודעה אחת" : list.length + " הודעות"))) : null));
-      if (th && th.abstract && !cur.fresh) box.append(h("p", { class: "abstract" }, th.abstract));
-      var wrap = h("div", { class: "posts" });
-      list.forEach(function (p, i) {
-        if (isLine(p, marked)) wrap.append(mark());
-        wrap.append(h("article", { class: "post " + (i && p.replyTo ? "reply" : "root") + (p.ai ? " ai" : "") + (p.pending ? " pending" : "") },
-          av(p), h("div", { class: "b" }, h("div", { class: "meta" }, h("b", { class: "name-link" }, name(p)), h("time", null, when(p.ts)), p.pending ? h("span", { class: "lbl" }, "ממתינה לשליחה") : p.written && p.ts - p.written > 300000 ? h("span", { class: "lbl" }, "נכתב ב-" + when(p.written)) : null),
-            quote(p), h("div", { class: "body" }, p.text), files(p), actions(p))));
-      });
-      box.append(wrap);
-    }
-    var k = keyOf(cur) + (cur.fresh ? ":new" : ""), title = cur.fresh ? h("input", { id: "title", placeholder: "נושא הדיון", maxlength: "150", value: draft[k + ":title"] || "" }) : null;
-    var ta = h("textarea", { rows: "3", placeholder: "כתיבת הודעה", maxlength: "20000" });
-    ta.value = draft[k] || "";
-    var chosen = draft[k + ":files"] || [], pick = h("input", { type: "file", id: "compose-files", multiple: true, "aria-label": "צירוף קבצים" });
-    pick.onchange = async function () {
-      var list = [], total = D.outbox.reduce(function (n, o) { return n + (o.files || []).reduce(function (m, a) { return m + a.size; }, 0); }, 0), bad = "";
-      for (var f of Array.from(pick.files).slice(0, 3)) {
-        var type = KINDS[(f.name.split(".").pop() || "").toLowerCase()];
-        if (!type) bad = "אפשר לצרף תמונה, PDF, קובץ Word או הקלטה.";
-        else if (f.size > 5e6 || total + f.size > 15e6) bad = "הקובץ גדול מדי: עד 5 מגה לקובץ, ו-15 מגה לכל מה שממתין.";
-        else {
-          total += f.size;
-          var url = await new Promise(function (ok) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.readAsDataURL(f); });
-          list.push({ name: f.name, type: type, size: f.size, b64: url.split(",")[1] || "" });
-        }
-      }
-      draft[k + ":files"] = list; note = bad; render();
-    };
-    ta.oninput = function () { draft[k] = ta.value; };
-    if (title) title.oninput = function () { draft[k + ":title"] = title.value; };
-    function send() {
-      var text = ta.value.trim(), t = title && title.value.trim();
-      if ((!text && !chosen.length) || (title && !t)) { (title && !t ? title : ta).focus(); return; }
-      var o = { id: crypto.randomUUID(), space: cur.space, thread: cur.fresh ? crypto.randomUUID() : cur.thread, text: text, ts: Date.now(), replyTo: replyTo };
-      if (t) o.title = t;
-      if (cur.ai) o.toAi = true;
-      if (chosen.length) o.files = chosen;
-      D.outbox.push(o); delete draft[k + ":files"]; delete draft[k]; delete draft[k + ":title"]; replyTo = null;
-      if (cur.fresh) cur = { space: cur.space, thread: o.thread, since: 0 };
-      save(true); render();
-      toEnd();
-    }
-    ta.onkeydown = function (e) { if (e.key === "Enter" && e.ctrlKey) send(); };
-    var r = replyTo && byId[replyTo];
-    box.append(h("div", { class: (isChat ? "" : "panel ") + "composer", id: "compose" },
-      r ? h("div", { class: "replying" }, h("span", null, "מגיבים ל" + name(r) + ": \"" + r.text.slice(0, 120) + "\""), h("button", { type: "button", onclick: function () { replyTo = null; render(); } }, "✕")) : null,
-      title, h("div", { class: "ta-wrap" }, ta),
-      chosen.length ? h("div", { class: "src-chips" }, ...chosen.map(function (a) { return h("span", { class: "src-chip" }, a.name); })) : null,
-      h("div", { class: "row" }, h("button", { type: "button", class: "btn quiet sm", onclick: function () { pick.click(); } }, "צירוף קבצים"), h("span", { class: "spacer" }), h("button", { type: "button", class: "btn btn-main sm", id: "send", onclick: send }, "שליחה")), pick));
-    return main;
+    window.LADAAT_FILE = { me: data.me, copy: data.copy, queue: data.queue || [], save: function () { dirty = true; saving = saving.then(write).catch(function () { alert("לא הצלחתי לשמור בקובץ. בדוק שהדיסק מחובר."); }); } };
+    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    document.open(); document.write(SITE); document.close();
   }
-  function bar() {
-    var el = document.getElementById("bar"); if (!el || !D) return;
-    el.textContent = "";
-    var n = D.outbox.length;
-    el.append(h("span", { class: "off-when" }, "עודכן ב-" + when(D.at) + (n ? " · " + n + " ממתינות לשליחה" : "")));
-    if (dirty && !handle) el.append(h("button", { type: "button", class: "btn quiet sm", onclick: saveCopy }, "לשמור את קובץ העדכון"));
-    else if (dirty) el.append(h("button", { type: "button", class: "btn quiet sm", onclick: function () { save(true); } }, "לשמור בקובץ"));
-    if (!bundle && D.posts.some(function (p) { return p.files; })) el.append(h("button", { type: "button", class: "btn quiet sm", id: "open-files", onclick: pickFiles }, "לפתוח את הקבצים המצורפים"));
-    if (n && D.site) el.append(h("a", { href: D.site, target: "_blank", rel: "noopener", class: "btn quiet sm" }, "לסנכרון באתר"));
-    var w = document.getElementById("note"); w.textContent = note; w.hidden = !note;
-  }
-  function toEnd() { var sc = document.getElementById("scroller"), bb = document.getElementById("bubbles"); if (bb) bb.scrollTop = bb.scrollHeight; var c = document.getElementById("compose"); if (c) c.scrollIntoView({ block: "end" }); }
-  function render() {
-    var sc = document.getElementById("scroller"), bb = document.getElementById("bubbles"), top = sc ? sc.scrollTop : 0, btop = bb ? bb.scrollTop : 0;
-    dress();
-    var tab = function (label, on, press) { return h("button", { type: "button", "aria-current": on ? "true" : "false", onclick: press }, h("span", { class: "nav-w" }, label)); };
-    var inChat = cur && !cur.thread && !cur.forum && !cur.list && !cur.fresh;
-    show(h("div", { dir: "rtl", lang: "he" },
-      h("header", { class: "top" }, h("div", { class: "wrap head-grid" },
-        h("nav", { class: "topnav", id: "topnav" }, tab("בית המדרש", !inChat, function () { go(null); }), chats().length ? tab("צ'אט", inChat, function () { open({ space: chats()[0].id, thread: null }); }) : null),
-        h("a", { class: "brand-box", href: "#", onclick: function (e) { e.preventDefault(); go(null); } }, h("h1", { class: "brand" }, "לדעת"), h("div", { class: "motto" }, "ולא יהיה עסק כל העולם אלא לדעת את ה׳")),
-        h("div", { class: "top-tools" }, h("button", { class: "me-btn", type: "button" }, av({ author: D.me }, true), h("span", null, String(D.meName).split(" ")[0]))))),
-      h("div", { id: "scroller" }, h("div", { class: "wrap off-strip" }, h("span", { id: "bar", class: "off-bar" })), h("div", { class: "off-note", id: "note" }), h("div", { class: "wrap app", id: "app" }, side(), body()))));
-    bar();
-    document.getElementById("scroller").scrollTop = top; if (document.getElementById("bubbles")) document.getElementById("bubbles").scrollTop = btop;
-  }
-  function main() {
-    cur = null; render();
-    if (!D.outbox.length) return;
-    note = "יש הודעות שמחכות. במחשב עם אינטרנט: נכנסים לאתר, הגדרות, ״לסנכרן קובץ עדכון״, ובוחרים את הקובץ הזה."; bar();
-  }
-  window.addEventListener("beforeunload", function (e) { if (dirty && D && (D.outbox.length || Object.keys(D.local).length)) { e.preventDefault(); e.returnValue = ""; } });
   gate();
-  if (window.showOpenFilePicker) handles("readonly", function (s) { return s.get("last"); }).then(function (x) { if (x && x.queryPermission && !D) { lastHandle = x; if (document.getElementById("pick")) gate(); } }).catch(function () {});
 })();
 </script>
 </body>
