@@ -1199,7 +1199,7 @@
       if (s.public) return;
       var dbId = spaceDbId(s.id);
       // a circle's chat takes its members from the circle's forum, in the database (update-57.sql); writing them twice would be refused
-      if (!s.fixed && s.owner === me && !(s.circle && s.circle !== s.id && !s.sub)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
+      if (!s.fixed && (s.owner === me || (isAdmin && s.members.indexOf(me) >= 0)) && !(s.circle && s.circle !== s.id && !s.sub)) s.members.forEach(function (m) { add("space_members", dbId + "|" + m, { space_id: dbId, member_id: m }, "insertOnly"); });
       // after the rows it needs, in the same queue; the count makes inviting someone more a new request
       if (s.announce && s.owner === me) add("chat_opened", dbId, { s: dbId, n: s.members.length }, "rpc");
     });

@@ -9709,7 +9709,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function spaceMore(s) {
     var items = [
       s.circle && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "circleMembers" }); } }, icon("people"), s.sub ? (s.kind === "chat" ? "חברי הצ'אט" : "חברי הפורום") : "חברי הקבוצה") : null,
-      !s.public && s.owner === state.me ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle && !s.sub ? "צירוף חברים" : "הזמנת משתתפים") : null,
+      !s.public && (s.owner === state.me || (isAdmin() && !s.fixed && s.members.indexOf(state.me) !== -1)) ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "invite" }); } }, icon("plus"), s.circle && !s.sub ? "צירוף חברים" : "הזמנת משתתפים") : null,
       // an existing private forum moves into a group (update-277): its owner, and the management
       groupsFor(s).length ? h("button", { class: "act", type: "button", onclick: function () { ui.spMore = null; openModal({ kind: "toGroup", id: s.id }); } }, icon("people"), "העברה לקבוצה…") : null,
       // a private chat can sit in the panel at the side, while the member goes on reading and writing elsewhere
