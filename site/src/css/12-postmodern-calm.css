@@ -847,6 +847,5 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
 .gr-ai { margin-inline-end: 7px; font-size: .72rem; color: var(--muted); }
 .gr-side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .84rem; color: var(--muted); }
-.gist-consent { margin: 0; padding: 0 18px; font-size: .86rem; color: var(--muted); line-height: 1.8; }
 /* a message that was written without a connection (update-295) */
 .written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }
