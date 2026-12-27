@@ -38,6 +38,8 @@ const SITE = path.resolve(__dirname, "..", "..");
     await tab("בית המדרש");
     await page.locator(".gist-list").first().waitFor({ timeout: 30000 }).catch(async (e) => { await page.screenshot({ path: "/tmp/claude-0/s/491070222785/scratchpad/dbg.png" }); console.log(page.errors.join(" ; ").slice(0, 600), await page.evaluate(() => document.getElementById("main").innerText.slice(0, 300) + " / " + document.getElementById("topnav").innerText)); throw e; });
     const list = page.locator(".gist-list").first();
+    await page.locator("text=לא, הוא שלי").click({ timeout: 4000 }).catch(() => {});
+    await page.mouse.move(700, 500);
     for (const look of [1, 2]) {
       await page.evaluate((n) => { const u = document.querySelector(".gist-list"); u.classList.remove("look-1", "look-2"); u.classList.add("look-" + n); document.getElementById("scroller").scrollTop = 0; u.scrollIntoView(); }, look);
       await page.waitForTimeout(600);

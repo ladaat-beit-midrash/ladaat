@@ -5695,7 +5695,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // Moshe chose option 2 (18.11.2026): on for everyone
   var FORUM_RECENT = true;
   // the look of the discussions list in "בית המדרש" (27.12.2026): 1: one column, who and when under the line; 2: a narrow side column
-  var GIST_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.gistLook) || 2;
+  var GIST_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.gistLook) || 1;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
   // a private forum's quiet sign and faces (Moshe 16.12.2026): 1 = a lock alone, 2 = a lock with "מנוי סגור" in the top line, 3 = a head line (faces, then the words)
   var PRIV_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.privLook) || 1;
@@ -8311,7 +8311,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   function writtenLine(p) {
     if (!p.written || p.deleted || p.ts - p.written <= 5 * 60000) return null;
     var same = new Date(p.written).toDateString() === new Date(p.ts).toDateString();
-    var at = function (ts) { return (same ? "" : heDate(ts) + " ") + hm(ts); };
+    var at = function (ts) { return (same ? "" : hebFmt({ day: "numeric", month: "long" }).format(ts) + ", ") + hm(ts); };
     return h("div", { class: "written-line", text: "נכתב ב-" + at(p.written) + " · נכנס ב-" + at(p.ts) });
   }
   function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }

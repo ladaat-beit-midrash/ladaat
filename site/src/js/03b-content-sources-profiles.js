@@ -1044,7 +1044,7 @@
   function writtenLine(p) {
     if (!p.written || p.deleted || p.ts - p.written <= 5 * 60000) return null;
     var same = new Date(p.written).toDateString() === new Date(p.ts).toDateString();
-    var at = function (ts) { return (same ? "" : heDate(ts) + " ") + hm(ts); };
+    var at = function (ts) { return (same ? "" : hebFmt({ day: "numeric", month: "long" }).format(ts) + ", ") + hm(ts); };
     return h("div", { class: "written-line", text: "נכתב ב-" + at(p.written) + " · נכנס ב-" + at(p.ts) });
   }
   function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
