@@ -48,7 +48,7 @@ const SITE = path.resolve(__dirname, "..", "..");
     await list.locator('.gist-row[data-t="' + th.id + '"]').click();
     const line = page.locator("#post-" + id + " .written-line");
     await line.waitFor({ timeout: 20000 }).catch(() => fail("אין שורת ״נכתב ב״"));
-    if (await line.count()) { await line.scrollIntoViewIfNeeded(); console.log(await line.innerText()); await page.locator("#post-" + id).screenshot({ path: path.join(OUT, "נכתב-נכנס.png") }); }
+    if (await line.count()) { await page.waitForTimeout(6000); console.log(await line.innerText()); await page.locator("#post-" + id).screenshot({ path: path.join(OUT, "נכתב-נכנס.png") }); }
     await tab("הדף האישי");
     const feed = page.locator(".home-excerpts").first();
     await feed.waitFor({ timeout: 30000 });
