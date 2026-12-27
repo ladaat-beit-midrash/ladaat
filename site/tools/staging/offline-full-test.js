@@ -18,6 +18,7 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     await p.locator("#off-dl-app").waitFor({ timeout: 90000 });
     const app = await save(p, "#off-dl-app", "app.html"), data = await save(p, "#off-dl-data", "update.ladaat");
     console.log("  app " + Math.round(fs.statSync(app).size / 1024) + "KB, data " + Math.round(fs.statSync(data).size / 1024) + "KB");
+    await p.getByRole("button", { name: "סגירה" }).click();
     const b = await L.launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL", offline: true });
     const a = await ctx.newPage(), errs = []; a.on("pageerror", (e) => errs.push(e.message));
     await noPickers(a); await a.goto(pathToFileURL(app).href);
@@ -26,7 +27,7 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.waitForTimeout(4000);
     ok(true, "the site itself opens from the file, with no network");
     if (shots) await a.screenshot({ path: path.join(shots, "אתר-מהקובץ.png"), scale: "css" });
-    await a.locator(".gist-row").first().click(); await a.locator(".composer textarea").last().fill(MSG); await a.locator(".composer textarea").last().press("Control+Enter");
+    await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter");
     await a.locator("#off-save").waitFor({ timeout: 20000 });
     const written = await save(a, "#off-save", "written.ladaat");
     ok(!errs.length, "no errors " + errs.join(" | ").slice(0, 300));

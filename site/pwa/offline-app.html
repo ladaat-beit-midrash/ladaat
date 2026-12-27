@@ -61,7 +61,8 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
     document.open(); document.write(SITE); document.close();
   }
-  gate();
+  // opened from the site's own address there is no page inside: the site itself is the thing to install
+  if (!SITE) location.replace("./"); else gate();
 })();
 </script>
 </body>
