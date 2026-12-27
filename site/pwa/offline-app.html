@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src 'self'; font-src data:; manifest-src 'self'; img-src data: blob: 'self'; media-src data: blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; style-src 'unsafe-inline'; connect-src https://*.supabase.co wss://*.supabase.co; font-src data:; manifest-src 'self'; img-src data: blob: 'self' https://*.supabase.co; media-src data: blob: https://*.supabase.co">
 <title>לדעת</title>
 <style>body{font:16px/1.6 "Segoe UI",Arial,sans-serif;background:#f3f6f5;color:#14202b;display:flex;min-height:100vh;margin:0}
 div,form{margin:auto;width:min(420px,90%);background:#fff;border:1px solid #d8e0de;border-radius:12px;padding:28px}
@@ -12,57 +12,141 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
 </head>
 <body>
 <script src="offline-file.js"></script>
+<script type="text/plain" id="data">/*DATA*/</script>
 <script>
 (function () {
   "use strict";
-  var F = LadaatFile, SITE = /*SITE*/"", handle = null;
+  var F = LadaatFile, SITE = /*SITE*/"", NAME = "לדעת.html";
+  var dataEl = document.getElementById("data"), sealed = dataEl.textContent;
+  // this very file, as it was before anything is drawn: saving writes it again with the new data inside
+  var SELF = "<!doctype html>\n" + document.documentElement.outerHTML;
+  var fileText = function (t) { return SELF.replace(/(<script type="text\/plain" id="data">)[^<]*(<\/script>)/, function (all, a, z) { return a + t + z; }); };
+  var dataOf = function (text) { var m = /<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(text); return m && m[1]; };
+  var realDB = window.indexedDB, online = function () { return navigator.onLine; };
   function h(tag, a) { var e = document.createElement(tag), k, i; for (k in a || {}) { if (k.slice(0, 2) === "on") e[k] = a[k]; else e.setAttribute(k, a[k]); } for (i = 2; i < arguments.length; i++) if (arguments[i] != null) e.append(arguments[i]); return e; }
-  function show(x) { var o = document.querySelector("body>div,body>form"); if (o) o.remove(); document.body.append(x); }
-  function gate(msg) { show(h("div", null, h("h2", null, "לדעת"), h("p", null, "בוחרים את קובץ העדכון (" + F.NAME + ")."), h("button", { type: "button", id: "pick", onclick: pick }, "לבחור קובץ עדכון"), h("p", { class: "err" }, msg || ""))); }
-  async function pick() {
-    if (window.showOpenFilePicker) {
-      try { handle = (await showOpenFilePicker())[0]; ask(await (await handle.getFile()).text()); return; }
-      catch (e) { if (e.name === "AbortError") return; handle = null; }
-    }
-    var i = h("input", { type: "file", accept: ".ladaat" }); i.onchange = async function () { ask(await i.files[0].text()); }; i.click();
+  // a copy in this browser too (sealed, like the file), so nothing is lost when the member did not press "save"
+  function kept(me, value) {
+    return new Promise(function (ok) {
+      try {
+        var r = realDB.open("ladaat-file", 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore("d"); };
+        r.onerror = function () { ok(null); };
+        r.onsuccess = function () { var tx = r.result.transaction("d", value ? "readwrite" : "readonly"), q = value ? tx.objectStore("d").put(value, me) : tx.objectStore("d").get(me); tx.oncomplete = function () { r.result.close(); ok(value ? null : q.result); }; tx.onerror = function () { ok(null); }; };
+      } catch (e) { ok(null); }
+    });
   }
-  function ask(text) {
-    try { F.head(text); } catch (e) { return gate("זה לא קובץ עדכון של לדעת."); }
-    var inp = h("input", { type: "password", id: "pw", autocomplete: "off" }), err = h("p", { class: "err" });
-    var form = h("form", null, h("h2", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
+  // two copies of one member's file become one: the newer content, every waiting action once, and never what was already sent
+  function merge(a, b) {
+    var newer = b.copy.at > a.copy.at ? b : a, sent = Object.assign({}, a.sent, b.sent), q = {};
+    a.queue.concat(b.queue).forEach(function (e) { if (!q[e.k] || e.since > q[e.k].since) q[e.k] = e; });
+    return { v: 3, me: a.me, at: newer.at, copy: newer.copy, sent: sent, files: Object.assign({}, a.files, b.files),
+      queue: Object.keys(q).map(function (k) { return q[k]; }).filter(function (e) { return !(sent[e.k] >= e.since); }).sort(function (x, y) { return x.since - y.since; }) };
+  }
+  function ask(msg) {
+    var inp = h("input", { type: "password", id: "pw", autocomplete: "off" }), err = h("p", { class: "err" }, msg || "");
+    var form = h("form", null, h("h2", null, "לדעת"), h("p", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
     form.onsubmit = async function (ev) {
       ev.preventDefault(); err.textContent = "רגע…";
       try {
-        var o = await F.open(text, inp.value);
-        if (o.data.v !== 2) { err.textContent = "הקובץ ישן. מורידים אותו מחדש מהאתר."; return; }
-        open(o.data, o.key);
+        var o = await F.open(sealed, inp.value), data = o.data, mine = await kept(data.me);
+        if (mine) try { data = merge(data, (await F.open(mine, inp.value, o.key)).data); } catch (e) { /* another password: the file's own content */ }
+        open(data, o.key, inp.value);
       } catch (e) { err.textContent = e.message === "wrong-password" ? "הסיסמה אינה נכונה." : "לא הצלחתי לפתוח את הקובץ."; }
     };
-    show(form); inp.focus();
+    document.body.append(form); inp.focus();
   }
-  function open(data, key) {
-    var saving = Promise.resolve(), dirty = false;
-    // nothing of the content is left in this computer's browser: it lives in the file alone
+  function open(data, key, password) {
+    var saving = Promise.resolve(), dirty = false, handle = null, urls = {}, bar = null, note = null;
     var mem = {}, store = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; }, clear: function () { mem = {}; }, key: function (i) { return Object.keys(mem)[i] || null; }, get length() { return Object.keys(mem).length; } };
     Object.defineProperty(window, "localStorage", { configurable: true, value: store });
     Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
-    async function write() {
-      data.queue = window.LADAAT_FILE.queue;
-      var text = await F.seal(data, key);
-      if (handle && (await handle.requestPermission({ mode: "readwrite" })) === "granted") { var w = await handle.createWritable(); await w.write(text); await w.close(); dirty = false; return; }
-      offer(text);
+    function say(t) { if (note) note.textContent = t || ""; }
+    async function writeTo(h2, text) { var w = await h2.createWritable(); await w.write(text); await w.close(); }
+    async function keep() {
+      data.queue = FILE.queue;
+      var t = await F.seal(data, key);
+      await kept(data.me, t);
+      if (handle) { await writeTo(handle, fileText(t)); dirty = false; say("נשמר"); }
     }
-    // where the browser cannot write back into the file, a quiet button hands over the updated one
-    function offer(text) {
-      var b = document.getElementById("off-save") || document.body.appendChild(h("button", { type: "button", id: "off-save", style: "position:fixed;left:16px;bottom:16px;z-index:9999;padding:10px 18px;border-radius:8px;border:0;background:#23405e;color:#fff" }, "לשמור את קובץ העדכון"));
-      b.onclick = function () { var a = h("a", { href: URL.createObjectURL(new Blob([text])), download: F.NAME }); a.click(); dirty = false; b.remove(); };
+    function changed() { dirty = true; say("לא נשמר על הדיסק"); saving = saving.then(keep).catch(function () { say("לא הצלחתי לשמור. בדוק שהדיסק מחובר."); }); }
+    var FILE = window.LADAAT_FILE = {
+      me: data.me, copy: data.copy, queue: data.queue || [], files: data.files || {}, online: false,
+      save: changed,
+      url: function (path) { var f = FILE.files[path]; if (!f) return null; return urls[path] || (urls[path] = URL.createObjectURL(new Blob([Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); })], { type: f.type }))); },
+      add: function (path, blob, type) {
+        if (blob.size > 5e6) return Promise.reject(new Error("הקובץ גדול מדי: בלי רשת אפשר לצרף עד 5 מגה."));
+        return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { FILE.files[path] = { type: type || blob.type, b64: String(r.result).split(",")[1] || "", up: true }; changed(); ok(); }; r.onerror = no; r.readAsDataURL(blob); });
+      }
+    };
+    data.files = FILE.files;
+    var HTML = [{ description: "לדעת", accept: { "text/html": [".html"] } }];
+    async function saveDisk() {
+      try {
+        await saving;
+        if (!window.showSaveFilePicker) {
+          data.queue = FILE.queue;
+          var a = h("a", { href: URL.createObjectURL(new Blob([fileText(await F.seal(data, key))], { type: "text/html" })), download: NAME }); a.click(); dirty = false; say("ירד עותק חדש. שמור אותו במקום הישן."); return;
+        }
+        if (!handle) handle = await showSaveFilePicker({ suggestedName: NAME, types: HTML });
+        await keep();
+      } catch (e) { if (e.name !== "AbortError") { handle = null; say("לא הצלחתי לשמור. בדוק שהדיסק מחובר."); } }
     }
-    window.LADAAT_FILE = { me: data.me, copy: data.copy, queue: data.queue || [], save: function () { dirty = true; saving = saving.then(write).catch(function () { alert("לא הצלחתי לשמור בקובץ. בדוק שהדיסק מחובר."); }); } };
-    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    async function syncDisk() {
+      try {
+        var other = (await showOpenFilePicker({ types: HTML }))[0];
+        if ((await other.requestPermission({ mode: "readwrite" })) !== "granted") return;
+        var t = dataOf(await (await other.getFile()).text());
+        if (!t) return say("זה לא קובץ של לדעת.");
+        var o;
+        try { o = (await F.open(t, password)).data; } catch (e) { return say("הסיסמה של הקובץ ההוא אחרת."); }
+        if (o.me !== data.me) return say("הקובץ ההוא של חבר אחר.");
+        await saving; data.queue = FILE.queue;
+        data = merge(data, o); FILE.copy = data.copy; FILE.queue = data.queue; FILE.files = data.files;
+        var text = await F.seal(data, key);
+        await kept(data.me, text);
+        await writeTo(other, fileText(text));
+        if (handle) await writeTo(handle, fileText(text));
+        dirty = false;
+        alert("שני הקבצים מסונכרנים. הדף ייפתח מחדש."); location.reload();
+      } catch (e) { if (e.name !== "AbortError") say("לא הצלחתי לסנכרן."); }
+    }
+    var OPEN_SITE = "כדי לעדכן, פתח את האתר במחשב הזה ולחץ שם ״לעדכן את הקובץ״.";
+    function update() {
+      var mail = h("input", { type: "email", placeholder: "האימייל באתר", dir: "ltr" }), pass = h("input", { type: "password", placeholder: "הסיסמה לאתר", dir: "ltr" }), err = h("p", null, "");
+      var go = h("button", { type: "submit", style: BTN }, "לעדכן"), box = h("form", { style: "position:fixed;left:16px;bottom:64px;z-index:10000;width:280px;background:#fff;color:#14202b;border:1px solid #d8e0de;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px #0003" }, mail, pass, go, h("button", { type: "button", onclick: function () { box.remove(); } }, "סגירה"), err);
+      box.onsubmit = async function (ev) {
+        ev.preventDefault(); go.disabled = true; err.textContent = "מעדכן…";
+        try {
+          var r = await window.LADAAT_DB.client.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value });
+          if (r.error || !r.data.user || r.data.user.id !== data.me) throw new Error("signin");
+          await saving;
+          var got = await window.LADAAT_DB.fileSync(), left = {};
+          got.left.forEach(function (e) { left[e.k] = 1; });
+          data.sent = data.sent || {}; got.was.forEach(function (e) { if (!left[e.k]) data.sent[e.k] = Date.now(); });
+          data.copy = FILE.copy = got.copy; data.at = got.copy.at; FILE.queue = got.left;
+          await keep();
+          err.textContent = "עודכן." + (got.left.length ? " " + got.left.length + " לא נשלחו ונשארו בקובץ." : "") + (handle ? "" : " לחץ ״לשמור על הדיסק״."); dirty = !handle;
+        } catch (e) { err.textContent = OPEN_SITE; go.disabled = false; }
+      };
+      document.body.append(box); mail.focus();
+    }
+    var BTN = "font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#23405e;color:#fff;cursor:pointer";
+    function tools() {
+      var up = h("button", { type: "button", id: "off-update", style: BTN, onclick: update }, "לעדכן מהאתר");
+      note = h("span", { style: "color:#55636d;font-size:13px" }, "");
+      bar = h("div", { id: "off-bar", style: "position:fixed;left:84px;bottom:16px;z-index:9999;display:flex;gap:8px;align-items:center;background:#fff;border:1px solid #d8e0de;border-radius:10px;padding:6px 8px;box-shadow:0 6px 20px #0002" },
+        h("button", { type: "button", id: "off-save", style: BTN, onclick: saveDisk }, "לשמור על הדיסק"),
+        window.showOpenFilePicker ? h("button", { type: "button", id: "off-disk", style: BTN, onclick: syncDisk }, "לסנכרן עם הדיסק") : null, up, note);
+      var net = function () { up.style.display = online() ? "" : "none"; };
+      window.addEventListener("online", net); window.addEventListener("offline", net); net();
+      document.body.append(bar);
+    }
     document.open(); document.write(SITE); document.close();
+    window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    setTimeout(tools, 500);
   }
-  // opened from the site's own address there is no page inside: the site itself is the thing to install
-  if (!SITE) location.replace("./"); else gate();
+  // opened from the site's own address there is nothing inside: the site itself is the thing to use
+  if (!SITE || !/^\{/.test(sealed)) location.replace("./"); else ask();
 })();
 </script>
 </body>

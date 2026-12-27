@@ -1592,14 +1592,14 @@
     Object.keys(c.tables || {}).forEach(function (t) { if (r[t]) c.tables[t].forEach(function (row) { r[t].set(keyOf(t, row), row); }); });
     // the content of the last months, downloaded in the background (archive): what the page did not hold itself
     if (c.arch && c.arch.tables) ARCH_TABLES.forEach(function (t) { (c.arch.tables[t] || []).forEach(function (row) { var k = keyOf(t, row); if (!r[t].has(k)) r[t].set(k, row); }); });
-    raw = r; meNow = meId; pollTally = c.tally || null; unreadNow = c.unread || null; hasV44 = !!c.v44;
+    raw = r; meNow = meId; if (FILE) overlay(); pollTally = c.tally || null; unreadNow = c.unread || null; hasV44 = !!c.v44;
     // the next read from the server is a whole one, never "what changed since"
     needFull = true; syncPoint = null; fullAt = 0;
     if (RECENT_DAYS) { complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; loadGen++; }
   }
   // the sign-in this browser holds (the library's own record): whose it is, and whether it has expired; nothing else is read from it
   function storedUser() {
-    if (FILE) return { id: FILE.me, expired: true };
+    if (FILE && !FILE.online) return { id: FILE.me, expired: true };
     try {
       var j = JSON.parse(vGet(sb.auth.storageKey) || "null"), sess = j && (j.currentSession || j);   // sealed with the code lock: known once it is open
       if (!sess || !sess.user || !sess.user.id) return null;
@@ -1610,7 +1610,7 @@
   // Remembered for 10 seconds, so the sign-in and the first read knock only once
   var knockAt = 0, knockP = null;
   function reachable() {
-    if (FILE) return Promise.resolve(false);
+    if (FILE && !FILE.online) return Promise.resolve(false);
     if (typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
     if (knockP && Date.now() - knockAt < 10000) return knockP;
     knockAt = Date.now();
@@ -1990,6 +1990,7 @@
   }
   // one tab sends at a time; another tab's rows are in the same queue, and that tab tries again a moment later
   function flushQueue() {
+    if (FILE && !FILE.online) return Promise.resolve();
     if (flushing) return flushing;
     if (!meNow) return Promise.resolve();
     var run = typeof navigator !== "undefined" && navigator.locks
@@ -2659,6 +2660,7 @@
   async function myId() { var s = await session(); if (!s) throw new Error("not signed in"); return s.user.id; }
   // an attachment in a forum or chat; returns its path inside the "files" bucket
   async function uploadFile(spaceKey, blob, type) {
+    if (FILE && !FILE.online) { var p = "spaces/" + spaceDbId(spaceKey) + "/" + FILE.me + "/" + randomName(type); await FILE.add(p, blob, type); return p; }
     return put("files", "spaces/" + spaceDbId(spaceKey) + "/" + (await myId()) + "/" + randomName(type), blob, type);
   }
   // the screenshot sent with the bug flag (update-170): bugshots:<member>/<random>.jpg, readable by the management only
@@ -2676,7 +2678,7 @@
   var urls = {}, refused = {}, waiting = {}, flushT = null;
   // with no network, a remembered address of the server leads nowhere: the kept copy is looked for first (fileUrl), not the old address
   // (Yossi, att-pdf 9.12.2026: a PDF opened before the network dropped, in "מלא", still said "הקובץ לא זמין"; the manager 14.12.2026)
-  function fileUrlNow(ref) { if (keptUrls[ref]) return keptUrls[ref]; if (offlineNow && offFull() && /^files:/.test(ref)) return null; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
+  function fileUrlNow(ref) { if (FILE && /^files:/.test(ref)) { var mine = FILE.url(ref.slice(6)); if (mine) return mine; } if (keptUrls[ref]) return keptUrls[ref]; if (offlineNow && offFull() && /^files:/.test(ref)) return null; var c = urls[ref]; return c && c.until > Date.now() ? c.url : null; }
   function fileDownloadUrl(ref, name) {
     // a file kept on this computer ("מלא") is its own address: "?download=" would break it, and the link's download attribute names it
     return fileUrl(ref).then(function (u) { return /^blob:/.test(u) ? u : u + (u.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name || "file.docx"); });
@@ -3107,7 +3109,7 @@
   // what waits in the file goes through the site's own save queue, as the signed-in member. Every message has its fixed id from the
   // moment it was written: one the database already holds is not sent again, and a plain reply is an insert, never written over
   // what the member's own browser keeps for reading with no network, as one object, for the file
-  async function offlineCopy() {
+  async function offlineData() {
     var tables = {}; TABLES.forEach(function (t) { if (raw[t]) tables[t] = Array.from(raw[t].values()); });
     var arch = await archRead(meNow).catch(function () { return null; });
     return { v: 1, me: String(meNow), at: Date.now(), tables: tables, tally: pollTally, unread: unreadNow, v44: hasV44, arch: arch };
@@ -3116,12 +3118,34 @@
   async function offlinePush(file) {
     if (!file || file.me !== meNow) throw new Error("other-member");
     if (offlineNow || !(await signedIn(meNow))) throw new Error("offline");
+    await offlinePutFiles(file.files);
     var list = queue(), have = {}, mine = {};
     list.forEach(function (e) { have[e.k] = 1; });
     (file.queue || []).forEach(function (e) { mine[e.k] = 1; if (!have[e.k]) { e.state = "wait"; e.why = ""; list.push(e); applyToRaw(e); } });
     queueWrite(list); await flushQueue();
     var left = queue().filter(function (e) { return mine[e.k]; });
     return { left: left, sent: (file.queue || []).filter(function (e) { return e.table === "posts"; }).length - left.filter(function (e) { return e.table === "posts"; }).length };
+  }
+  async function offlinePutFiles(files) {
+    for (var path in files || {}) {
+      var f = files[path]; if (!f.up) continue;
+      var bytes = Uint8Array.from(atob(f.b64), function (c) { return c.charCodeAt(0); });
+      try { await put("files", path, new Blob([bytes], { type: f.type }), f.type); } catch (e) { if (!/exist|duplicate/i.test(String(e && e.message))) throw e; }
+      delete f.up;
+    }
+  }
+  async function fileSync() {
+    var was = FILE.queue.slice();
+    FILE.online = true;
+    try {
+      setOffline(false);
+      if (!(await signedIn(meNow))) throw new Error("signin");
+      await offlinePutFiles(FILE.files);
+      await load(meNow);
+      queueWrite(queue()); await flushQueue();
+      needFull = true; await load(meNow);
+      return { copy: await offlineData(), left: queue(), was: was };
+    } finally { FILE.online = false; }
   }
   async function offlineSend(file) {
     var me = meNow;
@@ -3154,7 +3178,7 @@
     return { sent: fresh.length, sentIds: fresh.map(function (o) { return o.id; }), left: left };
   }
 
-  window.LADAAT_DB = { offlineCopy: offlineCopy, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { fileSync: fileSync, offlineData: offlineData, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

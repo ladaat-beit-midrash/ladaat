@@ -12,8 +12,11 @@
     }));
   }
   function offSpaces() { return state.spaces.filter(canSee).map(function (s) { return { id: s.id, kind: s.kind === "chat" ? "chat" : "forum", title: isAiChat(s) ? "עוזר AI" : spaceTitle(s) || (s.kind === "chat" ? "צ'אט" : "פורום") }; }); }
+  // everything the one file holds: the copy this browser keeps, and the attachments (up to 5MB each)
   async function offData() {
-    return { v: 2, me: state.me, at: Date.now(), copy: await window.LADAAT_DB.offlineCopy(), queue: [] };
+    var files = {}, old = await offDataOld();
+    if (old.posts.some(function (p) { return p.files; })) files = (await window.LADAAT_DB.offlineFiles(old)).files;
+    return { v: 3, me: state.me, at: Date.now(), copy: await window.LADAAT_DB.offlineData(), queue: [], sent: {}, files: files };
   }
   async function offDataOld() {
     var data = await window.LADAAT_DB.offlineExport(offSpaces(), plainShow), a = state.spaces.find(isAiChat);
@@ -66,7 +69,7 @@
     if (!LIVE || !window.LADAAT_DB.offlineExport) return null;
     return h("div", { class: "row", style: "padding:0 16px 12px;gap:10px;flex-wrap:wrap" },
       h("button", { class: "btn quiet sm", type: "button", onclick: function () { offDialog("get"); } }, "להוריד את בית המדרש לשימוש בלי אינטרנט"),
-      h("button", { class: "btn quiet sm", type: "button", onclick: function () { offDialog("sync"); } }, "לסנכרן קובץ עדכון"));
+      h("button", { class: "btn quiet sm", type: "button", onclick: function () { offDialog("sync"); } }, "לעדכן את הקובץ"));
   }
   function offSaveAs(name, text, type) {
     var url = URL.createObjectURL(new Blob([text], { type: type || "application/octet-stream" })), a = h("a", { href: url, download: name });
@@ -84,19 +87,14 @@
       .replace(re, function (all, u) { return "<script>" + js[u].replace(/<\/(script)/gi, "<\\/$1") + "<" + "/script>"; });
     var tag = "<script src=\"offline-file.js\"><" + "/script>", mark = "/*SITE*/\"\"";
     if (both[0].indexOf(tag) === -1 || both[0].indexOf(mark) === -1) throw new Error("load");
-    // the file holds everything, and may talk to no one
-    return both[0].replace(/ connect-src [^;"]+;/, " connect-src 'none';").replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
+    return both[0].replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
       .replace(mark, function () { return JSON.stringify(page).replace(/<\//g, "<\\/").replace(/<!--/g, "<\\!--"); });
   }
-  // the attachments go in a file of their own (the update file is written again on every message, and stays small)
-  async function offFiles(F, data, key) {
-    if (!data.posts.some(function (p) { return p.files; })) return null;
-    var b = await window.LADAAT_DB.offlineFiles(data);
-    return Object.keys(b.files).length ? F.seal(b, key) : null;
-  }
+  var OFF_NAME = "לדעת.html";
+  function offWithData(app, sealed) { return app.replace("/*DATA*/", function () { return sealed; }); }
   function offWhy(e) {
     var m = String(e && e.message || e);
-    return m === "wrong-password" ? "הסיסמה אינה נכונה." : m === "not-ladaat" ? "זה לא קובץ עדכון של לדעת."
+    return m === "wrong-password" ? "הסיסמה אינה נכונה." : m === "not-ladaat" ? "זה לא קובץ של לדעת."
       : m === "other-member" ? "הקובץ הזה של חבר אחר. כדי לסנכרן אותו צריך להיכנס לחשבון שלו." : "זה לא הצליח. בדוק את החיבור ואת הדיסק, ונסה שוב.";
   }
   function offDialog(kind) {
@@ -112,79 +110,52 @@
       try { await fn(); } catch (e) { if (e.name !== "AbortError") { say(offWhy(e)); if (window.console) console.warn(e); } else say(""); }
       busy = false;
     }
-    async function download(dir) {
+    async function download() {
       if (p1.value.length < 6) return say("צריך לפחות 6 תווים.");
       if (p1.value !== p2.value) return say("שתי הסיסמאות אינן זהות.");
-      var folder = dir ? await window.showDirectoryPicker({ mode: "readwrite" }) : null;
-      say("מכין את הקבצים…");
-      var F = await offFileLib(), data = await offData();
-      var key = await F.newKey(p1.value), text = await F.seal(data, key), app = await offAppText();
-      var files = null;
-      if (folder) {
-        for (var x of [[F.APP, app], [F.NAME, text]].concat(files ? [[F.FILES, files]] : [])) { var w = await (await folder.getFileHandle(x[0], { create: true })).createWritable(); await w.write(x[1]); await w.close(); }
-      }
+      say("מכין את הקובץ…");
+      var F = await offFileLib(), data = await offData(), key = await F.newKey(p1.value);
+      var out = offWithData(await offAppText(), await F.seal(data, key));
+      offSaveAs(OFF_NAME, out, "text/html");
       say("");
       prefsOf(state.me).offlineFullGot = true; save();
-      done.append(h("p", { class: "done", text: (folder ? "הקבצים נשמרו. " : "") + data.copy.tables.posts.length + " הודעות. במחשב בלי אינטרנט פותחים את ״" + F.APP + "״ ובוחרים את ״" + F.NAME + "״. אפשר גם להעתיק את האפליקציה למחשב, ולהשאיר בדיסק רק את קובץ העדכון." }));
-      if (!folder) done.append(h("div", { class: "row" },
-        h("button", { class: "btn", type: "button", id: "off-dl-app", onclick: function () { offSaveAs(F.APP, app, "text/html"); } }, "להוריד את האפליקציה"),
-        h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, text); } }, "להוריד את קובץ העדכון"),
-        files ? h("button", { class: "btn", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד את הקבצים המצורפים") : null));
+      done.append(h("p", { class: "done", text: "הקובץ ״" + OFF_NAME + "״ ירד. " + data.copy.tables.posts.length + " הודעות." }));
     }
-    async function sync() {
+    async function update() {
       if (!p1.value) return say("צריך להקליד את הסיסמה של הקובץ.");
-      var handle = null, text;
-      if (window.showOpenFilePicker) {
-        handle = (await window.showOpenFilePicker({ types: [{ description: "קובץ עדכון של לדעת", accept: { "application/octet-stream": [".ladaat"] } }] }))[0];
-        // asked now, while the press still counts: after the sending, the browser would no longer ask
-        if ((await handle.requestPermission({ mode: "readwrite" })) !== "granted") handle = null;
-        else text = await (await handle.getFile()).text();
-      }
-      if (!handle) {
-        text = await new Promise(function (ok, no) {
-          var i = h("input", { type: "file", accept: ".ladaat", id: "off-file" });
-          i.onchange = function () { i.files[0].text().then(ok, no); i.remove(); };
-          i.oncancel = function () { no(new DOMException("", "AbortError")); i.remove(); };
-          i.style.display = "none"; box.appendChild(i); i.click();
-        });
-      }
+      var text = await new Promise(function (ok, no) {
+        var i = h("input", { type: "file", accept: ".html,.ladaat", id: "off-file" });
+        i.onchange = function () { i.files[0].text().then(ok, no); i.remove(); };
+        i.oncancel = function () { no(new DOMException("", "AbortError")); i.remove(); };
+        i.style.display = "none"; box.appendChild(i); i.click();
+      });
       say("פותח את הקובץ…");
-      var F = await offFileLib(), o = await F.open(text, p1.value);
+      var m = /<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(text), F = await offFileLib();
+      var o = await F.open(m ? m[1] : text, p1.value);
       say("שולח ומעדכן…");
-      if (o.data.v === 2) {
-        var got = await window.LADAAT_DB.offlinePush(o.data), next = await offData();
-        next.queue = got.left;
-        var sealed = await F.seal(next, o.key);
-        if (handle) { var wr = await handle.createWritable(); await wr.write(sealed); await wr.close(); }
-        say("");
-        done.append(h("p", { class: "done", text: (got.sent === 1 ? "נשלחה הודעה אחת." : "נשלחו " + got.sent + " הודעות.") + " הקובץ עודכן." + (got.left.length ? " " + got.left.length + " פעולות לא נשלחו ונשארו בקובץ." : "") }));
-        if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, sealed); } }, "להוריד את הקובץ המעודכן")));
-        return;
+      var got, left = [];
+      if (o.data.v === 3 || o.data.v === 2) {
+        got = await window.LADAAT_DB.offlinePush(o.data); left = got.left;
+        // questions written to עוזר AI in the member's own chat with it are asked now (only when answering costs nothing)
+        var room = state.spaces.find(isAiChat);
+        for (var q of (o.data.queue || []).filter(function (e) { return room && e.table === "posts" && e.row && e.row.space_id === room.id; })) { say("עוזר AI כותב תשובה…"); await offAsk({ id: q.row.id, space: room.id, text: q.row.text }); }
+      } else got = await window.LADAAT_DB.offlineSend(o.data);
+      var old = o.data.v !== 3;
+      if (!old) {
+        var data = await offData(); data.queue = left;
+        offSaveAs(OFF_NAME, offWithData(await offAppText(), await F.seal(data, o.key)), "text/html");
       }
-      var asks = o.data.me === state.me ? (o.data.outbox || []).filter(function (x) { return x.toAi; }) : [];
-      if (asks.length) await offAiRoom(asks);
-      var res = await window.LADAAT_DB.offlineSend(o.data), answered = 0, unanswered = 0;
-      for (var q of asks.filter(function (x) { return res.sentIds.indexOf(x.id) !== -1; })) { say("עוזר AI כותב תשובה…"); if (await offAsk(q)) answered++; else unanswered++; }
-      var data = await offData();
-      var had = {}; o.data.posts.forEach(function (p) { had[p.id] = 1; });
-      var fresh = data.posts.filter(function (p) { return !had[p.id] && p.author !== data.me; }).length;
-      data.outbox = res.left;
-      var out = await F.seal(data, o.key), files = await offFiles(F, data, o.key);
-      if (handle) { var w = await handle.createWritable(); await w.write(out); await w.close(); }
       say("");
-      done.append(h("p", { class: "done", text: (res.sent === 1 ? "נשלחה הודעה אחת. " : "נשלחו " + res.sent + " הודעות. ") + (fresh === 1 ? "נוספה לקובץ הודעה חדשה אחת." : "נוספו לקובץ " + fresh + " הודעות חדשות.") + (res.left.length ? " " + res.left.length + " לא נשלחו ונשארו בקובץ." : "") + (answered ? (answered === 1 ? " עוזר AI ענה על שאלה אחת." : " עוזר AI ענה על " + answered + " שאלות.") : "") + (unanswered ? " " + unanswered + " שאלות לעוזר AI מחכות בצ'אט שלך באתר, בלי תשובה." : "") }));
-      if (!handle) done.append(h("p", { text: "שמור את הקובץ המעודכן על הדיסק במקום הישן." }), h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-dl-data", onclick: function () { offSaveAs(F.NAME, out); } }, "להוריד את הקובץ המעודכן")));
-      if (files) done.append(h("div", { class: "row" }, h("button", { class: "btn quiet", type: "button", id: "off-dl-files", onclick: function () { offSaveAs(F.FILES, files); } }, "להוריד קובץ קבצים מעודכן")));
+      done.append(h("p", { class: "done", text: (got.sent === 1 ? "נשלחה הודעה אחת. " : "נשלחו " + got.sent + " הודעות. ") + (old ? "זה קובץ מהגרסה הקודמת: מעכשיו יש קובץ אחד, ״" + OFF_NAME + "״. צריך להוריד אותו מחדש." : "הקובץ המעודכן ירד: שמור אותו במקום הישן.") }));
     }
     if (kind === "get") box.append(h("h3", null, "בית המדרש בלי אינטרנט"),
-      h("p", { text: "שני קבצים: האפליקציה, ו״קובץ עדכון״ עם הפורומים והשיחות שלך, נעול בסיסמה. קבצים מצורפים (עד 5 מגה לקובץ) נשמרים בקובץ שלישי, לצד השניים." }),
+      h("p", { text: "שומרים את הקובץ על הדיסק און קי או במחשב, ופותחים אותו בכל מחשב, עם אינטרנט או בלי." }),
       h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
-      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לקרוא את הקובץ, ואין דרך לשחזר אותה. עדיף לערב אותיות וספרות, או להאריך." }), msg, done,
-      h("div", { class: "row" }, window.showDirectoryPicker ? h("button", { class: "btn", type: "button", id: "off-dir", onclick: function () { run(function () { return download(true); }); } }, "לשמור על דיסק און קי") : null,
-        h("button", { class: window.showDirectoryPicker ? "btn quiet" : "btn", type: "button", id: "off-get", onclick: function () { run(function () { return download(false); }); } }, "להוריד למחשב"), shut));
-    else box.append(h("h3", null, "לסנכרן קובץ עדכון"),
-      h("p", { text: "בוחרים את קובץ העדכון מהדיסק. מה שכתבת בלי רשת יישלח, ומה שחדש יתווסף לקובץ." }),
+      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לפתוח את הקובץ, ואין דרך לשחזר אותה." }), msg, done,
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-get", onclick: function () { run(download); } }, "להוריד את בית המדרש"), shut));
+    else box.append(h("h3", null, "לעדכן את הקובץ"),
+      h("p", { text: "בוחרים את ״" + OFF_NAME + "״. מה שכתבת בו יישלח, ויירד קובץ מעודכן." }),
       h("label", { for: "off-p1" }, "הסיסמה של הקובץ"), p1, msg, done,
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-sync", onclick: function () { run(sync); } }, "לבחור קובץ ולסנכרן"), shut));
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-sync", onclick: function () { run(update); } }, "לבחור את הקובץ"), shut));
     document.body.appendChild(wrap); p1.focus();
   }
