@@ -62,7 +62,7 @@ async function sync(p, file, n) {
     const chats = a.locator("nav h3", { hasText: "צ'אטים" });
     await chats.locator("xpath=following-sibling::button[1]").click(); await a.setInputFiles('#compose input[type=file]', { name: "a.png", mimeType: "image/png", buffer: png }); await send("בדיקת אופליין: צאט");
     await a.locator("nav button.new").first().click(); await a.fill("#title", "בדיקת אופליין: דיון חדש"); await send("ההודעה הראשונה בדיון");
-    await a.waitForFunction(() => window.__file && !document.querySelector("#bar button.quiet"), null, { timeout: 30000 }); await a.waitForTimeout(1500);
+    await a.waitForFunction(() => window.__file && !document.querySelector("#bar button.quiet:not(#open-files)"), null, { timeout: 30000 }); await a.waitForTimeout(1500);
     ok((await a.locator("#bar").innerText()).includes("3 ממתינות"), "three messages wait in the file, written with no network");
         const written = path.join(dir, "written.ladaat"); fs.writeFileSync(written, await a.evaluate(() => window.__file));
     ok(!errs.length, "the app ran with no errors " + errs.join(" | "));
