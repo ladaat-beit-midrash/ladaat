@@ -1408,7 +1408,7 @@
       return db.client.from("thread_gist").select("thread_id, line").not("line", "is", null).order("at", { ascending: false }).limit(1000).then(function (r) {
         var changed = false;
         (r.data || []).forEach(function (x) { if (gists.line[x.thread_id] !== x.line) { gists.line[x.thread_id] = x.line; changed = true; } });
-        if (changed) forumListCame(sid, 0);
+        if (changed) forumListCame(ui.space, 0);   // the list the member stands on now
       });
     };
     read().then(function () {
