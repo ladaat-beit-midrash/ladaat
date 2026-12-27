@@ -745,6 +745,7 @@
   // AI-CLEAN-END
   function makePost(r, reactsOf, votesOf, reportsOf, meId) {
     var p = { id: r.id, author: r.by_ai ? AI : r.author, text: r.by_ai ? cleanAI(r.text || "") : r.text || "", ts: T(r.created_at), reactions: reactsOf || {} };
+    if (r.written_at) p.written = T(r.written_at);   // when a message that waited without a connection was written (update-295)
     if (r.reply_to) p.replyTo = r.reply_to;
     if (isObj(r.quote)) p.quote = r.quote;
     if (objs(r.sources).length) p.sources = objs(r.sources);
@@ -3100,5 +3101,5 @@
       if (sr.married_only) return;
       try { channel.send({ type: "broadcast", event: "typing", payload: { from: meNow, space: id } }); } catch (e) {}
     },
-    applicationMarital: applicationMarital, moveToCircle: moveToCircle, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, topicAddress: topicAddress, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
+    applicationMarital: applicationMarital, moveToCircle: moveToCircle, uploadFile: uploadFile, uploadPhoto: uploadPhoto, uploadBugShot: uploadBugShot, spaceId: spaceDbId, fileUrl: fileUrl, fileUrlNow: fileUrlNow, voiceTexts: voiceTexts, fileDownloadUrl: fileDownloadUrl, ai: ai, sendNotice: sendNotice, pollVote: pollVote, setEventSheet: setEventSheet, deleteOwnThread: deleteOwnThread, deleteOwnPost: deleteOwnPost, deleteOwnSpace: deleteOwnSpace, circleRemove: circleRemove, marriedPeers: marriedPeers, topicAddress: topicAddress, maritalList: maritalList, maritalSet: maritalSet, sources: sources, logError: logError, hide: hide, hidden: hidden, glance: glance, myRecent: myRecent, network: network, logFail: logFail };
 })();

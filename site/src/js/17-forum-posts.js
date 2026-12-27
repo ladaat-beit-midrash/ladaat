@@ -153,6 +153,7 @@
         quote,
         !target && p.quote ? branchBack(p.quote) : null,
         contentEl(s, t, p),
+        writtenLine(p),
         moodFoot(t, p),
         heartEl(t, p),
         p.author === AI ? aiNote() : null,

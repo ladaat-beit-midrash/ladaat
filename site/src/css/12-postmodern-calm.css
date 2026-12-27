@@ -838,3 +838,15 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .mn-reply .mn-text { line-height: 1.45; }
 .mn-note { padding-bottom: 12px; }
 .mn-note + .mn-note { padding-top: 12px; }
+
+/* a forum's list of discussions, one line on each (Moshe 27.12.2026) */
+.thread-row.gist-row { display: flex; flex-direction: column; align-items: stretch !important; gap: 6px; padding: 18px !important; }
+.gr-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.gr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
+.gr-head b { font-family: var(--f-display); font-size: 1.18rem; font-weight: 700; }
+.gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
+.gr-ai { margin-inline-end: 7px; font-size: .72rem; color: var(--muted); }
+.gr-side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .84rem; color: var(--muted); }
+.gist-consent { margin: 0; padding: 0 18px; font-size: .86rem; color: var(--muted); line-height: 1.8; }
+/* a message that was written without a connection (update-295) */
+.written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }

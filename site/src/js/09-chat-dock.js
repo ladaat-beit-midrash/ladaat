@@ -340,6 +340,9 @@
     if (!old || !s || ui.thread || ui.space !== sid) return;
     var list = renderThreadList(s); list.setAttribute("data-forum-list", sid);
     var line = old.nextElementSibling && old.nextElementSibling.classList.contains("older-line") ? old.nextElementSibling : null;
+    // "בית המדרש": the head's buttons stand on the list's own row (renderMainCore); they move to the new one
+    var kept = old.querySelector(":scope > .row > .tools"), rw = list.querySelector(":scope > .row");
+    if (kept && rw) { var sp = rw.querySelector(".spacer"); rw.insertBefore(kept, sp ? sp.nextSibling : rw.firstChild); }
     old.replaceWith(list);
     if (line) line.remove();
     if (s.olderThreads && LIVE) list.after(olderThreadsLine(s));

@@ -489,6 +489,7 @@
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
               q ? quoteBlock(q, target ? target.id : null, "") : null,
               contentEl(s, null, m),
+              writtenLine(m),
               h("div", { class: "tm" },
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one grey check: sent; two grey: arrived (the other came to the site since); two in blue: read (Moshe 22.11.2026, as in WhatsApp)
