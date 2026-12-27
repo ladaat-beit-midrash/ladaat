@@ -5818,7 +5818,7 @@ async function gistRun(admin: any, c: any): Promise<number> {
       const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], GIST_SYSTEM, input, 2000);
       const line = String(out?.line || "").replace(/\s+/g, " ").replace(/[*_#]/g, "").trim().replace(/[.:]+$/, "");
       // Hebrew only, short, and nothing about the writers; otherwise the opening line stays, and it is tried again later
-      if (line.length < 8 || line.length > 140 || /משתתף|אחד החברים/.test(line) || beirurForeign({ line })) continue;
+      if (line.length < 8 || line.length > 140 || /משתתף|אחד החברים/.test(line) || beirurForeign({ line }) || (line.match(/[A-Za-z]+/g) || []).some((w: string) => !input.includes(" " + w + " "))) continue;
       await admin.rpc("gist_save", { p_thread: t.id, p_line: line, p_posts: Number(t.n) || 0, p_model: model });
       n++;
     } catch (e) {
