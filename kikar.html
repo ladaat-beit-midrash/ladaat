@@ -4948,19 +4948,15 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .mn-note { padding-bottom: 12px; }
 .mn-note + .mn-note { padding-top: 12px; }
 
-/* "בית המדרש": the list of the discussions, one line on each (Moshe 27.12.2026). Two looks, GIST_LOOK */
-.thread-row.gist-row { display: flex; align-items: flex-start; gap: 24px; padding: 18px !important; }
-.gr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+/* a forum's list of discussions, one line on each (Moshe 27.12.2026) */
+.thread-row.gist-row { display: flex; flex-direction: column; align-items: stretch !important; gap: 6px; padding: 18px !important; }
+.gr-main { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .gr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
 .gr-head b { font-family: var(--f-display); font-size: 1.18rem; font-weight: 700; }
 .gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
-.gr-ai { margin-inline-start: 10px; font-size: .74rem; color: var(--muted); white-space: nowrap; }
-.gr-side { display: flex; font-size: .84rem; color: var(--muted); }
-.gist-list.look-1 .gist-row { flex-direction: column; gap: 6px; }
-.gist-list.look-1 .gr-side { flex-direction: row; align-items: center; gap: 12px; }
-.gist-list.look-2 .gr-side { flex: 0 0 132px; flex-direction: column; align-items: flex-start; gap: 3px; padding-inline-start: 18px; border-inline-start: 1px solid var(--line); align-self: stretch; }
-.gist-list.look-2 .gr-who { color: var(--ink); overflow-wrap: anywhere; }
-.gist-list.look-2 .gr-side .new-pill { margin-top: 4px; }
+.gr-ai { margin-inline-end: 7px; font-size: .72rem; color: var(--muted); }
+.gr-side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .84rem; color: var(--muted); }
+.gist-consent { margin: 0; padding: 0 18px; font-size: .86rem; color: var(--muted); line-height: 1.8; }
 /* a message that was written without a connection (update-295) */
 .written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
@@ -5694,8 +5690,6 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // right); on only where config.js says forumRecent: true (the staging site), until Moshe picks one of the button options (RECENT_LOOK)
   // Moshe chose option 2 (18.11.2026): on for everyone
   var FORUM_RECENT = true;
-  // the look of the discussions list in "בית המדרש" (27.12.2026): 1: one column, who and when under the line; 2: a narrow side column
-  var GIST_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.gistLook) || 1;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
   // a private forum's quiet sign and faces (Moshe 16.12.2026): 1 = a lock alone, 2 = a lock with "מנוי סגור" in the top line, 3 = a head line (faces, then the words)
   var PRIV_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.privLook) || 1;
@@ -11044,6 +11038,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (!old || !s || ui.thread || ui.space !== sid) return;
     var list = renderThreadList(s); list.setAttribute("data-forum-list", sid);
     var line = old.nextElementSibling && old.nextElementSibling.classList.contains("older-line") ? old.nextElementSibling : null;
+    // "בית המדרש": the head's buttons stand on the list's own row (renderMainCore); they move to the new one
+    var kept = old.querySelector(":scope > .row > .tools"), rw = list.querySelector(":scope > .row");
+    if (kept && rw) { var sp = rw.querySelector(".spacer"); rw.insertBefore(kept, sp ? sp.nextSibling : rw.firstChild); }
     old.replaceWith(list);
     if (line) line.remove();
     if (s.olderThreads && LIVE) list.after(olderThreadsLine(s));
@@ -14608,15 +14605,44 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           h("b", { text: t.title }),
           oqMark(t),
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null),
-        line ? h("span", { class: "gr-line" }, h("span", { text: line }),
-          ai ? h("span", { class: "gr-ai", title: "השורה נכתבה בידי עוזר AI", text: "✦ עוזר AI" }) : null) : null),
+        line ? h("span", { class: "gr-line" },
+          ai ? h("span", { class: "gr-ai", role: "img", title: "נכתב בידי עוזר AI", "aria-label": "נכתב בידי עוזר AI", text: "✦" }) : null,
+          h("span", { text: line })) : null),
       h("span", { class: "gr-side" },
         h("span", { class: "gr-who", text: who }),
         h("span", { class: "gr-when", text: ago(lastP ? lastP.ts : t.ts) }),
         n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null)));
   }
+  // in a closed forum or a group nothing is sent to the model until one of its members approves (as update-291 in a private chat; the site
+  // promises "תוכן ממרחב פרטי נשלח רק באישורך"). One quiet line above the list
+  var gistOk = {};
+  function gistConsent(s) {
+    var db = LIVE && window.LADAAT_DB;
+    if (!db || !db.client || (s.public && !s.circle)) return null;
+    var st = gistOk[s.id];
+    if (!st) {
+      st = gistOk[s.id] = {};
+      db.client.rpc("gist_consent_state", { p_space: db.spaceId(s.id) }).then(function (r) { if (r.data) { st.data = r.data; forumListCame(s.id, 0); } }, function () {});
+    }
+    var d = st.data;
+    if (!d || !d.can || (d.active && !d.mine)) return null;
+    function set(on) {
+      db.client.rpc("gist_consent_set", { p_space: db.spaceId(s.id), p_on: on }).then(function (r) {
+        if (r.error || !r.data) { toast("לא נשמר. נסה שוב בעוד רגע."); return; }
+        st.data = r.data; st.open = false;
+        if (!on) gists.line = {};
+        gists.at = null; gists.asked = false; forumListCame(s.id, 0);
+      });
+    }
+    var act = function (text, fn) { return h("button", { class: "act", type: "button", onclick: fn }, text); };
+    if (d.mine) return h("p", { class: "gist-consent" }, "שורות הסיכום כאן נכתבות בידי עוזר AI, באישורך. ", act("להפסיק", function () { set(false); }));
+    if (!st.open) return h("p", { class: "gist-consent" }, act("שורת סיכום לכל דיון בפורום הזה", function () { st.open = true; forumListCame(s.id, 0); }));
+    return h("p", { class: "gist-consent" }, "עוזר AI יכתוב שורה לכל דיון כאן. ההודעות, בלי שמות, יישלחו ל-Google, שבשירות החינמי רשאית להשתמש בטקסט. ",
+      h("button", { class: "btn btn-main sm", type: "button", onclick: function () { set(true); } }, "אישור"), " ",
+      act("לא עכשיו", function () { st.open = false; forumListCame(s.id, 0); }));
+  }
   function renderThreadList(s) {
-    if (s.id === "general") loadGists(s.id);
+    loadGists(s.id);
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
     var tab = navOn() && s.id === "general" ? (ui.forumTab || "all") : null;
@@ -14686,11 +14712,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         rb && RECENT_LOOK === 2 ? rb : null,
         h("button", { class: "btn btn-main sm", type: "button", onclick: function () { openPublish(s.id, tab === "articles" ? "article" : tab === "insp" ? "inspiration" : "thread"); } }, tab ? "＋ כתיבה חדשה" : W("＋ פתיחת דיון חדש", "＋ חידוש חדש"))),
       drawer,
+      tab === "insp" ? null : gistConsent(s),
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
-        list.length ? h("ul", { class: "threads" + (s.id === "general" ? " gist-list look-" + GIST_LOOK : "") }, list.map(function (t) {
-          return s.id === "general" ? gistRow(t) : threadRow(t);
+        list.length ? h("ul", { class: "threads gist-list" }, list.map(function (t) {
+          return gistRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
       )
     );

@@ -297,13 +297,21 @@ async function gists() {
   const ins = Object.values(C).map(([n, sp, tags]) =>
     `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(n)}', '${sp}', 'thread', 'שורה ${n}', '${P.married}', '${tags}'); ` +
     `insert into posts (space_id, thread_id, author, text) select '${sp}', '${ID(n)}', '${P.married}', 'הודעה ' || g from generate_series(1, 3) g;`).join(" ");
-  const body = "do $$ declare a jsonb; b jsonb; an text; begin " + ins + " " +
+  // the closed forum: nothing of it is sent before a member of it approves; after that it is, and still only its members read the line
+  const body = "do $$ declare a jsonb; a2 jsonb; b jsonb; ti int; an text; nm text := 'set'; begin " + ins + " " +
+    `delete from space_gist_consent where space_id in ('${F.forum}', '${F.marriedSpace}', '${F.circle}'); ` +
     `a := (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(public.gist_claim(8)) x where (x->>'id')::uuid in (${ids})); ` +
+    `insert into space_members (space_id, member_id) values ('${F.forum}', '${P.married}') on conflict do nothing; ` +
+    `insert into space_gist_consent (space_id, member_id) values ('${F.forum}', '${P.married}'), ('${F.marriedSpace}', '${P.married}') on conflict do nothing; ` +
+    `delete from thread_gist where thread_id in (${ids}); ` +
+    `a2 := (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(public.gist_claim(8)) x where (x->>'id')::uuid in (${ids})); ` +
     `insert into thread_gist (thread_id, line) select id, 'PRIVLEAK-GIST' from threads where id in (${ids}) on conflict (thread_id) do update set line = excluded.line; ` +
     `perform set_config('request.jwt.claims', '{"sub":"${P.single}","role":"authenticated"}', true); set local role authenticated; ` +
-    `b := (select coalesce(jsonb_agg(thread_id::text), '[]') from thread_gist where thread_id in (${ids})); reset role; ` +
+    `b := (select coalesce(jsonb_agg(thread_id::text), '[]') from thread_gist where thread_id in (${ids})); ` +
+    `ti := (select count(*) from threads where id = '${ID(C.closedForum[0])}'); ` +
+    `begin perform public.gist_consent_set('${F.forum}', true); exception when insufficient_privilege then nm := 'denied'; end; reset role; ` +
     "begin set local role anon; perform 1 from thread_gist limit 1; an := 'read'; exception when insufficient_privilege then an := 'denied'; end; reset role; " +
-    "raise exception 'RESULT=%', jsonb_build_object('claimed', a, 'single', b, 'anon', an); end $$;";
+    "raise exception 'RESULT=%', jsonb_build_object('claimed', a, 'approved', a2, 'single', b, 'title', ti, 'set', nm, 'anon', an); end $$;";
   let got;
   try { await sql(STAGING, body); leak("staging", "שורת הסיכום", "העסקה נשמרה?!"); return 0; }
   catch (e) {
@@ -317,6 +325,10 @@ async function gists() {
     if (k !== "open" && claimed) leak("single", "שורת הסיכום · מודל", k + ": דיון ממקום סגור נשלח לסיכום");
     if (["married", "closedForum", "marriedSpace", "circle"].includes(k) && seen) leak("single", "שורת הסיכום · קריאה", k + ": שורה של מקום סגור נקראה לחבר שאינו בו");
   }
+  if (!got.approved.includes(ID(C.closedForum[0]))) leak("staging", "שורת הסיכום · ביקורת", "פורום סגור שאושר לא נבחר. הבדיקה עיוורת");
+  for (const k of ["married", "closedTag", "marriedSpace", "circle"]) if (got.approved.includes(ID(C[k][0]))) leak("single", "שורת הסיכום · מודל", k + ": נשלח לסיכום");
+  if (got.title !== 0) leak("single", "שורת הסיכום · כותרת", "מי שאינו בפורום הסגור קורא את כותרת הדיון");
+  if (got.set !== "denied") leak("single", "שורת הסיכום · אישור", "מי שאינו בפורום אישר בשמו");
   if (got.anon !== "denied") leak("visitor", "שורת הסיכום", "אורח קורא מהטבלה");
   return Object.keys(C).length;
 }
