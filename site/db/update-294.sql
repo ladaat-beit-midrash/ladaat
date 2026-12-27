@@ -12,6 +12,7 @@
 -- בטוח להריץ שוב. ביטול: update-294-revert.sql.
 -- privacy: gist_claim רץ רק ב-service_role; פורום סגור רק באישור חבר; לא לנשואים ולא תגית סגורה; השורה נקראת לפי ההרשאות של threads
 -- privacy-test: site/tools/tests/privacy-leaks.js, gists()
+-- privacy-review: המנהל, 27.12.2026: הקריאה של thread_gist יורשת את RLS של threads (מי שלא רואה את הדיון לא רואה את השורה); gist_claim ו-gist_save רק ב-service_role; פורום סגור רק באישור חבר בו; השמות לא יוצאים למודל. משה אישר: ״להעלות לחי״.
 create table if not exists public.thread_gist (
   thread_id  uuid primary key references public.threads(id) on delete cascade,
   line       text,
