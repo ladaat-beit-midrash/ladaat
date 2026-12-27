@@ -4,7 +4,7 @@ const fs = require("fs"), os = require("os"), path = require("path"), { pathToFi
 const L = require("../e2e/lib.js"), api = require("./api.js");
 const shots = process.argv[2], dir = fs.mkdtempSync(path.join(os.tmpdir(), "off-")), PW = "ab12cd", MSG = "בדיקת אופליין " + Date.now();
 let bad = 0; const ok = (c, t) => { console.log((c ? "✓ " : "✗ ") + t); if (!c) bad++; };
-const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; });
+const noPickers = (p) => p.addInitScript(() => { delete window.showOpenFilePicker; delete window.showDirectoryPicker; delete window.showSaveFilePicker; });
 const press = (p, t) => p.evaluate((t) => { document.querySelector("details.prefs-adv").open = true; [...document.querySelectorAll("button")].find((b) => b.textContent === t).click(); }, t);
 async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEvent("download"), p.click(sel)]); const f = path.join(dir, name); await d.saveAs(f); return f; }
 (async () => {
@@ -29,6 +29,14 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     a.on("dialog", (x) => x.accept()); await a.reload(); await enter();
     const [d2] = await Promise.all([a.waitForEvent("download"), a.click("#off-save")]);
     const two = path.join(dir, "saved.html"); await d2.saveAs(two);
+    // the other copy (the older one, with nothing waiting) and the one on the computer become the same
+    const c3 = await b.newContext({ locale: "he-IL", offline: true }), k = await c3.newPage(); k.on("pageerror", (e) => errs.push(e.message));
+    let w = ""; await k.exposeFunction("__got", (x) => { w = x; }); await k.addInitScript((t) => { window.__w = ""; window.showOpenFilePicker = async () => [{ requestPermission: async () => "granted", getFile: async () => ({ text: async () => t }), createWritable: async () => ({ write: async (x) => { window.__w = x; await window.__got(x); }, close: async () => {} }) }]; }, fs.readFileSync(one, "utf8"));
+    k.on("dialog", (x) => x.accept()); await k.goto(pathToFileURL(two).href); await k.fill("#pw", PW); await k.keyboard.press("Enter"); await k.locator("#off-disk").waitFor({ timeout: 30000 }); await k.waitForTimeout(2000);
+    await k.click("#off-disk"); for (let i = 0; i < 60 && !w; i++) await k.waitForTimeout(500);
+    const F = new Function("crypto", fs.readFileSync(path.join(__dirname, "../../pwa/offline-file.js"), "utf8") + ";return LadaatFile;")(globalThis.crypto);
+    const q3 = (await F.open(/<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(w)[1], PW)).data.queue;
+    ok(q3.some((e) => JSON.stringify(e).includes(MSG)), "disk sync: the other copy got what was written (" + q3.length + ")");
     const c2 = await b.newContext({ locale: "he-IL", viewport: { width: 1280, height: 800 } }), q = await c2.newPage(); q.on("pageerror", (e) => errs.push(e.message)); q.on("console", (m) => { if (m.type() === "error") console.log("  console " + m.text().slice(0, 200)); });
     await noPickers(q); await q.goto(pathToFileURL(two).href);
     await q.fill("#pw", PW); await q.keyboard.press("Enter"); await q.locator("#off-update").waitFor({ timeout: 30000 }); await q.waitForTimeout(3000);
