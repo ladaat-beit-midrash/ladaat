@@ -336,7 +336,16 @@
       if (!x) return;
       lastSel = text; startReply(x.t ? x.t.id : x.s.id, x.p, true);
     });
-    document.addEventListener("scroll", hide, true);
+    // a scroll moves the pill with the words, and hides it only once they left the scrolled box: a chat's list settles by a few pixels right
+    // after a selection, and the pill vanished as it appeared (contact 765586a6, 27.12.2026)
+    document.addEventListener("scroll", function (e) {
+      if (pill.hidden) return;
+      var sel = window.getSelection();
+      if (!sel.rangeCount || sel.isCollapsed) return hide();
+      var r = sel.getRangeAt(0).getBoundingClientRect(), el = e.target && e.target.getBoundingClientRect ? e.target.getBoundingClientRect() : null;
+      if (r.bottom < Math.max(0, el ? el.top : 0) || r.top > Math.min(window.innerHeight, el ? el.bottom : window.innerHeight)) return hide();
+      pill.style.top = Math.max(8, r.top - 38) + "px"; pill.style.left = (r.left + r.width / 2) + "px";
+    }, true);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
   })();
   // SRC_PEEK: resting the mouse on a source that shows no text of its own brings up a small card with the opening of its text, from the library
