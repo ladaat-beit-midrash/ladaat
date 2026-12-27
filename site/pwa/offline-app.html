@@ -43,7 +43,7 @@ article blockquote{margin:4px 0;padding-inline-start:10px;border-inline-start:2p
 article img{max-width:100%;max-height:420px;display:block;margin-top:6px;border-radius:6px}
 article audio{display:block;margin-top:6px}
 article a{display:block;color:var(--accent)}
-#compose input[type=file]{width:100%;font-size:.85rem;border:0;padding:0}
+#compose input[type=file]{display:none}
 article button{padding:0;border:0;background:none;color:var(--muted);font-size:.85rem}
 .newline{color:var(--gilt);border-bottom:1px solid var(--gilt);font-size:.85rem;padding-top:12px}
 #compose{border-top:1px solid var(--line);background:var(--surface);padding:12px 32px}
@@ -203,8 +203,17 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     var by = function (a, b) { return (last[b.id] || 0) - (last[a.id] || 0); };
     D.spaces.filter(function (s) { return s.kind !== "chat"; }).forEach(function (s) {
       nav.append(h("h3", null, s.title));
-      threadsOf(s.id).sort(by).forEach(function (t) { nav.append(item({ space: s.id, thread: t.id }, t.title)); });
+      threadsOf(s.id).filter(function (t) { return !t.kind; }).sort(by).forEach(function (t) { nav.append(item({ space: s.id, thread: t.id }, t.title)); });
       nav.append(h("button", { type: "button", class: "new", onclick: function () { cur = { space: s.id, thread: null, fresh: true }; replyTo = null; render(); } }, "דיון חדש"));
+    });
+    [["article", "מאמרים"], ["inspiration", "השראות"]].forEach(function (k) {
+      var list = D.threads.filter(function (t) { return t.kind === k[0]; }).sort(by);
+      if (list.length) nav.append(h("h3", null, k[1]));
+      list.forEach(function (t) { nav.append(item({ space: t.space, thread: t.id }, t.title)); });
+    });
+    if ((D.summaries || []).length) nav.append(h("h3", null, "סיכומי סוגיות"));
+    (D.summaries || []).forEach(function (b) {
+      nav.append(h("button", { type: "button", class: cur && cur.sum === b ? "on" : "", onclick: function () { cur = { space: b.space, thread: b.thread, sum: b }; replyTo = null; render(); } }, h("span", null, b.data.title || "סיכום")));
     });
     nav.append(h("h3", null, "צ'אטים"));
     D.spaces.filter(function (s) { return s.kind === "chat"; }).sort(by).forEach(function (s) { nav.append(item({ space: s.id, thread: null }, s.title)); });
@@ -222,8 +231,18 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     var list = h("div", { id: "list" }), wrap = h("div", { class: "wrap" }), sec = h("section", null, list);
     list.append(wrap);
     if (!cur) { wrap.append(h("p", null, "בוחרים דיון או צ'אט מהרשימה.")); return sec; }
+    if (cur.sum) {
+      var d = cur.sum.data, full = D.threads.find(function (t) { return t.id === cur.thread; });
+      wrap.append(h("h2", null, d.title || "סיכום"), h("article", null, h("p", null, d.question || "")));
+      (d.methods || []).forEach(function (m) { wrap.append(h("article", null, h("header", null, h("strong", null, m.name || "")), h("p", null, m.text || ""))); });
+      if ((d.sources || []).length) wrap.append(h("article", null, h("header", null, h("strong", null, "מקורות")), h("p", null, d.sources.join("\n"))));
+      if (d.reached) wrap.append(h("article", null, h("header", null, h("strong", null, "לאן הגיע הדיון")), h("p", null, d.reached)));
+      if (full) wrap.append(h("p", null, h("button", { type: "button", class: "quiet", onclick: function () { open({ space: full.space, thread: full.id }); } }, "לדיון המלא")));
+      return sec;
+    }
     var space = D.spaces.find(function (s) { return s.id === cur.space; }), th = cur.thread && threadsOf(cur.space).find(function (t) { return t.id === cur.thread; });
     wrap.append(h("h2", null, cur.fresh ? "דיון חדש ב" + space.title : th ? th.title : space.title));
+    if (th && th.abstract && !cur.fresh) wrap.append(h("article", null, h("p", null, th.abstract)));
     var posts = all(), byId = {}, marked = false;
     posts.forEach(function (p) { byId[p.id] = p; });
     if (!cur.fresh) posts.filter(function (p) { return inPlace(p, cur); }).sort(function (a, b) { return a.ts - b.ts; }).forEach(function (p) {
@@ -272,7 +291,7 @@ article button{padding:0;border:0;background:none;color:var(--muted);font-size:.
     var r = replyTo && byId[replyTo];
     sec.append(h("div", { id: "compose" }, h("div", { class: "wrap" },
       r ? h("div", { class: "to" }, "בתגובה ל" + name(r) + " · ", h("button", { type: "button", class: "quiet", onclick: function () { replyTo = null; render(); } }, "ביטול")) : null,
-      title, ta, h("button", { type: "button", id: "send", onclick: send }, "שליחה"),
+      title, ta, h("button", { type: "button", class: "quiet", onclick: function () { pick.click(); } }, "צירוף קבצים"), h("button", { type: "button", id: "send", onclick: send }, "שליחה"),
       chosen.length ? h("div", { class: "to" }, "מצורפים: " + chosen.map(function (a) { return a.name; }).join(", ")) : null, pick)));
     return sec;
   }

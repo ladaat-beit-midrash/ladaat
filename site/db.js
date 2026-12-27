@@ -3045,7 +3045,10 @@
     if (meNow !== me) throw new Error("offline");
     return { v: 1, me: me, meName: users[me] || "", at: Date.now(), site: location.origin + location.pathname, users: users, reads: marks, local: {}, outbox: [],
       spaces: spaces.map(function (s) { return { id: spaceDbId(s.id), kind: s.kind, title: s.title }; }),
-      threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at) }; }),
+      threads: threads.filter(function (t) { return ids[t.space_id]; }).map(function (t) { return { id: t.id, space: t.space_id, title: t.title, ts: T(t.created_at), kind: t.kind === "article" || t.kind === "inspiration" ? t.kind : undefined, abstract: t.abstract ? clean ? clean(t.abstract) : t.abstract : undefined }; }),
+      // "סיכומי סוגיות": the approved shelf only, by the database's own reading rule
+      summaries: (await sb.from("beirur_library").select("thread_id, space_id, data, approved_at").eq("state", "approved").then(function (r) { return r.data || []; }))
+        .filter(function (b) { return ids[b.space_id] && b.data; }).map(function (b) { return { thread: b.thread_id, space: b.space_id, data: b.data }; }),
       posts: posts.filter(function (p) { return ids[p.space_id] && !p.deleted; }).map(function (p) {
         return { id: p.id, space: p.space_id, thread: p.thread_id || null, author: p.author, ai: p.by_ai || undefined, text: clean ? clean(p.text || "") : p.text || "",
           ts: T(p.created_at), written: p.written_at ? T(p.written_at) : undefined, replyTo: p.reply_to || null, files: fileList(p.files) };
