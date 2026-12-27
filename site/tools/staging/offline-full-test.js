@@ -54,15 +54,14 @@ async function sync(p, file, n) {
     await a.goto(pathToFileURL(app).href);
     await a.click("#pick"); await a.fill("#pw", "zzzz"); await a.keyboard.press("Enter");
     await a.getByText("הסיסמה אינה נכונה.").waitFor({ timeout: 30000 }); ok(true, "a wrong password opens nothing");
-    await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("nav").waitFor({ timeout: 30000 });
+    await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side").waitFor({ timeout: 30000 });
     // a reply in a discussion, a chat message, a new discussion
     const send = async (text) => { await a.fill("#compose textarea", text); await a.click("#send"); };
-    const items = a.locator("nav h3:first-of-type ~ button:not(.new)");
-    await items.first().click(); await a.locator("article button", { hasText: "תגובה" }).first().click(); await send("בדיקת אופליין: תגובה");
-    const chats = a.locator("nav h3", { hasText: "צ'אטים" });
-    await chats.locator("xpath=following-sibling::button[1]").click(); await a.setInputFiles('#compose input[type=file]', { name: "a.png", mimeType: "image/png", buffer: png }); await send("בדיקת אופליין: צאט");
-    await a.locator("nav button", { hasText: "השאלות שלי לעוזר" }).click(); await send("בדיקת אופליין: מהו עירוב תבשילין? במשפט אחד");
-    await a.locator("nav button.new").first().click(); await a.fill("#title", "בדיקת אופליין: דיון חדש"); await send("ההודעה הראשונה בדיון");
+    await a.locator(".thread-row").first().click(); await a.locator("article button", { hasText: "תגובה" }).first().click(); await send("בדיקת אופליין: תגובה");
+    if (shots) { await a.waitForTimeout(800); await a.screenshot({ path: path.join(shots, "אופליין.png"), scale: "css" }); }
+    await a.locator("#side .cat-private .navitem").first().click(); await a.setInputFiles('#compose input[type=file]', { name: "a.png", mimeType: "image/png", buffer: png }); await send("בדיקת אופליין: צאט");
+    await a.locator("#side .navitem", { hasText: "השאלות שלי לעוזר" }).click(); await send("בדיקת אופליין: מהו עירוב תבשילין? במשפט אחד");
+    await a.locator("#side .cat-spaces .navitem").nth(1).click(); await a.locator(".btn.new").click(); await a.fill("#title", "בדיקת אופליין: דיון חדש"); await send("ההודעה הראשונה בדיון");
     await a.waitForFunction(() => window.__file && !document.querySelector("#bar button.quiet:not(#open-files)"), null, { timeout: 30000 }); await a.waitForTimeout(1500);
     ok((await a.locator("#bar").innerText()).includes("4 ממתינות"), "four messages wait in the file, written with no network");
         const written = path.join(dir, "written.ladaat"); fs.writeFileSync(written, await a.evaluate(() => window.__file));
@@ -89,10 +88,10 @@ async function sync(p, file, n) {
     await a.reload(); await a.evaluate((t) => { window.__file = t; }, fs.readFileSync(one.out, "utf8"));
     await a.click("#pick"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#open-files").waitFor({ timeout: 30000 });
     await a.evaluate((t) => { window.__next = t; }, fs.readFileSync(one.files, "utf8")); await a.click("#open-files");
-    await a.locator("nav h3", { hasText: "צ'אטים" }).locator("xpath=following-sibling::button[1]").click();
+    await a.locator("#side .cat-private .navitem").first().click();
     await a.locator("article img").last().waitFor({ timeout: 30000 });
     ok(await a.locator("article img").last().evaluate((i) => i.complete && i.naturalWidth === 1), "with no network the app shows the picture, from the files file");
-    await a.locator("nav button", { hasText: "השאלות שלי לעוזר" }).click(); await a.locator("#list").evaluate((e) => (e.scrollTop = e.scrollHeight));
+    await a.locator("#side .navitem", { hasText: "השאלות שלי לעוזר" }).click();
     if (shots) await a.screenshot({ path: path.join(shots, "8-עוזר.png"), scale: "css" });
     ok(!p.errors.filter((e) => !/favicon|net::/.test(e)).length, "the site ran with no errors " + p.errors.join(" | ").slice(0, 300));
   } catch (e) { ok(false, e.message); }

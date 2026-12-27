@@ -75,7 +75,7 @@
     var both = await Promise.all([get("offline-app.html"), get("offline-file.js"), get("./")]);
     var tag = "<script src=\"offline-file.js\"><" + "/script>";
     if (both[0].indexOf(tag) === -1) throw new Error("load");
-    var css = await offLib().then(function (F) { return F.look(both[2]); }), mark = "<style id=\"app-css\">";
+    var css = await offFileLib().then(function (F) { return F.look(both[2]); }), mark = "<style id=\"app-css\">";
     if (both[0].indexOf(mark) === -1) throw new Error("load");
     // the downloaded file holds everything, and may talk to no one
     return both[0].replace(/ connect-src [^;"]+;/, "").replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
