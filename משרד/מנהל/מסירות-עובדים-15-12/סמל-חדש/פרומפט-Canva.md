@@ -4,7 +4,7 @@ What the place is: the name means "to know". Its motto is that one day the whole
 
 How the website looks, for background only: calm and spacious like a finely printed book, deep blue with a touch of muted gold, Hebrew serif headlines, and wide photographs of mountains and clouds at sunset.
 
-What matters most in the symbol: it should be intriguing and inviting, something you want to look at again. Extremely elegant, smooth and refined, impressive, with an academic character, like the emblem of a distinguished old institute of learning seen with fresh eyes. One clear idea that stays recognizable even as a tiny browser icon.
+What matters most in the symbol: it should be intriguing and inviting, something you want to look at again. Extremely elegant, smooth and refined, impressive, with an academic character, like the emblem of a distinguished old institute of learning seen with fresh eyes. It should have a clear Torah character, and carry an inspiration of both knowledge and heart: deep understanding together with warmth and inner feeling. One clear idea that stays recognizable even as a tiny browser icon.
 
 You have full creative freedom in shape, concept, colors, depth and style. It does not need to match the website. Surprise me.
 
