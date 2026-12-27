@@ -1040,6 +1040,13 @@
     return agoClean(rtf.format(Math.round(s / 86400), "day"));
   }
   // Chrome's Hebrew adds the number after a word that already says it ("לפני שעתיים (2)", "לפני שעה (1)"); the number in brackets goes
+  // a message written without a connection stands where it arrived; a quiet line says when it was written (Moshe 27.12.2026, update-295)
+  function writtenLine(p) {
+    if (!p.written || p.deleted || p.ts - p.written <= 5 * 60000) return null;
+    var same = new Date(p.written).toDateString() === new Date(p.ts).toDateString();
+    var at = function (ts) { return (same ? "" : heDate(ts) + " ") + hm(ts); };
+    return h("div", { class: "written-line", text: "נכתב ב-" + at(p.written) + " · נכנס ב-" + at(p.ts) });
+  }
   function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
   // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
   // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts

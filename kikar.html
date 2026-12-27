@@ -4947,6 +4947,22 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .mn-reply .mn-text { line-height: 1.45; }
 .mn-note { padding-bottom: 12px; }
 .mn-note + .mn-note { padding-top: 12px; }
+
+/* "בית המדרש": the list of the discussions, one line on each (Moshe 27.12.2026). Two looks, GIST_LOOK */
+.thread-row.gist-row { display: flex; align-items: flex-start; gap: 24px; padding: 18px !important; }
+.gr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.gr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
+.gr-head b { font-family: var(--f-display); font-size: 1.18rem; font-weight: 700; }
+.gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
+.gr-ai { margin-inline-start: 10px; font-size: .74rem; color: var(--muted); white-space: nowrap; }
+.gr-side { display: flex; font-size: .84rem; color: var(--muted); }
+.gist-list.look-1 .gist-row { flex-direction: column; gap: 6px; }
+.gist-list.look-1 .gr-side { flex-direction: row; align-items: center; gap: 12px; }
+.gist-list.look-2 .gr-side { flex: 0 0 132px; flex-direction: column; align-items: flex-start; gap: 3px; padding-inline-start: 18px; border-inline-start: 1px solid var(--line); align-self: stretch; }
+.gist-list.look-2 .gr-who { color: var(--ink); overflow-wrap: anywhere; }
+.gist-list.look-2 .gr-side .new-pill { margin-top: 4px; }
+/* a message that was written without a connection (update-295) */
+.written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }
 /* Moshe 12.11.2026, the chats in the familiar way of a messaging app, in the site's own colours (the floating window and the chat page):
    a calm ground with a very light texture; my messages in a soft bubble of the site's light blue, the others in white, each series opening
    with a small tail; the time small in the bubble's lower corner; a small day label in the middle ("היום", "אתמול", a date); the reactions
@@ -5678,6 +5694,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   // right); on only where config.js says forumRecent: true (the staging site), until Moshe picks one of the button options (RECENT_LOOK)
   // Moshe chose option 2 (18.11.2026): on for everyone
   var FORUM_RECENT = true;
+  // the look of the discussions list in "בית המדרש" (27.12.2026): 1: one column, who and when under the line; 2: a narrow side column
+  var GIST_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.gistLook) || 2;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
   // a private forum's quiet sign and faces (Moshe 16.12.2026): 1 = a lock alone, 2 = a lock with "מנוי סגור" in the top line, 3 = a head line (faces, then the words)
   var PRIV_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.privLook) || 1;
@@ -8289,6 +8307,13 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     return agoClean(rtf.format(Math.round(s / 86400), "day"));
   }
   // Chrome's Hebrew adds the number after a word that already says it ("לפני שעתיים (2)", "לפני שעה (1)"); the number in brackets goes
+  // a message written without a connection stands where it arrived; a quiet line says when it was written (Moshe 27.12.2026, update-295)
+  function writtenLine(p) {
+    if (!p.written || p.deleted || p.ts - p.written <= 5 * 60000) return null;
+    var same = new Date(p.written).toDateString() === new Date(p.ts).toDateString();
+    var at = function (ts) { return (same ? "" : heDate(ts) + " ") + hm(ts); };
+    return h("div", { class: "written-line", text: "נכתב ב-" + at(p.written) + " · נכנס ב-" + at(p.ts) });
+  }
   function agoClean(t) { return String(t).replace(/\s*\(\d+\)\s*$/, ""); }
   // every date on the site is a Hebrew date ("ז׳ בחשוון תשפ״ז"); hebFmt(o) answers like Intl.DateTimeFormat(o).format,
   // with the parts asked for (weekday, day, month, year). greg: true adds the civil date in parentheses, for payments and receipts
@@ -12458,9 +12483,6 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var appears = sinceWasEmpty === true && !!total && !STILL; sinceWasEmpty = !total;
     if (!total) return null;
     order.sort(function (a, b) { return groups[b].last.ts - groups[a].last.ts; });
-    order = favFirst(order, function (k) { return groups[k].last.author; });   // by the ranking of who wrote last, nothing left out
-    // and what is new in the member's own groups comes first of all
-    order = order.filter(function (k) { return !groups[k].s.public; }).concat(order.filter(function (k) { return groups[k].s.public; }));
     return h("div", { class: "panel since-panel" + (appears ? " row-in" : "") }, h("h4", null, "מה חדש מאז ביקורך"),
       h("ul", { class: "act-list" }, order.slice(0, 6).map(function (k) {
         var g = groups[k];
@@ -12584,9 +12606,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var recent = visibleThreads().filter(function (t) { var sp = space(t.spaceId); return sp.public && !sp.fixed && sp.kind === "forum"; })
       .map(function (t) { var last = null; for (var i = t.posts.length - 1; i >= 0; i--) { if (!t.posts[i].deleted && !t.posts[i].pending) { last = t.posts[i]; break; } } return last ? { t: t, p: last } : null; })
       .filter(Boolean).sort(function (a, b) { return b.p.ts - a.p.ts; });
-    // of the 30 freshest, what fits this member first ("for you"), then older ones by time; up to 48 are drawn, and balanceHome keeps
+    // the newest first, by the last message alone (Moshe 27.12.2026: "לפי סדר של ההודעות אחורה"; "for you" mixed the order); up to 48 are drawn, and balanceHome keeps
     // as many as end level with the other column, measured after drawing and again on resize (never fewer than 6; Moshe 10.11.2026)
-    recent = recent.slice(0, 30).map(function (x, i) { return [x, i, threadScore(x.t)]; }).sort(function (a, b) { return b[2] - a[2] || a[1] - b[1]; }).map(function (x) { return x[0]; }).concat(recent.slice(30, 48));
+    recent = recent.slice(0, 48);
     // the side column's lists stay short, with a quiet "עוד" for the rest, so the two columns end together
     function capped(key, items, n) {
       if ((ui.homeMore || {})[key] || items.length <= n) return { shown: items, more: null };
@@ -14544,7 +14566,57 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     ui.listOrder[sig] = list.map(function (t) { return t.id; });
     return list;
   }
+  // "בית המדרש" is the list of the discussions, one quiet line on each (Moshe 27.12.2026: "לא יראו את ההודעות האחרונות. אלא יראו את
+  // השרשורים הקיימים וסיכום"). The line is written by עוזר AI and kept in thread_gist (update-294); until there is one, the first line of the
+  // opening message stands. The kept lines are read once for each load of the data; once a visit the server is asked to write what is due
+  var gists = { line: {}, at: null, asked: false };
+  function loadGists(sid) {
+    var db = LIVE && window.LADAAT_DB;
+    if (!db || !db.client) return;
+    var gen = db.loadGen ? db.loadGen() : 0;
+    if (gists.at === gen) return;
+    gists.at = gen;
+    var read = function () {
+      return db.client.from("thread_gist").select("thread_id, line").not("line", "is", null).order("at", { ascending: false }).limit(1000).then(function (r) {
+        var changed = false;
+        (r.data || []).forEach(function (x) { if (gists.line[x.thread_id] !== x.line) { gists.line[x.thread_id] = x.line; changed = true; } });
+        if (changed) forumListCame(sid, 0);
+      });
+    };
+    read().then(function () {
+      if (gists.asked) return;
+      gists.asked = true;
+      return db.ai({ action: "gists" }).then(function (d) { if (d && d.n) return read(); });
+    }).then(null, function () {});
+  }
+  // the first written line of the opening message; hidden words (||…||, also over several lines) never reach it
+  function openingLine(t) {
+    var p = t.posts[0];
+    if (!p || p.deleted || isBlocked(p.author)) return "";
+    var first = String(p.text || "").replace(/\|\|[\s\S]*?\|\|/g, " ").split("\n").filter(function (x) { return x.trim(); })[0];
+    return first ? snippet(first, 120) : "";
+  }
+  function gistRow(t) {
+    var n = threadNew(t), live = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), lastP = live[live.length - 1];
+    var ai = gists.line[t.id], line = ai || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
+    return h("li", null, h("div", { class: "thread-row gist-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
+      onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+      h("span", { class: "gr-main" },
+        h("span", { class: "gr-head" },
+          t.kind === "article" ? h("span", { class: "kind-chip", text: "מאמר" }) : null,
+          t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
+          h("b", { text: t.title }),
+          oqMark(t),
+          replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null),
+        line ? h("span", { class: "gr-line" }, h("span", { text: line }),
+          ai ? h("span", { class: "gr-ai", title: "השורה נכתבה בידי עוזר AI", text: "✦ עוזר AI" }) : null) : null),
+      h("span", { class: "gr-side" },
+        h("span", { class: "gr-who", text: who }),
+        h("span", { class: "gr-when", text: ago(lastP ? lastP.ts : t.ts) }),
+        n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null)));
+  }
   function renderThreadList(s) {
+    if (s.id === "general") loadGists(s.id);
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
     var tab = navOn() && s.id === "general" ? (ui.forumTab || "all") : null;
@@ -14581,7 +14653,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "כל הדיונים"),
         h("h3", { text: "ההודעות האחרונות" })),
       recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
-    var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
+    var rb = FORUM_RECENT && tab !== "insp" && s.id !== "general" ? recentBtn(s) : null;   // not in "בית המדרש" (27.12.2026); the home page still leads to it
     // "סינון" (Moshe 27.11.2026: "את כל שתי השורות של הסינון, תעשה פשוט כפתור... ׳סינון׳, שלוחצים עליו ושתי השורות האלה נפתחות, אבל בקלאסה,
     // וברירת מחדל זה סגור"; "שהסינון יהיה הכפתור הימני בשורה, השלישי משמאל"): the tabs and the filters sit in a drawer under the buttons' row,
     // closed by default. The button opens it softly (the class alone, no new drawing, so it moves and the page does not jump); while a filter
@@ -14617,8 +14689,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
-        list.length ? h("ul", { class: "threads" }, list.map(function (t) {
-          return threadRow(t);
+        list.length ? h("ul", { class: "threads" + (s.id === "general" ? " gist-list look-" + GIST_LOOK : "") }, list.map(function (t) {
+          return s.id === "general" ? gistRow(t) : threadRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
       )
     );
@@ -15784,6 +15856,7 @@ function renderThreadBody(s, t) {
         quote,
         !target && p.quote ? branchBack(p.quote) : null,
         contentEl(s, t, p),
+        writtenLine(p),
         moodFoot(t, p),
         heartEl(t, p),
         p.author === AI ? aiNote() : null,
@@ -16696,6 +16769,7 @@ function renderThreadBody(s, t) {
               m.fwd ? h("div", { class: "fwd-note" }, icon("forward"), "הועברה" + (m.fwd.from ? " · מאת " + user(m.fwd.from).name : "")) : null,
               q ? quoteBlock(q, target ? target.id : null, "") : null,
               contentEl(s, null, m),
+              writtenLine(m),
               h("div", { class: "tm" },
                 h("time", { title: ago(m.ts), text: hm(m.ts) + (replyCount[m.id] ? " · " + replyCount[m.id] + " תגובות" : "") }),
                 // one grey check: sent; two grey: arrived (the other came to the site since); two in blue: read (Moshe 22.11.2026, as in WhatsApp)

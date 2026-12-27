@@ -286,6 +286,41 @@ async function beirurim() {
   return Object.keys(C).length;
 }
 
+// ---------- 1c2. the line of a discussion in "בית המדרש" (update-294; Moshe 27.12.2026) ----------
+// gist_claim (what goes to the model) takes only discussions of an open forum; a kept line is read only by who reads the discussion;
+// a visitor reads nothing. All inside a transaction that is rolled back
+async function gists() {
+  const P = {}; for (const r of ["admin", "married", "single"]) P[r] = (await L.session(r)).id;
+  const C = { open: [1200, GEN, "{}"], married: [1202, GEN, "{לנשואים}"], closedTag: [1204, GEN, "{רקחות וטבחות}"], closedForum: [1206, F.forum, "{}"],
+    marriedSpace: [1208, F.marriedSpace, "{}"], circle: [1210, F.circle, "{}"] };
+  const ids = Object.values(C).map(([n]) => `'${ID(n)}'`).join(", ");
+  const ins = Object.values(C).map(([n, sp, tags]) =>
+    `insert into threads (id, space_id, kind, title, author, tags) values ('${ID(n)}', '${sp}', 'thread', 'שורה ${n}', '${P.married}', '${tags}'); ` +
+    `insert into posts (space_id, thread_id, author, text) select '${sp}', '${ID(n)}', '${P.married}', 'הודעה ' || g from generate_series(1, 3) g;`).join(" ");
+  const body = "do $$ declare a jsonb; b jsonb; an text; begin " + ins + " " +
+    `a := (select coalesce(jsonb_agg(x->>'id'), '[]') from jsonb_array_elements(public.gist_claim(8)) x where (x->>'id')::uuid in (${ids})); ` +
+    `insert into thread_gist (thread_id, line) select id, 'PRIVLEAK-GIST' from threads where id in (${ids}) on conflict (thread_id) do update set line = excluded.line; ` +
+    `perform set_config('request.jwt.claims', '{"sub":"${P.single}","role":"authenticated"}', true); set local role authenticated; ` +
+    `b := (select coalesce(jsonb_agg(thread_id::text), '[]') from thread_gist where thread_id in (${ids})); reset role; ` +
+    "begin set local role anon; perform 1 from thread_gist limit 1; an := 'read'; exception when insufficient_privilege then an := 'denied'; end; reset role; " +
+    "raise exception 'RESULT=%', jsonb_build_object('claimed', a, 'single', b, 'anon', an); end $$;";
+  let got;
+  try { await sql(STAGING, body); leak("staging", "שורת הסיכום", "העסקה נשמרה?!"); return 0; }
+  catch (e) {
+    const m = String(e).match(/RESULT=(\{[^}]*\})/);
+    if (!m) { leak("staging", "שורת הסיכום", "לא רצה: " + String(e).slice(0, 160)); return 0; }
+    got = JSON.parse(m[1].replace(/\\"/g, "\""));
+  }
+  for (const [k, [n]] of Object.entries(C)) {
+    const claimed = got.claimed.includes(ID(n)), seen = got.single.includes(ID(n));
+    if (k === "open" && (!claimed || !seen)) leak("staging", "שורת הסיכום · ביקורת", "הדיון הפתוח לא נבחר או לא נקרא. הבדיקה עיוורת");
+    if (k !== "open" && claimed) leak("single", "שורת הסיכום · מודל", k + ": דיון ממקום סגור נשלח לסיכום");
+    if (["married", "closedForum", "marriedSpace", "circle"].includes(k) && seen) leak("single", "שורת הסיכום · קריאה", k + ": שורה של מקום סגור נקראה לחבר שאינו בו");
+  }
+  if (got.anon !== "denied") leak("visitor", "שורת הסיכום", "אורח קורא מהטבלה");
+  return Object.keys(C).length;
+}
+
 // ---------- 1d. "עזר לי" / "לא עזר" (update-256; Moshe 27.11.2026) ----------
 // A mark is the member's own: the single member may not mark an answer of עוזר AI he cannot read (the married member's own talk with it),
 // may not read the married member's mark, and may not read the management's weekly summary. Controls: the married member marks that
@@ -874,6 +909,7 @@ async function pages() {
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
+  if (!QUICK) console.log("  שורת הסיכום לדיון (update-294), רק מדיון פתוח: " + (await gists()) + " מקרים");
   if (!QUICK) console.log("  ספריית בירורים (update-289), הצעה ומדף רק מדיון פתוח: " + (await beirurim()) + " מקרים");
   if (!QUICK) console.log("  במה עסקת לאחרונה (update-258), רק של החבר עצמו ורק מה שפתוח לו: " + (await myRecent()) + " מקרים");
   if (!QUICK || process.argv.includes("--activity")) console.log("  נוכחות החברים להנהלה (update-262), רק מקומות שההנהלה רואה: " + (await adminActivity()) + " מקרים");

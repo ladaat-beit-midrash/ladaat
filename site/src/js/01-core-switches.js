@@ -72,6 +72,8 @@
   // right); on only where config.js says forumRecent: true (the staging site), until Moshe picks one of the button options (RECENT_LOOK)
   // Moshe chose option 2 (18.11.2026): on for everyone
   var FORUM_RECENT = true;
+  // the look of the discussions list in "בית המדרש" (27.12.2026): 1: one column, who and when under the line; 2: a narrow side column
+  var GIST_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.gistLook) || 2;
   // the button that leads to "אחרונות", three looks for Moshe to choose from (config.js recentLook: 1, 2 or 3; 14-members-profile-publish: recentBtn)
   // a private forum's quiet sign and faces (Moshe 16.12.2026): 1 = a lock alone, 2 = a lock with "מנוי סגור" in the top line, 3 = a head line (faces, then the words)
   var PRIV_LOOK = (window.LADAAT_CONFIG && +window.LADAAT_CONFIG.privLook) || 1;

@@ -1394,7 +1394,57 @@
     ui.listOrder[sig] = list.map(function (t) { return t.id; });
     return list;
   }
+  // "בית המדרש" is the list of the discussions, one quiet line on each (Moshe 27.12.2026: "לא יראו את ההודעות האחרונות. אלא יראו את
+  // השרשורים הקיימים וסיכום"). The line is written by עוזר AI and kept in thread_gist (update-294); until there is one, the first line of the
+  // opening message stands. The kept lines are read once for each load of the data; once a visit the server is asked to write what is due
+  var gists = { line: {}, at: null, asked: false };
+  function loadGists(sid) {
+    var db = LIVE && window.LADAAT_DB;
+    if (!db || !db.client) return;
+    var gen = db.loadGen ? db.loadGen() : 0;
+    if (gists.at === gen) return;
+    gists.at = gen;
+    var read = function () {
+      return db.client.from("thread_gist").select("thread_id, line").not("line", "is", null).order("at", { ascending: false }).limit(1000).then(function (r) {
+        var changed = false;
+        (r.data || []).forEach(function (x) { if (gists.line[x.thread_id] !== x.line) { gists.line[x.thread_id] = x.line; changed = true; } });
+        if (changed) forumListCame(sid, 0);
+      });
+    };
+    read().then(function () {
+      if (gists.asked) return;
+      gists.asked = true;
+      return db.ai({ action: "gists" }).then(function (d) { if (d && d.n) return read(); });
+    }).then(null, function () {});
+  }
+  // the first written line of the opening message; hidden words (||…||, also over several lines) never reach it
+  function openingLine(t) {
+    var p = t.posts[0];
+    if (!p || p.deleted || isBlocked(p.author)) return "";
+    var first = String(p.text || "").replace(/\|\|[\s\S]*?\|\|/g, " ").split("\n").filter(function (x) { return x.trim(); })[0];
+    return first ? snippet(first, 120) : "";
+  }
+  function gistRow(t) {
+    var n = threadNew(t), live = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), lastP = live[live.length - 1];
+    var ai = gists.line[t.id], line = ai || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
+    return h("li", null, h("div", { class: "thread-row gist-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
+      onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
+      h("span", { class: "gr-main" },
+        h("span", { class: "gr-head" },
+          t.kind === "article" ? h("span", { class: "kind-chip", text: "מאמר" }) : null,
+          t.pinned ? h("span", { class: "pin-chip", text: "נעוץ" }) : null,
+          h("b", { text: t.title }),
+          oqMark(t),
+          replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null),
+        line ? h("span", { class: "gr-line" }, h("span", { text: line }),
+          ai ? h("span", { class: "gr-ai", title: "השורה נכתבה בידי עוזר AI", text: "✦ עוזר AI" }) : null) : null),
+      h("span", { class: "gr-side" },
+        h("span", { class: "gr-who", text: who }),
+        h("span", { class: "gr-when", text: ago(lastP ? lastP.ts : t.ts) }),
+        n ? h("span", { class: "new-pill", text: n === 1 ? "הודעה חדשה" : n + " הודעות חדשות" }) : null)));
+  }
   function renderThreadList(s) {
+    if (s.id === "general") loadGists(s.id);
     var all = threadsOf(s.id);
     // the navigation trial: the open forum holds all the writing, in tabs (הכול, דיונים, מאמרים, השראות)
     var tab = navOn() && s.id === "general" ? (ui.forumTab || "all") : null;
@@ -1431,7 +1481,7 @@
         h("button", { class: "back", type: "button", onclick: function () { ui.forumRecent = null; renderMain(); } }, "כל הדיונים"),
         h("h3", { text: "ההודעות האחרונות" })),
       recentPosts(s, all));   // all of the forum's discussions: the filters of the list are not seen here
-    var rb = FORUM_RECENT && tab !== "insp" ? recentBtn(s) : null;
+    var rb = FORUM_RECENT && tab !== "insp" && s.id !== "general" ? recentBtn(s) : null;   // not in "בית המדרש" (27.12.2026); the home page still leads to it
     // "סינון" (Moshe 27.11.2026: "את כל שתי השורות של הסינון, תעשה פשוט כפתור... ׳סינון׳, שלוחצים עליו ושתי השורות האלה נפתחות, אבל בקלאסה,
     // וברירת מחדל זה סגור"; "שהסינון יהיה הכפתור הימני בשורה, השלישי משמאל"): the tabs and the filters sit in a drawer under the buttons' row,
     // closed by default. The button opens it softly (the class alone, no new drawing, so it moves and the page does not jump); while a filter
@@ -1467,8 +1517,8 @@
       tab === "insp" ? lineAddLine() : null,
       rb && RECENT_LOOK === 3 ? rb : null,
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
-        list.length ? h("ul", { class: "threads" }, list.map(function (t) {
-          return threadRow(t);
+        list.length ? h("ul", { class: "threads" + (s.id === "general" ? " gist-list look-" + GIST_LOOK : "") }, list.map(function (t) {
+          return s.id === "general" ? gistRow(t) : threadRow(t);
         })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
       )
     );
