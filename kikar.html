@@ -28586,7 +28586,7 @@ function renderThreadBody(s, t) {
     while ((m = re.exec(page))) js[m[1]] = await get(m[1]);
     page = page.replace(/<link [^>]*>/g, "").replace(/<noscript>[\s\S]*?<\/noscript>/g, "").replace(/<style>[\s\S]*?<\/style>/, "")
       .replace("</title>", function () { return "</title>\n<style>" + css + "</style>"; })
-      .replace(re, function (all, u) { return "<script>" + js[u].replace(/<\/(script)/gi, "<\\/$1") + "<" + "/script>"; });
+      .replace(re, function (all, u) { return "<script>" + js[u].replace(/<\/(script)/gi, "<\\/$1").replace(/<!(?=--)/g, "<\\!") + "<" + "/script>"; });
     var tag = "<script src=\"offline-file.js\"><" + "/script>", mark = "/*SITE*/\"\"";
     if (both[0].indexOf(tag) === -1 || both[0].indexOf(mark) === -1) throw new Error("load");
     return both[0].replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
