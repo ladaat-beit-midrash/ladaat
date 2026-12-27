@@ -87,3 +87,12 @@ drop trigger if exists gist_drop_on_removal on public.posts;
 create trigger gist_drop_on_removal after update on public.posts for each row execute function public.gist_drop_on_removal();
 
 select 'עדכון 294 הותקן: שורת סיכום לדיון' as status;
+
+-- cleanup of the first version (27.12.2026, before Moshe cancelled the consent in closed forums): its objects, where they were already run
+drop trigger if exists gist_consent_join on public.space_members;
+drop function if exists public.gist_consent_on_join();
+drop function if exists public.gist_consent_state(uuid);
+drop function if exists public.gist_consent_set(uuid, boolean);
+drop function if exists private.gist_consented(uuid);
+drop function if exists private.gist_member(uuid);
+drop table if exists public.space_gist_consent;
