@@ -13,6 +13,7 @@ body.off-gate{display:flex;min-height:100vh;margin:0}
 #compose-files{display:none}
 .posts img,.bubbles img.att{max-width:100%;max-height:420px;display:block;margin-top:6px;border-radius:6px}
 .off-note{padding:8px 24px;text-align:center}
+.off-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end;padding-top:8px}
 .off-when{font-size:.8rem;opacity:.75;white-space:nowrap}
 </style>
 </head>
@@ -352,8 +353,8 @@ body.off-gate{display:flex;min-height:100vh;margin:0}
       h("header", { class: "top" }, h("div", { class: "wrap head-grid" },
         h("nav", { class: "topnav", id: "topnav" }, tab("בית המדרש", !inChat, function () { go(null); }), chats().length ? tab("צ'אט", inChat, function () { open({ space: chats()[0].id, thread: null }); }) : null),
         h("a", { class: "brand-box", href: "#", onclick: function (e) { e.preventDefault(); go(null); } }, h("h1", { class: "brand" }, "לדעת"), h("div", { class: "motto" }, "ולא יהיה עסק כל העולם אלא לדעת את ה׳")),
-        h("div", { class: "top-tools" }, h("span", { id: "bar", style: "display:contents" }), h("button", { class: "me-btn", type: "button" }, av({ author: D.me }, true), h("span", null, String(D.meName).split(" ")[0]))))),
-      h("div", { id: "scroller" }, h("div", { class: "off-note", id: "note" }), h("div", { class: "wrap app", id: "app" }, side(), body()))));
+        h("div", { class: "top-tools" }, h("button", { class: "me-btn", type: "button" }, av({ author: D.me }, true), h("span", null, String(D.meName).split(" ")[0]))))),
+      h("div", { id: "scroller" }, h("div", { class: "wrap off-strip" }, h("span", { id: "bar", class: "off-bar" })), h("div", { class: "off-note", id: "note" }), h("div", { class: "wrap app", id: "app" }, side(), body()))));
     bar();
     document.getElementById("scroller").scrollTop = top; if (document.getElementById("bubbles")) document.getElementById("bubbles").scrollTop = btop;
   }

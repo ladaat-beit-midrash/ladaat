@@ -51,7 +51,7 @@ async function sync(p, file, n) {
       window.showOpenFilePicker = async () => [{ getFile: async () => new File([window.__next || window.__file], "u.ladaat"), queryPermission: async () => "granted", requestPermission: async () => "granted",
         createWritable: async () => { let x; return { write: async (s) => { x = s; }, close: async () => { window.__file = x; } }; } }];
     }, raw);
-    await a.goto(pathToFileURL(app).href);
+    a.on("requestfailed", (r) => console.log("  missing: " + r.url().slice(-90))); await a.goto(pathToFileURL(app).href);
     await a.click("#pick"); await a.fill("#pw", "zzzz"); await a.keyboard.press("Enter");
     await a.getByText("הסיסמה אינה נכונה.").waitFor({ timeout: 30000 }); ok(true, "a wrong password opens nothing");
     await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side").waitFor({ timeout: 30000 });
@@ -89,8 +89,8 @@ async function sync(p, file, n) {
     await a.click("#pick"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#open-files").waitFor({ timeout: 30000 });
     await a.evaluate((t) => { window.__next = t; }, fs.readFileSync(one.files, "utf8")); await a.click("#open-files");
     await a.locator("#side .cat-private .navitem").first().click();
-    await a.locator("article img").last().waitFor({ timeout: 30000 });
-    ok(await a.locator("article img").last().evaluate((i) => i.complete && i.naturalWidth === 1), "with no network the app shows the picture, from the files file");
+    await a.locator(".bubbles img.att").last().waitFor({ timeout: 30000 });
+    ok(await a.locator(".bubbles img.att").last().evaluate((i) => i.complete && i.naturalWidth === 1), "with no network the app shows the picture, from the files file");
     await a.locator("#side .navitem", { hasText: "השאלות שלי לעוזר" }).click();
     if (shots) await a.screenshot({ path: path.join(shots, "8-עוזר.png"), scale: "css" });
     ok(!p.errors.filter((e) => !/favicon|net::/.test(e)).length, "the site ran with no errors " + p.errors.join(" | ").slice(0, 300));
