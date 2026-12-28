@@ -15,15 +15,15 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     await row.click(); await p.locator("details.prefs-adv").waitFor(); await p.waitForTimeout(3000);
     await press(p, "להוריד את בית המדרש לשימוש בלי אינטרנט");
     await p.fill("#off-p1", PW); await p.fill("#off-p2", PW);
-    if (shots) await p.locator(".off-box").screenshot({ path: path.join(shots, "חלון.png"), scale: "css" });
+    if (shots) await p.locator(".off-box").screenshot({ path: path.join(shots, (process.env.SHOT || "") + "dialog.png"), scale: "css" });
     const [d] = await Promise.all([p.waitForEvent("download", { timeout: 90000 }), p.click("#off-get")]);
     const one = path.join(dir, "ladaat.html"); await d.saveAs(one); if (process.env.NC) fs.writeFileSync(one, fs.readFileSync(one, "utf8").replace("connect-src https://*.supabase.co wss://*.supabase.co;", "connect-src 'none';"));
     console.log("  file " + Math.round(fs.statSync(one).size / 1024) + "KB");
     const b = await L.launch(), ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: "he-IL", acceptDownloads: true });
     const a = await ctx.newPage(), errs = []; a.on("pageerror", (e) => errs.push(e.message));
     await noPickers(a); await ctx.setOffline(true); await a.goto(pathToFileURL(one).href);
-    const enter = async () => { await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.locator("#off-bar").waitFor(); await a.waitForTimeout(3000); };
-    await enter(); ok(true, "the one file opens with no network");
+    const B = process.env.SHOT || ""; const snap = async (pg, n) => { if (shots && B) await pg.screenshot({ path: path.join(shots, B + n + ".png") }); }; const enter = async () => { await a.locator("#pw").waitFor(); await a.waitForTimeout(700); await snap(a, "gate"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.locator("#off-bar").waitFor(); await a.waitForTimeout(3000); };
+    await enter(); ok(true, "the one file opens with no network"); await snap(a, "inside");
     await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter"); await a.waitForTimeout(3000);
     // not saved to the disk: the copy this browser keeps still has it after closing and opening again
     a.on("dialog", (x) => x.accept()); await a.reload(); await enter();

@@ -3134,19 +3134,22 @@
       delete f.up;
     }
   }
-  async function fileSync() {
+  async function fileSync(step) {
+    step = step || function () {};
     var was = FILE.queue.slice();
     FILE.online = true;
     try {
       setOffline(false);
       if (!(await signedIn(meNow))) throw new Error("signin");
-      await offlinePutFiles(FILE.files);
+      step(1); await offlinePutFiles(FILE.files);
       await load(meNow);
       queueWrite(queue()); await flushQueue();
-      needFull = true; await load(meNow);
+      step(2); needFull = true; await load(meNow);
       return { copy: await offlineData(), left: queue(), was: was };
     } finally { FILE.online = false; }
   }
+  // the page draws again from what was just brought, with no need to open the file anew
+  function fileRedraw() { needFull = true; wholeBuild = true; if (onLive) onLive(true); }
   async function offlineSend(file) {
     var me = meNow;
     if (!file || file.me !== me) throw new Error("other-member");
@@ -3178,7 +3181,7 @@
     return { sent: fresh.length, sentIds: fresh.map(function (o) { return o.id; }), left: left };
   }
 
-  window.LADAAT_DB = { fileSync: fileSync, offlineData: offlineData, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
+  window.LADAAT_DB = { fileSync: fileSync, fileRedraw: fileRedraw, offlineData: offlineData, offlinePush: offlinePush, offlineFiles: offlineFiles, offlineExport: offlineExport, offlineSend: offlineSend, corpus: corpus, client: sb, load: load, build: build, sync: sync, busy: function () { return !!syncing || !!flushing; }, remember: remember, session: session, threadViewed: threadViewed, loadChanged: function () { return lastLoadChanged; }, recentDays: RECENT_DAYS, loadGen: function () { return loadGen; }, loadThread: loadThread, threadLoaded: function (id) { return Promise.resolve(pending["thread " + id]); }, threadFailed: function (id) { return !!threadFailed[id]; }, loadOlderChat: loadOlderChat, loadPost: loadPost, loadChatUntil: loadChatUntil, loadOlderThreads: loadOlderThreads, loadTopicThreads: loadTopicThreads, saveState: saveState, write: write, current: current, searchPosts: searchPosts, unreadCounts: unreadCounts, beforeJoinThreads: beforeJoinThreads, serverSearch: SERVER_SEARCH, rows: directRows, retrySaves: retrySaves, dropRefused: dropRefused, dropSave: dropSave, lastChanges: function () { return lastChanges; }, sendState: sendState, linkSignIn: linkSignIn, offline: function () { return offlineNow; }, offlineCopy: offlineCopy, offlineMode: offlineMode, shotKeep: shotKeep, shotsRetry: shotsRetry, shotDrop: shotDrop, onOffline: null, onReturned: null, memberDecision: memberDecision, onSaveState: null,
     draftsPull: draftsPull, draftsPush: draftsPush,
     // the code lock (Moshe 24.11.2026): lockOn (turned on in this browser), lockOpen (the code was given), lockTry, lockSet, lockOff,
     // lockIdle, lockIdleMin, lockWipe; vGet/vSet: this browser's storage through the lock, for the page's own drafts

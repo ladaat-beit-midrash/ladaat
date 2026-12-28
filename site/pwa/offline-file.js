@@ -59,5 +59,11 @@ var LadaatFile = (function () {
     var f = ""; try { f = await fonts(page); } catch (e) { /* no fonts: the computer's own */ }
     return f + css;
   }
-  return { look: look, newKey: newKey, seal: seal, open: open, head: head, NAME: "לדעת-עדכון.ladaat", FILES: "לדעת-קבצים.ladaat", APP: "לדעת-אופליין.html" };
+  // the password screen: the home page's sunrise and the site's two fonts
+  async function gate(page) {
+    var out = ""; try { out = await fonts(page); } catch (e) { /* the computer's own */ }
+    try { out += ":root{--sunrise:url(" + await dataUrl("media/header-sunrise.webp?v=2") + ")}"; } catch (e) { /* the plain blue */ }
+    return out;
+  }
+  return { gate: gate, look: look, newKey: newKey, seal: seal, open: open, head: head, NAME: "לדעת-עדכון.ladaat", FILES: "לדעת-קבצים.ladaat", APP: "לדעת-אופליין.html" };
 })();

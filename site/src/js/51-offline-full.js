@@ -87,7 +87,8 @@
       .replace(re, function (all, u) { return "<script>" + js[u].replace(/<\/(script)/gi, "<\\/$1").replace(/<!(?=--)/g, "<\\!") + "<" + "/script>"; });
     var tag = "<script src=\"offline-file.js\"><" + "/script>", mark = "/*SITE*/\"\"";
     if (both[0].indexOf(tag) === -1 || both[0].indexOf(mark) === -1) throw new Error("load");
-    return both[0].replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
+    var gate = await offFileLib().then(function (F) { return F.gate(both[2]); });
+    return both[0].replace("/*GATE*/", function () { return gate; }).replace(tag, function () { return "<script>\n" + both[1] + "<" + "/script>"; })
       .replace(mark, function () { return JSON.stringify(page).replace(/<\//g, "<\\/").replace(/<!--/g, "<\\!--"); });
   }
   var OFF_NAME = "לדעת.html";
@@ -106,9 +107,9 @@
     var p1 = pass("", "off-p1"), p2 = pass("", "off-p2"), done = h("div");
     function say(t) { msg.textContent = t; }
     async function run(fn) {
-      if (busy) return; busy = true; done.textContent = "";
+      if (busy) return; busy = true; done.textContent = ""; box.classList.add("busy");
       try { await fn(); } catch (e) { if (e.name !== "AbortError") { say(offWhy(e)); if (window.console) console.warn(e); } else say(""); }
-      busy = false;
+      busy = false; box.classList.remove("busy");
     }
     async function download() {
       if (p1.value.length < 6) return say("צריך לפחות 6 תווים.");
@@ -148,12 +149,15 @@
       say("");
       done.append(h("p", { class: "done", text: (got.sent === 1 ? "נשלחה הודעה אחת. " : "נשלחו " + got.sent + " הודעות. ") + (old ? "זה קובץ מהגרסה הקודמת: מעכשיו יש קובץ אחד, ״" + OFF_NAME + "״. צריך להוריד אותו מחדש." : "הקובץ המעודכן ירד: שמור אותו במקום הישן.") }));
     }
-    if (kind === "get") box.append(h("h3", null, "בית המדרש בלי אינטרנט"),
+    var band = function (title) { return h("div", { class: "off-band" }, h("h3", null, title), h("div", { class: "off-line" })); };
+    var step = function (n, t) { return h("li", null, h("b", { text: n }), h("span", { text: t })); };
+    if (kind === "get") box.append(band("בית המדרש בלי אינטרנט"),
+      h("ol", { class: "off-steps" }, step("1", "מורידים קובץ אחד"), step("2", "פותחים בכל מחשב"), step("3", "מתעדכנים בלחיצה")),
       h("p", { text: "שומרים את הקובץ על הדיסק און קי או במחשב, ופותחים אותו בכל מחשב, עם אינטרנט או בלי." }),
       h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
       h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לפתוח את הקובץ, ואין דרך לשחזר אותה." }), msg, done,
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-get", onclick: function () { run(download); } }, "להוריד את בית המדרש"), shut));
-    else box.append(h("h3", null, "לעדכן את הקובץ"),
+    else box.append(band("לעדכן את הקובץ"),
       h("p", { text: "בוחרים את ״" + OFF_NAME + "״. מה שכתבת בו יישלח, ויירד קובץ מעודכן." }),
       h("label", { for: "off-p1" }, "הסיסמה של הקובץ"), p1, msg, done,
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-sync", onclick: function () { run(update); } }, "לבחור את הקובץ"), shut));

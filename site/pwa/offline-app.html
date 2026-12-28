@@ -5,10 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src blob:; style-src 'unsafe-inline'; connect-src https://*.supabase.co wss://*.supabase.co; font-src data:; manifest-src 'self'; img-src data: blob: 'self' https://*.supabase.co; media-src data: blob: https://*.supabase.co">
 <title>לדעת</title>
-<style>body{font:16px/1.6 "Segoe UI",Arial,sans-serif;background:#f3f6f5;color:#14202b;display:flex;min-height:100vh;margin:0}
-div,form{margin:auto;width:min(420px,90%);background:#fff;border:1px solid #d8e0de;border-radius:12px;padding:28px}
-h2{margin:0 0 12px;color:#23405e}input,button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid #23405e}
-input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e;color:#fff;cursor:pointer}p.err{color:#a3271f}</style>
+<style>/*GATE*/</style>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;font:16px/1.6 Heebo,"Segoe UI",Arial,sans-serif;color:#14202b;background:linear-gradient(180deg,rgb(18 31 46/.35),rgb(18 31 46/.84)),var(--sunrise,none) center 62%/cover fixed,#0f1e30}
+header{text-align:center;color:#f4ead2;animation:rise .5s ease both}
+header h1{margin:0;font:500 3.4rem/1.1 "Frank Ruhl Libre","Times New Roman",serif}
+header p{margin:6px 0 0;font:400 1rem "Frank Ruhl Libre","Times New Roman",serif;color:#d9cba8}
+header i{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px;font-style:normal;font-size:.8rem;color:#c9ab72}
+header i::before,header i::after{content:"";width:96px;height:1px;background:linear-gradient(90deg,transparent,#c9ab72)}
+header i::after{transform:scaleX(-1)}
+form{position:relative;overflow:hidden;width:min(380px,100%);background:#fff;border:1px solid #d9cdb3;border-radius:12px;padding:26px 28px 24px;box-shadow:0 24px 60px -20px rgb(0 0 0/.55);animation:rise .5s .08s ease both;transition:opacity .25s,transform .25s}
+form.gone{opacity:0;transform:translateY(-8px)}
+h2{margin:0 0 4px;font:500 1.3rem "Frank Ruhl Libre","Times New Roman",serif;color:#23405e}
+form p{margin:0 0 14px;color:#55636d;font-size:.93rem}
+input,button{font:inherit;width:100%;border-radius:8px;padding:11px 14px}
+input{border:1px solid #cfd8de;margin:0 0 12px;transition:border-color .2s,box-shadow .2s}
+input:focus{outline:none;border-color:#23405e;box-shadow:0 0 0 3px rgb(35 64 94/.14)}
+button{border:1px solid #23405e;background:#23405e;color:#fff;font-weight:600;cursor:pointer;transition:background .22s,transform .12s}
+button:hover{background:#2c5078}button:active{transform:scale(.99)}
+p.err{margin:10px 0 0;min-height:1.4em;color:#a3271f;text-align:center}p.err.wait{color:#55636d}
+.line{position:absolute;inset:auto 0 0 0;height:2px;opacity:0;background:linear-gradient(90deg,transparent,#a3814c,transparent) no-repeat;background-size:40% 100%}
+form.busy .line{opacity:1;animation:run 1.1s ease-in-out infinite alternate}
+@keyframes run{from{background-position:0 0}to{background-position:100% 0}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <script src="offline-file.js"></script>
@@ -39,24 +61,27 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
   function merge(a, b) {
     var newer = b.copy.at > a.copy.at ? b : a, sent = Object.assign({}, a.sent, b.sent), q = {};
     a.queue.concat(b.queue).forEach(function (e) { if (!q[e.k] || e.since > q[e.k].since) q[e.k] = e; });
-    return { v: 3, me: a.me, at: newer.at, copy: newer.copy, sent: sent, files: Object.assign({}, a.files, b.files),
+    return { v: 3, me: a.me, mail: a.mail || b.mail, at: newer.at, copy: newer.copy, sent: sent, files: Object.assign({}, a.files, b.files),
       queue: Object.keys(q).map(function (k) { return q[k]; }).filter(function (e) { return !(sent[e.k] >= e.since); }).sort(function (x, y) { return x.since - y.since; }) };
   }
-  function ask(msg) {
-    var inp = h("input", { type: "password", id: "pw", autocomplete: "off" }), err = h("p", { class: "err" }, msg || "");
-    var form = h("form", null, h("h2", null, "לדעת"), h("p", null, "הסיסמה של הקובץ"), inp, h("button", { type: "submit" }, "פתיחה"), err);
+  function ask() {
+    var inp = h("input", { type: "password", id: "pw", autocomplete: "off", "aria-label": "הסיסמה של הקובץ", placeholder: "הסיסמה של הקובץ" }), err = h("p", { class: "err", "aria-live": "polite" });
+    var head = h("header", null, h("h1", null, "לדעת"), h("p", null, "ולא יהיה עסק כל העולם אלא לדעת את ה׳"), h("i", null, "❦"));
+    var form = h("form", null, h("h2", null, "בית המדרש, בלי אינטרנט"), h("p", null, "מקלידים את הסיסמה שבחרת כשהורדת את הקובץ."), inp, h("button", { type: "submit" }, "פתיחה"), err, h("span", { class: "line" }));
+    var fail = function (t) { form.classList.remove("busy"); err.className = "err"; err.textContent = t; inp.select(); };
     form.onsubmit = async function (ev) {
-      ev.preventDefault(); err.textContent = "רגע…";
+      ev.preventDefault(); form.classList.add("busy"); err.className = "err wait"; err.textContent = "פותח…";
       try {
         var o = await F.open(sealed, inp.value), data = o.data, mine = await kept(data.me);
         if (mine) try { data = merge(data, (await F.open(mine, inp.value, o.key)).data); } catch (e) { /* another password: the file's own content */ }
-        open(data, o.key, inp.value);
-      } catch (e) { err.textContent = e.message === "wrong-password" ? "הסיסמה אינה נכונה." : "לא הצלחתי לפתוח את הקובץ."; }
+        form.classList.add("gone");
+        setTimeout(function () { open(data, o.key, inp.value); }, 220);
+      } catch (e) { fail(e.message === "wrong-password" ? "הסיסמה אינה נכונה." : "לא הצלחתי לפתוח את הקובץ."); }
     };
-    document.body.append(form); inp.focus();
+    document.body.append(head, form); inp.focus();
   }
   function open(data, key, password) {
-    var saving = Promise.resolve(), dirty = false, handle = null, urls = {}, bar = null, note = null;
+    var saving = Promise.resolve(), dirty = false, handle = null, urls = {}, bar = null, note = null, paint = function () {}, signed = false;
     var mem = {}, store = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; }, clear: function () { mem = {}; }, key: function (i) { return Object.keys(mem)[i] || null; }, get length() { return Object.keys(mem).length; } };
     Object.defineProperty(window, "localStorage", { configurable: true, value: store });
     Object.defineProperty(window, "indexedDB", { configurable: true, value: undefined });
@@ -66,9 +91,10 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
       data.queue = FILE.queue;
       var t = await F.seal(data, key);
       await kept(data.me, t);
-      if (handle) { await writeTo(handle, fileText(t)); dirty = false; say("נשמר"); }
+      if (handle) { await writeTo(handle, fileText(t)); dirty = false; say("נשמר על הדיסק."); }
+      paint();
     }
-    function changed() { dirty = true; say("לא נשמר על הדיסק"); saving = saving.then(keep).catch(function () { say("לא הצלחתי לשמור. בדוק שהדיסק מחובר."); }); }
+    function changed() { dirty = true; say(""); paint(); saving = saving.then(keep).catch(function () { say("לא הצלחתי לשמור. בדוק שהדיסק מחובר."); }); }
     var FILE = window.LADAAT_FILE = {
       me: data.me, copy: data.copy, queue: data.queue || [], files: data.files || {}, online: false,
       save: changed,
@@ -85,7 +111,7 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
         await saving;
         if (!window.showSaveFilePicker) {
           data.queue = FILE.queue;
-          var a = h("a", { href: URL.createObjectURL(new Blob([fileText(await F.seal(data, key))], { type: "text/html" })), download: NAME }); a.click(); dirty = false; say("ירד עותק חדש. שמור אותו במקום הישן."); return;
+          var a = h("a", { href: URL.createObjectURL(new Blob([fileText(await F.seal(data, key))], { type: "text/html" })), download: NAME }); a.click(); dirty = false; say("ירד עותק חדש. שמור אותו במקום הישן."); paint(); return;
         }
         if (!handle) handle = await showSaveFilePicker({ suggestedName: NAME, types: HTML });
         await keep();
@@ -106,40 +132,97 @@ input{width:100%;box-sizing:border-box;margin:0 0 12px}button{background:#23405e
         await kept(data.me, text);
         await writeTo(other, fileText(text));
         if (handle) await writeTo(handle, fileText(text));
-        dirty = false;
+        dirty = false; paint();
         alert("שני הקבצים מסונכרנים. הדף ייפתח מחדש."); location.reload();
       } catch (e) { if (e.name !== "AbortError") say("לא הצלחתי לסנכרן."); }
     }
-    var OPEN_SITE = "כדי לעדכן, פתח את האתר במחשב הזה ולחץ שם ״לעדכן את הקובץ״.";
-    function update() {
-      var mail = h("input", { type: "email", placeholder: "האימייל באתר", dir: "ltr" }), pass = h("input", { type: "password", placeholder: "הסיסמה לאתר", dir: "ltr" }), err = h("p", null, "");
-      var go = h("button", { type: "submit", style: BTN }, "לעדכן"), box = h("form", { style: "position:fixed;left:16px;bottom:64px;z-index:10000;width:280px;background:#fff;color:#14202b;border:1px solid #d8e0de;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 8px 30px #0003" }, mail, pass, go, h("button", { type: "button", onclick: function () { box.remove(); } }, "סגירה"), err);
-      box.onsubmit = async function (ev) {
-        ev.preventDefault(); go.disabled = true; err.textContent = "מעדכן…";
+    var OPEN_SITE = "לא הצלחתי להתחבר מהקובץ. אפשר לפתוח את האתר במחשב הזה וללחוץ שם ״לעדכן את הקובץ״.";
+    var CSS = [
+      ".offline-note{display:none!important}",
+      "body{animation:off-in .35s ease both}@keyframes off-in{from{opacity:0}}",
+      "#off-bar{position:fixed;left:0;top:clamp(470px,64%,calc(100% - 210px));z-index:390;display:flex;direction:ltr;transform:translate(-280px,0);transition:transform .28s cubic-bezier(.2,.7,.2,1);font-family:var(--f-body)}",
+      "#off-bar:hover,#off-bar.open,#off-bar:focus-within{transform:translate(0,0)}",
+      "#off-bar .pan{direction:rtl;width:280px;max-height:min(440px,80vh);overflow:auto;align-self:flex-end;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:0;padding:16px 18px;box-shadow:var(--sh-2);display:flex;flex-direction:column;gap:9px}",
+      "#off-bar{align-items:flex-end}",
+      "#off-tab{width:28px;height:104px;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--surface);color:var(--accent);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:var(--sh-2);font:600 .8rem var(--f-body)}",
+      "#off-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}",
+      "#off-tab i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--accent) 30%,var(--line));transition:background .25s}",
+      "#off-bar.dirty #off-tab i{background:var(--gilt)}",
+      "#off-bar h4{margin:0;font:500 1.15rem var(--f-display);color:var(--accent)}",
+      "#off-bar h4::after{content:'';display:block;width:32px;height:1px;margin-top:6px;background:var(--gilt)}",
+      "#off-bar .st{margin:0;font-size:.87rem;color:var(--muted);line-height:1.5}",
+      "#off-bar button.act,#off-bar form button{font:600 .93rem var(--f-body);min-height:38px;border-radius:var(--r-s);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:filter .22s,background .22s}",
+      "#off-bar button.act:hover,#off-bar form button:hover{filter:brightness(1.12)}",
+      "#off-bar button.act.soft{background:transparent;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,var(--line))}",
+      "#off-bar button.lnk{border:0;background:none;padding:2px;color:var(--accent);font:500 .87rem var(--f-body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}",
+      "#off-bar form{display:flex;flex-direction:column;gap:8px;animation:off-up .26s ease both}",
+      "#off-bar input{font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink)}",
+      "#off-bar .prog{height:2px;background:var(--line);overflow:hidden}#off-bar .prog b{display:block;height:100%;width:0;background:var(--gilt);transition:width .5s ease}",
+      "#off-bar .msg{margin:0;font-size:.87rem;color:var(--ink);min-height:0;animation:off-up .26s ease both}",
+      "@keyframes off-up{from{opacity:0;transform:translateY(6px)}}",
+      "@media (prefers-reduced-motion:reduce){body,#off-bar,#off-bar *{animation:none!important;transition:none!important}}"
+    ].join("\n");
+    function tools() {
+      document.head.appendChild(h("style", null, CSS));
+      var net = h("p", { class: "st" }), state = h("p", { class: "st", "aria-live": "polite" });
+      note = h("p", { class: "msg", "aria-live": "polite" });
+      var mail = h("input", { type: "email", placeholder: "האימייל באתר", dir: "ltr", "aria-label": "האימייל באתר" }), pass = h("input", { type: "password", placeholder: "הסיסמה לאתר", dir: "ltr", "aria-label": "הסיסמה לאתר" });
+      var fill = h("b"), prog = h("div", { class: "prog" }, fill), go = h("button", { type: "submit" }, "להתחבר ולעדכן");
+      var form = h("form", null, mail, pass, go);
+      var up = h("button", { type: "button", id: "off-update", class: "act" }, "לעדכן עכשיו");
+      var keepBtn = h("button", { type: "button", id: "off-save", class: "act soft", onclick: saveDisk }, "לשמור על הדיסק");
+      var other = window.showOpenFilePicker ? h("button", { type: "button", id: "off-disk", class: "lnk", onclick: syncDisk }, "לסנכרן עם עותק אחר") : null;
+      form.hidden = prog.hidden = true;
+      var tab = h("button", { type: "button", id: "off-tab", "aria-label": "הקובץ שלך: עדכון ושמירה", onclick: function () { bar.classList.toggle("open"); } }, h("i"), h("span", null, "הקובץ שלך"));
+      bar = h("div", { id: "off-bar" }, h("div", { class: "pan" }, h("h4", null, "הקובץ שלך"), net, state, up, form, prog, note, keepBtn, other), tab);
+      document.addEventListener("click", function (e) { if (bar.classList.contains("open") && !bar.contains(e.target)) bar.classList.remove("open"); });
+      paint = function () {
+        var on = online(), n = FILE.queue.length;
+        net.textContent = on ? "המחשב מחובר לאינטרנט." : "אין אינטרנט. אפשר לקרוא ולכתוב כרגיל.";
+        state.textContent = (n ? (n === 1 ? "שינוי אחד ממתין לשליחה. " : n + " שינויים ממתינים לשליחה. ") : "") + (dirty ? "עוד לא נשמר על הדיסק." : "");
+        state.hidden = !state.textContent; note.hidden = !note.textContent;
+        up.hidden = !on; if (!on) form.hidden = prog.hidden = true;
+        bar.classList.toggle("dirty", dirty);
+      };
+      var sayIt = say; say = function (t) { sayIt(t); note.hidden = !t; };
+      // the disk is chosen first, while the click still counts, and written at once; then the network
+      async function pick() {
+        if (handle || !window.showSaveFilePicker) return;
+        try { handle = await showSaveFilePicker({ suggestedName: NAME, types: HTML }); await keep(); }
+        catch (e) { handle = null; if (e.name !== "AbortError") throw e; }
+      }
+      function at(pct, t) { prog.hidden = false; fill.style.width = pct + "%"; say(t); }
+      async function update(login) {
+        up.disabled = go.disabled = true; bar.classList.add("open");
         try {
-          var r = await window.LADAAT_DB.client.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value });
-          if (r.error || !r.data.user || r.data.user.id !== data.me) throw new Error("signin");
+          await pick();
+          at(15, "מתחבר…");
+          if (login) {
+            var r = await window.LADAAT_DB.client.auth.signInWithPassword({ email: mail.value.trim(), password: pass.value });
+            if (r.error && /invalid/i.test(r.error.message)) { prog.hidden = true; say("האימייל או הסיסמה לאתר אינם נכונים."); return; }
+            if (r.error || !r.data.user) throw new Error("signin");
+            if (r.data.user.id !== data.me) { prog.hidden = true; say("זה חשבון אחר. הקובץ שייך לחבר שהוריד אותו."); return; }
+            data.mail = mail.value.trim(); signed = true; pass.value = "";
+          }
           await saving;
-          var got = await window.LADAAT_DB.fileSync(), left = {};
+          var got = await window.LADAAT_DB.fileSync(function (i) { if (i === 1) at(45, "שולח את מה שכתבת…"); else at(75, "מביא את מה שהתחדש…"); }), left = {};
           got.left.forEach(function (e) { left[e.k] = 1; });
           data.sent = data.sent || {}; got.was.forEach(function (e) { if (!left[e.k]) data.sent[e.k] = Date.now(); });
           data.copy = FILE.copy = got.copy; data.at = got.copy.at; FILE.queue = got.left;
-          await keep();
-          err.textContent = "עודכן." + (got.left.length ? " " + got.left.length + " לא נשלחו ונשארו בקובץ." : "") + (handle ? "" : " לחץ ״לשמור על הדיסק״."); dirty = !handle;
-        } catch (e) { err.textContent = OPEN_SITE; go.disabled = false; }
+          dirty = true; await keep();
+          window.LADAAT_DB.fileRedraw();
+          form.hidden = true; fill.style.width = "100%"; setTimeout(function () { prog.hidden = true; fill.style.width = "0"; }, 700);
+          say("עודכן." + (got.left.length ? " " + got.left.length + " לא נשלחו, ונשארו בקובץ." : "") + (handle ? " נשמר על הדיסק." : " עכשיו לוחצים ״לשמור על הדיסק״."));
+        } catch (e) { signed = false; prog.hidden = true; say(OPEN_SITE); }
+        finally { up.disabled = go.disabled = false; paint(); }
+      }
+      up.onclick = function () {
+        if (signed) return update(false);
+        form.hidden = false; mail.value = mail.value || data.mail || ""; say(""); (mail.value ? pass : mail).focus();
       };
-      document.body.append(box); mail.focus();
-    }
-    var BTN = "font:inherit;padding:8px 14px;border-radius:8px;border:0;background:#23405e;color:#fff;cursor:pointer";
-    function tools() {
-      var up = h("button", { type: "button", id: "off-update", style: BTN, onclick: update }, "לעדכן מהאתר");
-      note = h("span", { style: "color:#55636d;font-size:13px" }, "");
-      bar = h("div", { id: "off-bar", style: "position:fixed;left:84px;bottom:16px;z-index:9999;display:flex;gap:8px;align-items:center;background:#fff;border:1px solid #d8e0de;border-radius:10px;padding:6px 8px;box-shadow:0 6px 20px #0002" },
-        h("button", { type: "button", id: "off-save", style: BTN, onclick: saveDisk }, "לשמור על הדיסק"),
-        window.showOpenFilePicker ? h("button", { type: "button", id: "off-disk", style: BTN, onclick: syncDisk }, "לסנכרן עם הדיסק") : null, up, note);
-      var net = function () { up.style.display = online() ? "" : "none"; };
-      window.addEventListener("online", net); window.addEventListener("offline", net); net();
-      document.body.append(bar);
+      form.onsubmit = function (ev) { ev.preventDefault(); if (mail.value && pass.value) update(true); };
+      window.addEventListener("online", paint); window.addEventListener("offline", paint);
+      document.body.append(bar); paint();
     }
     document.open(); document.write(SITE); document.close();
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
