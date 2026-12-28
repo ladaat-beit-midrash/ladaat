@@ -2099,6 +2099,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ghost:hover, .btn.quiet:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 36%, var(--line)); }
 .ghost.ai-toggle { background: none; color: var(--ai); border-color: transparent; }
 .ghost.ai-toggle:hover, .ghost.ai-toggle[aria-pressed="true"] { border-color: var(--ai); color: var(--ai); background: var(--ai-soft); }
+body:not(.proto) .demo-note { display: none; }
 .demo-note { font-size: .85rem; color: var(--muted); background: var(--sunk); border-bottom: 1px solid var(--line); }
 .demo-note .wrap { padding-block: 6px; }
 
@@ -28931,6 +28932,8 @@ function renderThreadBody(s, t) {
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
+    // the sample bar is hidden until here, so the real site never flashes it while the page loads (07-gate-mail-notices.css)
+    document.body.classList.add("proto");
     // the demonstration site: only a quiet notice in the sample bar (its other controls are hidden by sw-demo-site)
     if (DEMO_SITE) {
       document.body.classList.add("sw-demo-site");
