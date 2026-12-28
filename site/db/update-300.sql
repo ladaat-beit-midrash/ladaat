@@ -1,6 +1,7 @@
 -- update-300 (משה 28.12.2026: ״או פותח השרשור״): גם פותח הדיון מזמין משתתפים לסכם, לא רק ההנהלה (update-299). אפשר להריץ פעמיים.
 -- ביטול: update-300-revert.sql
 -- privacy: ההרשאה להזמין: הנהלה, או הפותח שעדיין רואה את הדיון (member_sees_space וגם thread_open_to). המוזמן עצמו נבדק כמו ב-299.
+-- privacy-review: המנהל, 28.12.2026: הפותח מזמין רק לדיון שלו ורק משתתפים שרואים אותו; beirur_inviter נלקח מ-authenticated
 
 -- who may invite: the management, or the opener while he still reads the discussion
 create or replace function public.beirur_inviter(p_thread uuid) returns boolean
