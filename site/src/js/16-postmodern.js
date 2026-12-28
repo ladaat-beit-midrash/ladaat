@@ -238,7 +238,7 @@
     if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
-      var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
+      var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
       if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
       el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));

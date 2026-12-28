@@ -529,7 +529,9 @@
 
   // ----- @mentions -----
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function mentionRe() { return new RegExp("@(?:" + mentionAlt() + ")", "g"); }
+  // "@ name" with a space too, as a summary of עוזר AI sometimes writes it (Yossi 28.12.2026)
+  function mentionRe() { return new RegExp("@[ \\u00a0]*(?:" + mentionAlt() + ")", "g"); }
+  function tagName(tag) { return nameNorm(tag.slice(1)); }
   // the members' names as one pattern, longest first; made again only when the list of members changes (a rebuild brings a new list),
   // not for every line of every message on every redraw
   var mentionMemo = { users: null, n: -1, alt: "" };

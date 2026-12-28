@@ -7174,7 +7174,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 
   // ----- @mentions -----
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function mentionRe() { return new RegExp("@(?:" + mentionAlt() + ")", "g"); }
+  // "@ name" with a space too, as a summary of עוזר AI sometimes writes it (Yossi 28.12.2026)
+  function mentionRe() { return new RegExp("@[ \\u00a0]*(?:" + mentionAlt() + ")", "g"); }
+  function tagName(tag) { return nameNorm(tag.slice(1)); }
   // the members' names as one pattern, longest first; made again only when the list of members changes (a rebuild brings a new list),
   // not for every line of every message on every redraw
   var mentionMemo = { users: null, n: -1, alt: "" };
@@ -15220,7 +15222,7 @@ function renderThreadBody(s, t) {
     if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
-      var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
+      var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
       if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
       el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
@@ -18574,14 +18576,14 @@ function renderThreadBody(s, t) {
   // this reader sees (state.users holds only them; not a removed member, not עוזר AI), so a one-word name that is also a plain word stays text
   function aiNameLinks(text) {
     var people = state.users.filter(function (u) { return u && u.id !== AI && !u.removed && /\S\s+\S/.test(String(u.name || "").trim()); })
-      .map(function (u) { return { id: u.id, name: String(u.name).trim() }; }).sort(function (a, b) { return b.name.length - a.name.length; });
+      .map(function (u) { return { id: u.id, name: nameNorm(u.name) }; }).sort(function (a, b) { return b.name.length - a.name.length; });
     if (!people.length) return [document.createTextNode(text)];
     var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
     // a name may come with the Hebrew letters before a word (\u05f4\u05d5\u05d9\u05d5\u05e1\u05d9 \u05db\u05d4\u05df\u05f4, \u05f4\u05dc\u05de\u05e9\u05d4 \u05dc\u05d5\u05d3\u05de\u05d9\u05e8\u05f4): they stay text, and the name is the link
-    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return esc(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
+    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return nameRe(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
     var out = [], at = 0, m;
     while ((m = re.exec(text))) {
-      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === m[3]; });
+      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === nameNorm(m[3]); });
       if (start > at) out.push(document.createTextNode(text.slice(at, start)));
       out.push(h("span", { class: "mention-hc ai-name", tabindex: "0", role: "link", "data-uid": who.id, title: "הכרטיס של " + who.name,
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); },
@@ -21774,7 +21776,7 @@ function renderThreadBody(s, t) {
       var rn = new RegExp(richNames.source, "g"), l = 0, mm;
       while ((mm = rn.exec(s))) {   // a member's tag is drawn as a tag in the box too
         if (mm.index > l) el.appendChild(document.createTextNode(s.slice(l, mm.index)));
-        var sp = document.createElement("span"), who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(mm[0]); });
+        var sp = document.createElement("span"), who = state.users.find(function (u) { return nameNorm(u.name) === tagName(mm[0]); });
         sp.className = "mention" + (who && who.id === state.me ? " me" : ""); sp.textContent = mm[0]; el.appendChild(sp); l = rn.lastIndex;
       }
       if (l < s.length) el.appendChild(document.createTextNode(s.slice(l)));
@@ -22460,7 +22462,7 @@ function renderThreadBody(s, t) {
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@[ \\u00a0]*(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
@@ -22479,7 +22481,7 @@ function renderThreadBody(s, t) {
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
       // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
       // tag showed and opened the last one (Yossi 21.11.2026: "בריחוף על משה לודמיר מובא אברהם ברוורמן")
-      else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
+      else { var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); },
         onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
