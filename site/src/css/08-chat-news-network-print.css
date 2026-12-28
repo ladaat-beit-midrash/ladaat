@@ -38,10 +38,12 @@
    angle, and its blue line made even "נשלחה" blue). One tick grey: sent; two grey: arrived; two in a blue near the site's own, a little lighter and
    fuller so that it stands apart from the grey without shining: read */
 .chat-panel .bubble .seen-mark .ic, .send-mark .ic { fill: none !important; stroke: currentColor !important; stroke-width: 2.2 !important; }
-.chat-panel .bubble .seen-mark, .send-mark .sent { color: color-mix(in srgb, var(--muted) 85%, transparent) !important; }
-.chat-panel .bubble .seen-mark.read { color: #2f5e96 !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-panel .bubble .seen-mark.read { color: #86acd8 !important; } }
-:root[data-theme="dark"] .chat-panel .bubble .seen-mark.read { color: #86acd8 !important; }
+.chat-panel .bubble .seen-mark, .send-mark .sent { color: color-mix(in srgb, var(--muted) 62%, transparent) !important; }
+.chat-panel .bubble .seen-mark.read { color: #0b6bcb !important; }
+/* Yossi 28.12.2026: read and not read looked almost the same. Read is a clear, full blue with a heavier line; the grey ones are lighter */
+.chat-panel .bubble .seen-mark.read .ic { stroke-width: 2.9 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-panel .bubble .seen-mark.read { color: #5cb0ff !important; } }
+:root[data-theme="dark"] .chat-panel .bubble .seen-mark.read { color: #5cb0ff !important; }
 /* a talk in the main area reads like a phone chat: a column of its own, the two sides close together, a bubble never wider than about 65% of it */
 #main .chat-panel .bubbles { max-width: 620px; margin-inline: auto; padding-inline: 18px; background: transparent; }
 #main .chat-panel .bubble { max-width: 80%; }
