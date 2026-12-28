@@ -1,6 +1,8 @@
 -- update-297 (דגל 28.12.2026, פנייה d75b7322 מיוסי: תשובה בתוך הערת שוליים לא מופיעה בפעמון)
 -- עד עכשיו (update-241) רק כותב ההערה קיבל, ורק על התשובה הראשונה. עכשיו כותב ההערה וכל מי שהשיב בה מקבלים הודעה מסוג reply על
 -- כל תשובה של אחר. מי שתויג בתשובה מקבל רק את הודעת התיוג. חבר שכבר לא רואה את המקום לא מקבל כלום.
+-- privacy: רק מי שרואה את המרחב ואת הדיון (member_sees_space, thread_open_to) מקבל את הכותרת ואת 60 התווים; note_send בודק שוב
+-- privacy-review: המנהל, 28.12.2026: אותן שתי בדיקות כמו בתיוג (update-241); הפונקציה security definer וההרשאה נלקחה מ-public, anon ו-authenticated
 -- אפשר להריץ פעמיים. ביטול: update-297-revert.sql
 
 create or replace function public.notes_on_margin_reply() returns trigger
