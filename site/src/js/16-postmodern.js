@@ -154,7 +154,9 @@
   function mnReplies(n) {
     var rs = n.replies || [], open = ui.mnReply === n.id;
     if (!rs.length && !open) return null;
-    var all = (ui.mnAll || {})[n.id], shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
+    // a reply not read yet is never folded away under "עוד", and is marked "חדשה" while the discussion is open
+    var seen = ui.thread ? seenTs("t:" + ui.thread) : Infinity, isFresh = function (r) { return r.by !== state.me && r.ts > seen; };
+    var all = (ui.mnAll || {})[n.id] || rs.slice(MN_SHOWN).some(isFresh), shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
     return h("div", { class: "mn-replies" },
       shown.map(function (r) {
         var del = r.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת התגובה", onclick: function (e) {
@@ -171,9 +173,11 @@
         var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
           on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
           rmarks);
-        return h("div", { class: "mn-reply" },
+        var fresh = isFresh(r);
+        return h("div", { class: "mn-reply" + (fresh ? " fresh" : "") },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
             r.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(r.edited), text: "· נערך" }) : null,
+            fresh ? h("span", { class: "new-chip", text: "חדשה" }) : null,
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),
@@ -238,7 +242,7 @@
     if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
-      var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
+      var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
       if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
       el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));

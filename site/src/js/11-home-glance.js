@@ -752,6 +752,10 @@
         return { p: Object.assign({}, x.p, { text: run.map(function (p) { return p.text; }).filter(Boolean).join(" · ") }), s: x.s, t: x.t, key: x.key, list: x.list };
       });
     });
+    mnNewItems().forEach(function (x) {
+      if (!groups[x.key]) { groups[x.key] = { s: x.s, t: x.t, list: [] }; order.push(x.key); }
+      groups[x.key].list.push(x);
+    });
     var places = [];
     state.spaces.filter(canSee).forEach(function (s) {
       if (s.kind === "chat") places.push({ s: s, t: null, key: "s:" + s.id, n: countNew(s.messages || [], "s:" + s.id) });
@@ -906,7 +910,7 @@
   }
   function sinceVisitPanel() {
     var mark = rowMarker("since"), groups = {}, order = [], total = 0;
-    allItems().forEach(function (x) {
+    allItems().concat(mnNewItems()).forEach(function (x) {
       if (!isNew(x.p, x.key) || x.p.deleted || x.p.pending) return;
       var g = groups[x.key]; if (!g) { g = groups[x.key] = { s: x.s, t: x.t, n: 0, last: x.p }; order.push(x.key); }
       g.n++; total++; if (x.p.ts > g.last.ts) g.last = x.p;

@@ -124,7 +124,7 @@
       var rn = new RegExp(richNames.source, "g"), l = 0, mm;
       while ((mm = rn.exec(s))) {   // a member's tag is drawn as a tag in the box too
         if (mm.index > l) el.appendChild(document.createTextNode(s.slice(l, mm.index)));
-        var sp = document.createElement("span"), who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(mm[0]); });
+        var sp = document.createElement("span"), who = state.users.find(function (u) { return nameNorm(u.name) === tagName(mm[0]); });
         sp.className = "mention" + (who && who.id === state.me ? " me" : ""); sp.textContent = mm[0]; el.appendChild(sp); l = rn.lastIndex;
       }
       if (l < s.length) el.appendChild(document.createTextNode(s.slice(l)));
@@ -810,7 +810,7 @@
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@[ \\u00a0]*(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
@@ -829,7 +829,7 @@
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
       // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
       // tag showed and opened the last one (Yossi 21.11.2026: "בריחוף על משה לודמיר מובא אברהם ברוורמן")
-      else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
+      else { var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); },
         onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }

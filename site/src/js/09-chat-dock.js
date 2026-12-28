@@ -140,11 +140,12 @@
     var key = keyOf(s), n = ui.dockOpen && s.id === "lobby" ? 0 : spaceNew(lobby);
     if (ui.dockOpen && !Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); }
     var title = s.id === "lobby" ? "צ'אט בית המדרש" : spaceTitle(s);
-    var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש",
+    // the number of new messages on the button: the open chat and the private ones together (Moshe 28.12.2026, a number and not a dot;
+    // instead of the dot of 12.11)
+    var own = ui.dockOpen ? 0 : myChatsList(true).reduce(function (a, c) { return a + spaceNew(c); }, 0), all = n + own;
+    var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש" + (all ? ", " + all + " חדשות" : ""),
       onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
-      icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null,
-      // something unread in a private chat: only a tiny soft blue dot, no number (Moshe 12.11.2026)
-      !ui.dockOpen && myChatsList(true).some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
+      icon(ui.dockOpen ? "down" : "chat"), all ? h("span", { class: "fab-badge", text: all > 99 ? "99+" : String(all) }) : null);
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),

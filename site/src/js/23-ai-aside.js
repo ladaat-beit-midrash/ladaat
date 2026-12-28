@@ -183,14 +183,14 @@
   // this reader sees (state.users holds only them; not a removed member, not עוזר AI), so a one-word name that is also a plain word stays text
   function aiNameLinks(text) {
     var people = state.users.filter(function (u) { return u && u.id !== AI && !u.removed && /\S\s+\S/.test(String(u.name || "").trim()); })
-      .map(function (u) { return { id: u.id, name: String(u.name).trim() }; }).sort(function (a, b) { return b.name.length - a.name.length; });
+      .map(function (u) { return { id: u.id, name: nameNorm(u.name) }; }).sort(function (a, b) { return b.name.length - a.name.length; });
     if (!people.length) return [document.createTextNode(text)];
     var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
     // a name may come with the Hebrew letters before a word (\u05f4\u05d5\u05d9\u05d5\u05e1\u05d9 \u05db\u05d4\u05df\u05f4, \u05f4\u05dc\u05de\u05e9\u05d4 \u05dc\u05d5\u05d3\u05de\u05d9\u05e8\u05f4): they stay text, and the name is the link
-    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return esc(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
+    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return nameRe(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
     var out = [], at = 0, m;
     while ((m = re.exec(text))) {
-      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === m[3]; });
+      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === nameNorm(m[3]); });
       if (start > at) out.push(document.createTextNode(text.slice(at, start)));
       out.push(h("span", { class: "mention-hc ai-name", tabindex: "0", role: "link", "data-uid": who.id, title: "הכרטיס של " + who.name,
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); },

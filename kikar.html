@@ -1,8 +1,7 @@
 <!-- generated file: do not edit kikar.html; edit the parts in site/src, then run node site/src/assemble.mjs -->
 <title>לדעת</title>
-<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
-<link rel="icon" href="icon-192.png?v=2" type="image/png" sizes="192x192">
-<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" href="icon-192.png?v=4" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-180.png?v=4">
 <!-- added to the home screen of a phone, it opens as an app, in a window of its own (Moshe 14.12.2026; Android reads the manifest) -->
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1031,7 +1030,6 @@ ol.wk-list li::before { counter-increment: wk; content: counter(wk); color: var(
 #main .posts .post:has(.att-pdf) .b > :not(.atts), #main .posts .post:has(.att-doc) .b > :not(.atts) { max-width: 640px; }
 .att-pdf-pages canvas { box-shadow: none !important; border-bottom: 1px solid var(--line); }
 /* small items (12.11.2026): the chat button's soft dot, counts of what is new, an empty place with its action, the keyboard hints */
-.fab-dot { position: absolute; top: 9px; inset-inline-start: 9px; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 55%, #fff); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
 .ct.ct-new { color: var(--accent); }
 .empty-act { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .empty-act p, .bell-empty p { margin: 0; }
@@ -2101,6 +2099,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .ghost:hover, .btn.quiet:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 36%, var(--line)); }
 .ghost.ai-toggle { background: none; color: var(--ai); border-color: transparent; }
 .ghost.ai-toggle:hover, .ghost.ai-toggle[aria-pressed="true"] { border-color: var(--ai); color: var(--ai); background: var(--ai-soft); }
+body:not(.proto) .demo-note { display: none; }
 .demo-note { font-size: .85rem; color: var(--muted); background: var(--sunk); border-bottom: 1px solid var(--line); }
 .demo-note .wrap { padding-block: 6px; }
 
@@ -2467,10 +2466,12 @@ html body .modal.hush-modal { width: min(520px, calc(100vw - 32px)); padding: 8p
    angle, and its blue line made even "נשלחה" blue). One tick grey: sent; two grey: arrived; two in a blue near the site's own, a little lighter and
    fuller so that it stands apart from the grey without shining: read */
 .chat-panel .bubble .seen-mark .ic, .send-mark .ic { fill: none !important; stroke: currentColor !important; stroke-width: 2.2 !important; }
-.chat-panel .bubble .seen-mark, .send-mark .sent { color: color-mix(in srgb, var(--muted) 85%, transparent) !important; }
-.chat-panel .bubble .seen-mark.read { color: #2f5e96 !important; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-panel .bubble .seen-mark.read { color: #86acd8 !important; } }
-:root[data-theme="dark"] .chat-panel .bubble .seen-mark.read { color: #86acd8 !important; }
+.chat-panel .bubble .seen-mark, .send-mark .sent { color: color-mix(in srgb, var(--muted) 62%, transparent) !important; }
+.chat-panel .bubble .seen-mark.read { color: #0b6bcb !important; }
+/* Yossi 28.12.2026: read and not read looked almost the same. Read is a clear, full blue with a heavier line; the grey ones are lighter */
+.chat-panel .bubble .seen-mark.read .ic { stroke-width: 2.9 !important; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-panel .bubble .seen-mark.read { color: #5cb0ff !important; } }
+:root[data-theme="dark"] .chat-panel .bubble .seen-mark.read { color: #5cb0ff !important; }
 /* a talk in the main area reads like a phone chat: a column of its own, the two sides close together, a bubble never wider than about 65% of it */
 #main .chat-panel .bubbles { max-width: 620px; margin-inline: auto; padding-inline: 18px; background: transparent; }
 #main .chat-panel .bubble { max-width: 80%; }
@@ -5574,6 +5575,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .bei-link, .bei-in, .bei-pick button, .bei-row, .bei-rq { transition: none; }
 }
+.bei-wait { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.bei-wait .bei-pick { flex-basis: 100%; justify-content: center; margin: 4px 0 8px; }
 /* אופליין מלא (27.12.2026): חלון ההורדה והסנכרון. כחול, קו זהב דק. */
 .off-full { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 20px; background: rgb(15 30 48 / .45); }
 .off-box { width: min(480px, 100%); max-height: 92vh; overflow: auto; background: var(--surface); color: var(--ink); border-radius: var(--r-m); border: 1px solid color-mix(in srgb, var(--gilt) 45%, var(--line)); box-shadow: var(--sh-2); padding: 24px 28px; line-height: 1.6; }
@@ -7131,9 +7134,40 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function countNew(items, key) {
     var ts = readTs(key), local = newRuns(items, key, ts).length, u = state.unread;
-    if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
+    var mn = key.indexOf("t:") === 0 ? mnFresh(items, ts) : [];
+    local += mn.length;
+    if (!u || ts > u.at) return local;
     // the server counts single messages: only those the page does not hold are added to the runs it does
-    return local + Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    var more = 0, mk = "m:" + key.slice(2);
+    if (Object.prototype.hasOwnProperty.call(u.n, key)) more += Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    if (Object.prototype.hasOwnProperty.call(u.n, mk)) more += Math.max(0, u.n[mk] - mn.filter(function (x) { return x.r.ts <= u.at; }).length);
+    return local + more;
+  }
+  // a reply on a margin note is a new message like any other (Moshe 28.12.2026): another's reply, later than the discussion's read mark,
+  // on a note of one of these messages. It is read with its discussion, where it is shown open and marked "חדשה"
+  function mnFresh(items, ts) {
+    var out = [], here = null;
+    (state.margins || []).forEach(function (n) {
+      (n.replies || []).forEach(function (r) {
+        if (r.by === state.me || r.ts <= ts) return;
+        if (!here) { here = {}; items.forEach(function (p) { if (!p.deleted) here[p.id] = 1; }); }
+        if (here[n.post]) out.push({ n: n, r: r });
+      });
+    });
+    return out;
+  }
+  // the same replies as lines of the lists of what is new: each one opens the message its note stands beside
+  function mnNewItems() {
+    var out = [];
+    state.spaces.filter(canSee).forEach(function (s) {
+      if (s.kind === "chat") return;
+      threadsOf(s.id).forEach(function (t) {
+        mnFresh(t.posts, readTs("t:" + t.id)).forEach(function (x) {
+          out.push({ p: { id: x.n.post, author: x.r.by, text: x.r.text, ts: x.r.ts }, s: s, t: t, key: "t:" + t.id, list: t.posts });
+        });
+      });
+    });
+    return out;
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה
@@ -7174,7 +7208,9 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 
   // ----- @mentions -----
   function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
-  function mentionRe() { return new RegExp("@(?:" + mentionAlt() + ")", "g"); }
+  // "@ name" with a space too, as a summary of עוזר AI sometimes writes it (Yossi 28.12.2026)
+  function mentionRe() { return new RegExp("@[ \\u00a0]*(?:" + mentionAlt() + ")", "g"); }
+  function tagName(tag) { return nameNorm(tag.slice(1)); }
   // the members' names as one pattern, longest first; made again only when the list of members changes (a rebuild brings a new list),
   // not for every line of every message on every redraw
   var mentionMemo = { users: null, n: -1, alt: "" };
@@ -9090,6 +9126,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
     var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft || ui.unreadHold === k) return;
     var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+    if (ot) mnFresh(ot.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
     if (last > readTs(k)) markRead(k);
   }
   // a place that is open in front of the member, in a window that has the focus, and read near its end (the chat page, the floating chat,
@@ -9103,6 +9140,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     function mark(s, t) {
       var k = keyOf(s, t), last = 0; if (ui.unreadHold === k) return;
       (t ? t.posts : s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+      if (t) mnFresh(t.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
       if (last > readTs(k)) { markRead(k); did = true; }
     }
     var s = space(ui.space), t = s && s.kind !== "chat" && ui.thread ? thread(ui.thread) : null;
@@ -9173,6 +9211,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       }
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
+        // nothing new but a reply on a margin note: its message is the place
+        var mnr = !first && document.querySelector("#main .mn-reply.fresh"); if (mnr) first = mnr.closest("[id^='post-']");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
       }
       return null;
@@ -10864,11 +10904,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var key = keyOf(s), n = ui.dockOpen && s.id === "lobby" ? 0 : spaceNew(lobby);
     if (ui.dockOpen && !Object.prototype.hasOwnProperty.call(ui.seen, key)) { ui.seen[key] = readTs(key); markRead(key); }
     var title = s.id === "lobby" ? "צ'אט בית המדרש" : spaceTitle(s);
-    var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש",
+    // the number of new messages on the button: the open chat and the private ones together (Moshe 28.12.2026, a number and not a dot;
+    // instead of the dot of 12.11)
+    var own = ui.dockOpen ? 0 : myChatsList(true).reduce(function (a, c) { return a + spaceNew(c); }, 0), all = n + own;
+    var fab = h("button", { class: "fab", type: "button", "aria-expanded": ui.dockOpen ? "true" : "false", "aria-label": ui.dockOpen ? "סגירת הצ'אט" : "צ'אט בית המדרש" + (all ? ", " + all + " חדשות" : ""),
       onclick: function () { if (ui.dockOpen) closeDock(); else { ui.dockSpace = null; ui.dockOpen = true; renderDock(); renderSide(); } } },
-      icon(ui.dockOpen ? "down" : "chat"), n ? h("span", { class: "fab-badge", text: String(n) }) : null,
-      // something unread in a private chat: only a tiny soft blue dot, no number (Moshe 12.11.2026)
-      !ui.dockOpen && myChatsList(true).some(function (c) { return spaceNew(c) > 0; }) ? h("span", { class: "fab-dot", "aria-label": "יש הודעות שלא נקראו בשיחות הפרטיות" }) : null);
+      icon(ui.dockOpen ? "down" : "chat"), all ? h("span", { class: "fab-badge", text: all > 99 ? "99+" : String(all) }) : null);
     var head = h("div", { class: "dock-head" },
       h("button", { class: "dock-min", type: "button", "aria-label": "סגירת הצ'אט", title: "סגירה", onclick: closeDock }, icon("close"), h("span", { text: "סגירה" })),
       icon("chat"), dockSwitchBtn(title),
@@ -12344,6 +12385,10 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         return { p: Object.assign({}, x.p, { text: run.map(function (p) { return p.text; }).filter(Boolean).join(" · ") }), s: x.s, t: x.t, key: x.key, list: x.list };
       });
     });
+    mnNewItems().forEach(function (x) {
+      if (!groups[x.key]) { groups[x.key] = { s: x.s, t: x.t, list: [] }; order.push(x.key); }
+      groups[x.key].list.push(x);
+    });
     var places = [];
     state.spaces.filter(canSee).forEach(function (s) {
       if (s.kind === "chat") places.push({ s: s, t: null, key: "s:" + s.id, n: countNew(s.messages || [], "s:" + s.id) });
@@ -12498,7 +12543,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function sinceVisitPanel() {
     var mark = rowMarker("since"), groups = {}, order = [], total = 0;
-    allItems().forEach(function (x) {
+    allItems().concat(mnNewItems()).forEach(function (x) {
       if (!isNew(x.p, x.key) || x.p.deleted || x.p.pending) return;
       var g = groups[x.key]; if (!g) { g = groups[x.key] = { s: x.s, t: x.t, n: 0, last: x.p }; order.push(x.key); }
       g.n++; total++; if (x.p.ts > g.last.ts) g.last = x.p;
@@ -15135,7 +15180,9 @@ function renderThreadBody(s, t) {
   function mnReplies(n) {
     var rs = n.replies || [], open = ui.mnReply === n.id;
     if (!rs.length && !open) return null;
-    var all = (ui.mnAll || {})[n.id], shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
+    // a reply not read yet is never folded away under "עוד", and is marked "חדשה" while the discussion is open
+    var seen = ui.thread ? seenTs("t:" + ui.thread) : Infinity, isFresh = function (r) { return r.by !== state.me && r.ts > seen; };
+    var all = (ui.mnAll || {})[n.id] || rs.slice(MN_SHOWN).some(isFresh), shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
     return h("div", { class: "mn-replies" },
       shown.map(function (r) {
         var del = r.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת התגובה", onclick: function (e) {
@@ -15152,9 +15199,11 @@ function renderThreadBody(s, t) {
         var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
           on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
           rmarks);
-        return h("div", { class: "mn-reply" },
+        var fresh = isFresh(r);
+        return h("div", { class: "mn-reply" + (fresh ? " fresh" : "") },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
             r.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(r.edited), text: "· נערך" }) : null,
+            fresh ? h("span", { class: "new-chip", text: "חדשה" }) : null,
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),
@@ -15219,7 +15268,7 @@ function renderThreadBody(s, t) {
     if (!mentionAlt()) { el.appendChild(document.createTextNode(s)); return el; }
     var re = mentionRe();
     while ((m = re.exec(s))) {
-      var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); });
+      var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); });
       if (!who || !mentionable(who.id, mentionPlace)) continue;
       if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
       el.appendChild(h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0] }));
@@ -18573,14 +18622,14 @@ function renderThreadBody(s, t) {
   // this reader sees (state.users holds only them; not a removed member, not עוזר AI), so a one-word name that is also a plain word stays text
   function aiNameLinks(text) {
     var people = state.users.filter(function (u) { return u && u.id !== AI && !u.removed && /\S\s+\S/.test(String(u.name || "").trim()); })
-      .map(function (u) { return { id: u.id, name: String(u.name).trim() }; }).sort(function (a, b) { return b.name.length - a.name.length; });
+      .map(function (u) { return { id: u.id, name: nameNorm(u.name) }; }).sort(function (a, b) { return b.name.length - a.name.length; });
     if (!people.length) return [document.createTextNode(text)];
     var esc = function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
     // a name may come with the Hebrew letters before a word (\u05f4\u05d5\u05d9\u05d5\u05e1\u05d9 \u05db\u05d4\u05df\u05f4, \u05f4\u05dc\u05de\u05e9\u05d4 \u05dc\u05d5\u05d3\u05de\u05d9\u05e8\u05f4): they stay text, and the name is the link
-    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return esc(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
+    var re = new RegExp("(^|[^\u05d0-\u05eaA-Za-z0-9])([\u05d5\u05e9\u05d4\u05d1\u05dc\u05db\u05de]{0,2})(" + people.map(function (p) { return nameRe(p.name); }).join("|") + ")(?![\u05d0-\u05eaA-Za-z0-9])", "g");
     var out = [], at = 0, m;
     while ((m = re.exec(text))) {
-      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === m[3]; });
+      var start = m.index + m[1].length + m[2].length, who = people.find(function (p) { return p.name === nameNorm(m[3]); });
       if (start > at) out.push(document.createTextNode(text.slice(at, start)));
       out.push(h("span", { class: "mention-hc ai-name", tabindex: "0", role: "link", "data-uid": who.id, title: "הכרטיס של " + who.name,
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); },
@@ -21773,7 +21822,7 @@ function renderThreadBody(s, t) {
       var rn = new RegExp(richNames.source, "g"), l = 0, mm;
       while ((mm = rn.exec(s))) {   // a member's tag is drawn as a tag in the box too
         if (mm.index > l) el.appendChild(document.createTextNode(s.slice(l, mm.index)));
-        var sp = document.createElement("span"), who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(mm[0]); });
+        var sp = document.createElement("span"), who = state.users.find(function (u) { return nameNorm(u.name) === tagName(mm[0]); });
         sp.className = "mention" + (who && who.id === state.me ? " me" : ""); sp.textContent = mm[0]; el.appendChild(sp); l = rn.lastIndex;
       }
       if (l < s.length) el.appendChild(document.createTextNode(s.slice(l)));
@@ -22459,7 +22508,7 @@ function renderThreadBody(s, t) {
   }
   function inlineInto(el, text, depth) {
     var names = [mentionAlt()];
-    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@(?:" + names.join("|") + ")", "g"), last = 0, m;
+    var re = new RegExp("\\*\\*(\\*[^*\\n]+\\*|[^*\\n]+)\\*\\*|__([^_\\n]+)__|(?<![*\\w])\\*([^*\\n]+)\\*(?![*\\w])|\\|\\|((?:(?!\\|\\|)[^\\n])+)\\|\\||\\{\\{([^|{}\\n]+)\\|([^{}\\n]+)\\}\\}|\\[([^\\]\\n]+)\\]\\(((?:https?|otzaria):\\/\\/[^\\s)]+)\\)|((?:https?|otzaria):\\/\\/[^\\s<>\"'()\\[\\]]*[^\\s<>\"'()\\[\\].,;:!?])|\\{-([^{}\\n]+)-\\}|\\{\\+([^{}\\n]+)\\+\\}|@[ \\u00a0]*(?:" + names.join("|") + ")", "g"), last = 0, m;
     depth = depth || 0;
     function inner(tag, attrs, t) { var n = h(tag, attrs); if (depth < 2) inlineInto(n, t, depth + 1); else n.textContent = t; return n; }
     while ((m = re.exec(text))) {
@@ -22478,7 +22527,7 @@ function renderThreadBody(s, t) {
       else if (m[11] != null) el.appendChild(inner("span", { class: "sz-l" }, m[11]));
       // the handlers read the member from the tag itself (data-uid): `who` is one variable for the whole message, so with two tags in it every
       // tag showed and opened the last one (Yossi 21.11.2026: "בריחוף על משה לודמיר מובא אברהם ברוורמן")
-      else { var who = state.users.find(function (u) { return "@" + nameNorm(u.name) === nameNorm(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
+      else { var who = state.users.find(function (u) { return nameNorm(u.name) === tagName(m[0]); }); if (who && !mentionable(who.id, mentionPlace)) who = { id: "", outside: true }; el.appendChild(who && who.id && who.id !== AI ? h("span", { class: "mention mention-hc" + (who.id === state.me ? " me" : "") + (isHere(who.id) ? " on" : ""), "data-pres": who.id, tabindex: "0", role: "link", "data-uid": who.id, text: m[0],
         onmouseenter: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onmouseleave: function () { hcLater(); }, onfocus: function (e) { hcShow(e.currentTarget, e.currentTarget.getAttribute("data-uid")); }, onblur: function () { hcLater(); },
         onclick: function (e) { e.stopPropagation(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); },
         onkeydown: function (e) { if (e.key === "Enter") { e.preventDefault(); hcHide(); openProfile(e.currentTarget.getAttribute("data-uid")); } } }) : who && who.outside ? document.createTextNode(m[0]) : h("span", { class: "mention" + (who && who.id === state.me ? " me" : ""), text: m[0] })); }
@@ -28226,7 +28275,7 @@ function renderThreadBody(s, t) {
   // editing[id] false: the draft as it will read in the library (level 1: read it and approve it as it is); true: its fields (level 2: change what is wrong).
   // more[id]: the two rare actions of the draft ("כתיבה מחדש", "ביטול הטיוטה"), kept behind "עוד"
   // the open summary is ui.bei (a step in the back and forward arrows, 05-render-top), set through beiOpen
-  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, editing: {}, more: {} };
+  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, editing: {}, more: {}, invited: [], pick: {} };
   function beiDomain(id) { return BEI_DOMAINS.find(function (d) { return d.id === id; }) || BEI_DOMAINS[1]; }
   function beiLoad(force, then) {
     if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client || BEI.busy) { if (then) then(); return; }
@@ -28240,14 +28289,20 @@ function renderThreadBody(s, t) {
         BEI.off = false;
         var had = JSON.stringify(BEI.rows || []);
         BEI.rows = r.data || [];
-        if (then) then();
-        else if (had !== JSON.stringify(BEI.rows)) render();
+        // the discussions the management invited this member to sum up (update-299); before it is in, the answer is an error and the list is empty
+        window.LADAAT_DB.client.rpc("beirur_invited").then(function (x) {
+          var was = String(BEI.invited);
+          BEI.invited = (x && !x.error && x.data) || [];
+          if (then) then();
+          else if (had !== JSON.stringify(BEI.rows) || was !== String(BEI.invited)) render();
+        }, function () { if (then) then(); });
       }, function () { BEI.busy = false; BEI.off = true; if (!BEI.rows) BEI.rows = []; if (then) then(); });
   }
   function beiAll() { beiLoad(); return BEI.rows || []; }
   function beiApproved() { return beiAll().filter(function (x) { return x.state === "approved" && x.data; }); }
   function beiRowOf(tid) { return beiAll().find(function (x) { return x.thread_id === tid; }) || null; }
   // a discussion of his that waits (an offer or a draft), for the opener; for the management, all of them
+  function beiInvited(tid) { return BEI.invited.indexOf(tid) !== -1; }
   function beiPending() { return beiAll().filter(function (x) { return x.state === "offered" || x.state === "draft"; }); }
   function beiWhen(ts) { return ts ? hebFmt({ month: "long", year: "numeric" }).format(new Date(ts).getTime()) : ""; }
   function beiGo(row) {
@@ -28299,7 +28354,7 @@ function renderThreadBody(s, t) {
   function beiSideItem() {
     if (!beiShown()) return null;
     var n = beiApproved().length, w = beiPending().length;
-    var own = beiPending().some(function (x) { var t = thread(x.thread_id); return t && t.author === state.me; });
+    var own = beiPending().some(function (x) { var t = thread(x.thread_id); return (t && t.author === state.me) || beiInvited(x.thread_id); });
     return h("li", null, h("button", { class: "navitem nav-bei", type: "button", "aria-current": ui.space === "__beirurim" ? "true" : "false",
       title: w ? (own ? "יש סוגיה שמחכה לסיכום שלך" : "יש סוגיות שמחכות לסיכום") : "סוגיות מהדיונים, מסוכמות לפי תחום",
       onclick: function () { beiOpen(null); } },
@@ -28315,7 +28370,7 @@ function renderThreadBody(s, t) {
     if (!LIVE || !s || s.kind !== "forum" || (t.kind || "thread") !== "thread" || BEI.off) return null;   // an ordinary discussion has no kind written
     var row = beiRowOf(t.id);
     if (!row) return null;
-    var mine = t.author === state.me || isAdmin();
+    var mine = t.author === state.me || isAdmin() || beiInvited(t.id);
     if (atEnd && (row.state !== "offered" || BEI.ai[t.id])) return null;
     if (row.state === "approved") {
       var since = beiSince(row);
@@ -28344,7 +28399,7 @@ function renderThreadBody(s, t) {
             if (box) box.scrollIntoView({ block: "center", behavior: "instant" });
           } }, "כן, להכין טיוטה"),
           h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-            beiCall("beirur_decline", { p_thread: t.id }, "בסדר. לא נציע שוב על הדיון הזה").then(function (ok) { if (ok) beiRefresh(); });
+            beiCall("beirur_decline", { p_thread: t.id }, beiOwn(t) ? "בסדר. לא נציע שוב על הדיון הזה" : "בסדר. ההזמנה הוסרה").then(function (ok) { if (ok) beiRefresh(); });
           } }, "לא לסכם")));
     }
     if (row.state === "draft") return beiDraftEl(t, row, other);
@@ -28408,7 +28463,7 @@ function renderThreadBody(s, t) {
         h("button", { class: "act", type: "button", onclick: function () {
           beiSave(t, row, f, function () { BEI.form[t.id] = null; beiMake(t); });
         } }, "כתיבה מחדש"),
-        h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")));
+        beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null));
   }
   // The draft as it will read on the shelf (level 1): the question, the views, the sources, where it reached. One main action: approve it as it is.
   // "עריכה" opens the fields (level 2); the two rare ones, to write it again or to throw it away, are behind "עוד"
@@ -28429,9 +28484,11 @@ function renderThreadBody(s, t) {
         h("span", { class: "spacer" }),
         BEI.more[t.id] ? [
           h("button", { class: "act", type: "button", onclick: function () { BEI.form[t.id] = null; beiMake(t); } }, "כתיבה מחדש"),
-          h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")]
+          beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null]
           : h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () { BEI.more[t.id] = true; renderMain(); } }, "עוד")));
   }
+  // putting an offer down for good is the opener's and the management's; an invited member only takes himself out (update-299)
+  function beiOwn(t) { return t.author === state.me || isAdmin(); }
   function beiCancel(t) {
     if (!confirm("לבטל את הטיוטה? לא תוצע שוב על הדיון הזה.")) return;
     beiCall("beirur_decline", { p_thread: t.id }, "הטיוטה בוטלה").then(function (ok) { if (ok) { BEI.form[t.id] = null; BEI.editing[t.id] = false; beiRefresh(); } });
@@ -28456,6 +28513,28 @@ function renderThreadBody(s, t) {
       h("h3", { class: "bei-dh", title: dom.note, text: dom.name }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
+  // for the management: every waiting discussion, and beside each a quiet "להזמין לסכם" that opens the names of those who wrote in it
+  function beiPendAdmin(pend) {
+    return h("div", { class: "bei-pend" }, h("p", { text: pend.length === 1 ? "סוגיה אחת מחכה לסיכום:" : pend.length + " סוגיות מחכות לסיכום:" }),
+      pend.map(function (x) {
+        var t = thread(x.thread_id), names = BEI.pick[x.thread_id];
+        return h("div", { class: "bei-wait" },
+          h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון"),
+          h("button", { class: "act bei-inv", type: "button", "aria-expanded": names ? "true" : "false", onclick: function () { beiPeople(x.thread_id); } }, "להזמין לסכם"),
+          !names ? null : names.length ? h("div", { class: "bei-pick", role: "group", "aria-label": "את מי להזמין" }, names.map(function (id) {
+            return h("button", { type: "button", onclick: function () {
+              beiCall("beirur_invite", { p_thread: x.thread_id, p_member: id }, "ההזמנה נשלחה אל " + user(id).name).then(function (ok) { if (ok) { delete BEI.pick[x.thread_id]; renderMain(); } });
+            } }, user(id).name);
+          })) : h("p", { class: "bei-note", text: "אין עוד משתתף שאפשר להזמין." }));
+      }));
+  }
+  function beiPeople(tid) {
+    if (BEI.pick[tid]) { delete BEI.pick[tid]; renderMain(); return; }
+    window.LADAAT_DB.client.rpc("beirur_candidates", { p_thread: tid }).then(function (r) {
+      if (!r || r.error) { toast("לא נטען. נסה שוב בעוד רגע"); return; }
+      BEI.pick[tid] = r.data || []; renderMain();
+    }, function () { toast("לא נטען. נסה שוב בעוד רגע"); });
+  }
   function renderBeirurim() {
     beiLoad();
     var rows = beiApproved(), by = {};
@@ -28474,13 +28553,13 @@ function renderThreadBody(s, t) {
     return h("div", { class: "main bei-page" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go(glanceVisible() ? "__glance" : "__home"); } }, glanceVisible() ? "לבית המדרש במבט" : "לבית המדרש"),
         h("h2", { text: "סיכומי סוגיות" })),
-      h("p", { class: "legend bei-intro", text: "סוגיות מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מי אמר מה ולאן הגיע הדיון. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון או הנהלת בית המדרש, והדיון שלו נשאר פתוח לכתיבה." }),
-      pend.length ? h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
-        pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); })) : null,
+      h("p", { class: "legend bei-intro", text: "סוגיות מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מי אמר מה ולאן הגיע הדיון. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון, חבר שהוזמן לסכם או הנהלת בית המדרש, והדיון שלו נשאר פתוח לכתיבה." }),
+      pend.length ? (isAdmin() ? beiPendAdmin(pend) : h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
+        pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); }))) : null,
       body);
   }
   function renderBeiEntry(row) {
-    var d = row.data, dom = beiDomain(row.domain), t = thread(row.thread_id), mine = (t && t.author === state.me) || isAdmin(), since = beiSince(row);
+    var d = row.data, dom = beiDomain(row.domain), t = thread(row.thread_id), mine = (t && t.author === state.me) || isAdmin() || beiInvited(row.thread_id), since = beiSince(row);
     return h("div", { class: "main bei-page bei-entry" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { beiOpen(null); } }, "לסיכומי הסוגיות")),
       h("span", { class: "bei-kicker", text: dom.name }),
@@ -28501,7 +28580,7 @@ function renderThreadBody(s, t) {
         mine ? h("span", { class: "bei-dom-pick" }, h("span", { class: "bei-dn", text: "התחום:" }), beiPick(row.domain || "machshava", function (id) {
           beiCall("beirur_domain", { p_thread: row.thread_id, p_domain: id }, "הסיכום עבר לתחום " + beiDomain(id).name).then(function (ok) { if (ok) beiRefresh(); });
         })) : null),
-      h("p", { class: "ai-note bei-ai", text: "טיוטה של עוזר AI מתוך הדיון, ואושרה בידי פותח הדיון או הנהלת בית המדרש. זה סיכום של מה שנאמר, לא פסק." }));
+      h("p", { class: "ai-note bei-ai", text: "טיוטה של עוזר AI מתוך הדיון, ואושרה בידי פותח הדיון, חבר שהוזמן לסכם או הנהלת בית המדרש. זה סיכום של מה שנאמר, לא פסק." }));
   }
   NOTE_ICON.beirur = "shelf";
   // ---------- אופליין מלא (27.12.2026, Moshe): the offline app and its "קובץ עדכון" for a disk on key ----------
@@ -28565,7 +28644,7 @@ function renderThreadBody(s, t) {
     return h("div", { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": "בית המדרש בלי אינטרנט" },
       h("h3", { text: "בית המדרש, גם בלי אינטרנט" }),
       h("p", { class: "legend", text: "מעכשיו אפשר לקחת את בית המדרש על דיסק און קי: לקרוא ולכתוב בבית, בלי רשת. כשמתחברים שוב, מה שכתבת נשלח ומה שהתחדש מגיע." }),
-      h("p", { class: "legend", text: "אפשר להוריד בכל עת גם מההגדרות האישיות, תחת ״מתקדם״." }),
+      h("p", { class: "legend", text: "אפשר להוריד בכל עת גם מההגדרות האישיות, בחלק ״החשבון״." }),
       h("div", { class: "row end" },
         h("button", { class: "btn quiet", type: "button", onclick: closeModal }, "תודה, אין לי צורך"),
         h("span", { class: "spacer" }),
@@ -28853,6 +28932,8 @@ function renderThreadBody(s, t) {
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
+    // the sample bar is hidden until here, so the real site never flashes it while the page loads (07-gate-mail-notices.css)
+    document.body.classList.add("proto");
     // the demonstration site: only a quiet notice in the sample bar (its other controls are hidden by sw-demo-site)
     if (DEMO_SITE) {
       document.body.classList.add("sw-demo-site");

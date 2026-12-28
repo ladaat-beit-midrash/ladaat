@@ -186,6 +186,8 @@
     // a page left open for days still learns the next Shabbat or Yom Tov
     setInterval(function () { if (state.me) loadQuiet(); }, 3 * 3600000);
   } else {
+    // the sample bar is hidden until here, so the real site never flashes it while the page loads (07-gate-mail-notices.css)
+    document.body.classList.add("proto");
     // the demonstration site: only a quiet notice in the sample bar (its other controls are hidden by sw-demo-site)
     if (DEMO_SITE) {
       document.body.classList.add("sw-demo-site");

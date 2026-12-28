@@ -15,7 +15,7 @@
   // editing[id] false: the draft as it will read in the library (level 1: read it and approve it as it is); true: its fields (level 2: change what is wrong).
   // more[id]: the two rare actions of the draft ("כתיבה מחדש", "ביטול הטיוטה"), kept behind "עוד"
   // the open summary is ui.bei (a step in the back and forward arrows, 05-render-top), set through beiOpen
-  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, editing: {}, more: {} };
+  var BEI = { rows: null, at: 0, busy: false, off: false, ai: {}, form: {}, editing: {}, more: {}, invited: [], pick: {} };
   function beiDomain(id) { return BEI_DOMAINS.find(function (d) { return d.id === id; }) || BEI_DOMAINS[1]; }
   function beiLoad(force, then) {
     if (!LIVE || !window.LADAAT_DB || !window.LADAAT_DB.client || BEI.busy) { if (then) then(); return; }
@@ -29,14 +29,20 @@
         BEI.off = false;
         var had = JSON.stringify(BEI.rows || []);
         BEI.rows = r.data || [];
-        if (then) then();
-        else if (had !== JSON.stringify(BEI.rows)) render();
+        // the discussions the management invited this member to sum up (update-299); before it is in, the answer is an error and the list is empty
+        window.LADAAT_DB.client.rpc("beirur_invited").then(function (x) {
+          var was = String(BEI.invited);
+          BEI.invited = (x && !x.error && x.data) || [];
+          if (then) then();
+          else if (had !== JSON.stringify(BEI.rows) || was !== String(BEI.invited)) render();
+        }, function () { if (then) then(); });
       }, function () { BEI.busy = false; BEI.off = true; if (!BEI.rows) BEI.rows = []; if (then) then(); });
   }
   function beiAll() { beiLoad(); return BEI.rows || []; }
   function beiApproved() { return beiAll().filter(function (x) { return x.state === "approved" && x.data; }); }
   function beiRowOf(tid) { return beiAll().find(function (x) { return x.thread_id === tid; }) || null; }
   // a discussion of his that waits (an offer or a draft), for the opener; for the management, all of them
+  function beiInvited(tid) { return BEI.invited.indexOf(tid) !== -1; }
   function beiPending() { return beiAll().filter(function (x) { return x.state === "offered" || x.state === "draft"; }); }
   function beiWhen(ts) { return ts ? hebFmt({ month: "long", year: "numeric" }).format(new Date(ts).getTime()) : ""; }
   function beiGo(row) {
@@ -88,7 +94,7 @@
   function beiSideItem() {
     if (!beiShown()) return null;
     var n = beiApproved().length, w = beiPending().length;
-    var own = beiPending().some(function (x) { var t = thread(x.thread_id); return t && t.author === state.me; });
+    var own = beiPending().some(function (x) { var t = thread(x.thread_id); return (t && t.author === state.me) || beiInvited(x.thread_id); });
     return h("li", null, h("button", { class: "navitem nav-bei", type: "button", "aria-current": ui.space === "__beirurim" ? "true" : "false",
       title: w ? (own ? "יש סוגיה שמחכה לסיכום שלך" : "יש סוגיות שמחכות לסיכום") : "סוגיות מהדיונים, מסוכמות לפי תחום",
       onclick: function () { beiOpen(null); } },
@@ -104,7 +110,7 @@
     if (!LIVE || !s || s.kind !== "forum" || (t.kind || "thread") !== "thread" || BEI.off) return null;   // an ordinary discussion has no kind written
     var row = beiRowOf(t.id);
     if (!row) return null;
-    var mine = t.author === state.me || isAdmin();
+    var mine = t.author === state.me || isAdmin() || beiInvited(t.id);
     if (atEnd && (row.state !== "offered" || BEI.ai[t.id])) return null;
     if (row.state === "approved") {
       var since = beiSince(row);
@@ -133,7 +139,7 @@
             if (box) box.scrollIntoView({ block: "center", behavior: "instant" });
           } }, "כן, להכין טיוטה"),
           h("button", { class: "btn quiet sm", type: "button", onclick: function () {
-            beiCall("beirur_decline", { p_thread: t.id }, "בסדר. לא נציע שוב על הדיון הזה").then(function (ok) { if (ok) beiRefresh(); });
+            beiCall("beirur_decline", { p_thread: t.id }, beiOwn(t) ? "בסדר. לא נציע שוב על הדיון הזה" : "בסדר. ההזמנה הוסרה").then(function (ok) { if (ok) beiRefresh(); });
           } }, "לא לסכם")));
     }
     if (row.state === "draft") return beiDraftEl(t, row, other);
@@ -197,7 +203,7 @@
         h("button", { class: "act", type: "button", onclick: function () {
           beiSave(t, row, f, function () { BEI.form[t.id] = null; beiMake(t); });
         } }, "כתיבה מחדש"),
-        h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")));
+        beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null));
   }
   // The draft as it will read on the shelf (level 1): the question, the views, the sources, where it reached. One main action: approve it as it is.
   // "עריכה" opens the fields (level 2); the two rare ones, to write it again or to throw it away, are behind "עוד"
@@ -218,9 +224,11 @@
         h("span", { class: "spacer" }),
         BEI.more[t.id] ? [
           h("button", { class: "act", type: "button", onclick: function () { BEI.form[t.id] = null; beiMake(t); } }, "כתיבה מחדש"),
-          h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה")]
+          beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null]
           : h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () { BEI.more[t.id] = true; renderMain(); } }, "עוד")));
   }
+  // putting an offer down for good is the opener's and the management's; an invited member only takes himself out (update-299)
+  function beiOwn(t) { return t.author === state.me || isAdmin(); }
   function beiCancel(t) {
     if (!confirm("לבטל את הטיוטה? לא תוצע שוב על הדיון הזה.")) return;
     beiCall("beirur_decline", { p_thread: t.id }, "הטיוטה בוטלה").then(function (ok) { if (ok) { BEI.form[t.id] = null; BEI.editing[t.id] = false; beiRefresh(); } });
@@ -245,6 +253,28 @@
       h("h3", { class: "bei-dh", title: dom.note, text: dom.name }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
+  // for the management: every waiting discussion, and beside each a quiet "להזמין לסכם" that opens the names of those who wrote in it
+  function beiPendAdmin(pend) {
+    return h("div", { class: "bei-pend" }, h("p", { text: pend.length === 1 ? "סוגיה אחת מחכה לסיכום:" : pend.length + " סוגיות מחכות לסיכום:" }),
+      pend.map(function (x) {
+        var t = thread(x.thread_id), names = BEI.pick[x.thread_id];
+        return h("div", { class: "bei-wait" },
+          h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון"),
+          h("button", { class: "act bei-inv", type: "button", "aria-expanded": names ? "true" : "false", onclick: function () { beiPeople(x.thread_id); } }, "להזמין לסכם"),
+          !names ? null : names.length ? h("div", { class: "bei-pick", role: "group", "aria-label": "את מי להזמין" }, names.map(function (id) {
+            return h("button", { type: "button", onclick: function () {
+              beiCall("beirur_invite", { p_thread: x.thread_id, p_member: id }, "ההזמנה נשלחה אל " + user(id).name).then(function (ok) { if (ok) { delete BEI.pick[x.thread_id]; renderMain(); } });
+            } }, user(id).name);
+          })) : h("p", { class: "bei-note", text: "אין עוד משתתף שאפשר להזמין." }));
+      }));
+  }
+  function beiPeople(tid) {
+    if (BEI.pick[tid]) { delete BEI.pick[tid]; renderMain(); return; }
+    window.LADAAT_DB.client.rpc("beirur_candidates", { p_thread: tid }).then(function (r) {
+      if (!r || r.error) { toast("לא נטען. נסה שוב בעוד רגע"); return; }
+      BEI.pick[tid] = r.data || []; renderMain();
+    }, function () { toast("לא נטען. נסה שוב בעוד רגע"); });
+  }
   function renderBeirurim() {
     beiLoad();
     var rows = beiApproved(), by = {};
@@ -263,13 +293,13 @@
     return h("div", { class: "main bei-page" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go(glanceVisible() ? "__glance" : "__home"); } }, glanceVisible() ? "לבית המדרש במבט" : "לבית המדרש"),
         h("h2", { text: "סיכומי סוגיות" })),
-      h("p", { class: "legend bei-intro", text: "סוגיות מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מי אמר מה ולאן הגיע הדיון. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון או הנהלת בית המדרש, והדיון שלו נשאר פתוח לכתיבה." }),
-      pend.length ? h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
-        pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); })) : null,
+      h("p", { class: "legend bei-intro", text: "סוגיות מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מי אמר מה ולאן הגיע הדיון. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון, חבר שהוזמן לסכם או הנהלת בית המדרש, והדיון שלו נשאר פתוח לכתיבה." }),
+      pend.length ? (isAdmin() ? beiPendAdmin(pend) : h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
+        pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); }))) : null,
       body);
   }
   function renderBeiEntry(row) {
-    var d = row.data, dom = beiDomain(row.domain), t = thread(row.thread_id), mine = (t && t.author === state.me) || isAdmin(), since = beiSince(row);
+    var d = row.data, dom = beiDomain(row.domain), t = thread(row.thread_id), mine = (t && t.author === state.me) || isAdmin() || beiInvited(row.thread_id), since = beiSince(row);
     return h("div", { class: "main bei-page bei-entry" },
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { beiOpen(null); } }, "לסיכומי הסוגיות")),
       h("span", { class: "bei-kicker", text: dom.name }),
@@ -290,6 +320,6 @@
         mine ? h("span", { class: "bei-dom-pick" }, h("span", { class: "bei-dn", text: "התחום:" }), beiPick(row.domain || "machshava", function (id) {
           beiCall("beirur_domain", { p_thread: row.thread_id, p_domain: id }, "הסיכום עבר לתחום " + beiDomain(id).name).then(function (ok) { if (ok) beiRefresh(); });
         })) : null),
-      h("p", { class: "ai-note bei-ai", text: "טיוטה של עוזר AI מתוך הדיון, ואושרה בידי פותח הדיון או הנהלת בית המדרש. זה סיכום של מה שנאמר, לא פסק." }));
+      h("p", { class: "ai-note bei-ai", text: "טיוטה של עוזר AI מתוך הדיון, ואושרה בידי פותח הדיון, חבר שהוזמן לסכם או הנהלת בית המדרש. זה סיכום של מה שנאמר, לא פסק." }));
   }
   NOTE_ICON.beirur = "shelf";
