@@ -3,6 +3,7 @@
 -- דיון שיש בו תשובה כזו מהימים האחרונים. אפשר להריץ פעמיים. ביטול: update-298-revert.sql
 -- privacy: מוחזר מספר בלבד, בלי טקסט, ורק לדיונים של okth (אותו סינון של מקומות, לנשואים ותגית סגורה כמו ההודעות). threads_active_since
 --   נשארת security invoker, ולכן ה-RLS של threads, ‏margin_notes והתשובות חל.
+-- privacy-review: המנהל, 28.12.2026: unread_counts זהה ל-276 ורק מוסיפה ספירה של m:, מסוננת ב-okth וב-sp (כולל לנשואים ותגית סגורה); מספר בלבד
 -- privacy-test: site/tools/tests/privacy-leaks.js, functions(): קוראת לכל פונקציה stable כרווק וכאורח; שתי הפונקציות בתוכה.
 
 create or replace function public.threads_active_since(since timestamptz) returns setof public.threads
