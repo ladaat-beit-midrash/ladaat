@@ -150,12 +150,10 @@
       done.append(h("p", { class: "done", text: (got.sent === 1 ? "נשלחה הודעה אחת. " : "נשלחו " + got.sent + " הודעות. ") + (old ? "זה קובץ מהגרסה הקודמת: מעכשיו יש קובץ אחד, ״" + OFF_NAME + "״. צריך להוריד אותו מחדש." : "הקובץ המעודכן ירד: שמור אותו במקום הישן.") }));
     }
     var band = function (title) { return h("div", { class: "off-band" }, h("h3", null, title), h("div", { class: "off-line" })); };
-    var step = function (n, t) { return h("li", null, h("b", { text: n }), h("span", { text: t })); };
     if (kind === "get") box.append(band("בית המדרש בלי אינטרנט"),
-      h("ol", { class: "off-steps" }, step("1", "מורידים קובץ אחד"), step("2", "פותחים בכל מחשב"), step("3", "מתעדכנים בלחיצה")),
-      h("p", { text: "שומרים את הקובץ על הדיסק און קי או במחשב, ופותחים אותו בכל מחשב, עם אינטרנט או בלי." }),
-      h("label", { for: "off-p1" }, "סיסמה (6 תווים או יותר)"), p1, h("label", { for: "off-p2" }, "שוב, לאימות"), p2,
-      h("p", { class: "sub", text: "בלי הסיסמה אי אפשר לפתוח את הקובץ, ואין דרך לשחזר אותה." }), msg, done,
+      h("p", { text: "קובץ אחד לדיסק און קי או למחשב, שנפתח גם בלי אינטרנט." }),
+      h("label", { for: "off-p1" }, "בוחרים סיסמה (6 תווים לפחות)"), p1, h("label", { for: "off-p2" }, "ומקלידים אותה שוב"), p2,
+      h("p", { class: "sub", text: "כדאי לרשום אותה. אי אפשר לשחזר אותה." }), msg, done,
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", id: "off-get", onclick: function () { run(download); } }, "להוריד את בית המדרש"), shut));
     else box.append(band("לעדכן את הקובץ"),
       h("p", { text: "בוחרים את ״" + OFF_NAME + "״. מה שכתבת בו יישלח, ויירד קובץ מעודכן." }),
