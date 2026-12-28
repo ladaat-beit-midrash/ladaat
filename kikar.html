@@ -28399,7 +28399,9 @@ function renderThreadBody(s, t) {
           } }, "כן, להכין טיוטה"),
           h("button", { class: "btn quiet sm", type: "button", onclick: function () {
             beiCall("beirur_decline", { p_thread: t.id }, beiOwn(t) ? "בסדר. לא נציע שוב על הדיון הזה" : "בסדר. ההזמנה הוסרה").then(function (ok) { if (ok) beiRefresh(); });
-          } }, "לא לסכם")));
+          } }, "לא לסכם"),
+          beiOwn(t) ? [h("span", { class: "spacer" }), beiInviteBtn(t.id)] : null),
+        beiOwn(t) ? beiInviteNames(t.id) : null);
     }
     if (row.state === "draft") return beiDraftEl(t, row, other);
     return null;
@@ -28483,8 +28485,10 @@ function renderThreadBody(s, t) {
         h("span", { class: "spacer" }),
         BEI.more[t.id] ? [
           h("button", { class: "act", type: "button", onclick: function () { BEI.form[t.id] = null; beiMake(t); } }, "כתיבה מחדש"),
-          beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null]
-          : h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () { BEI.more[t.id] = true; renderMain(); } }, "עוד")));
+          beiOwn(t) ? h("button", { class: "act", type: "button", onclick: function () { beiCancel(t); } }, "ביטול הטיוטה") : null,
+          beiOwn(t) ? beiInviteBtn(t.id) : null]
+          : h("button", { class: "act", type: "button", "aria-expanded": "false", onclick: function () { BEI.more[t.id] = true; renderMain(); } }, "עוד")),
+      beiOwn(t) && BEI.more[t.id] ? beiInviteNames(t.id) : null);
   }
   // putting an offer down for good is the opener's and the management's; an invited member only takes himself out (update-299)
   function beiOwn(t) { return t.author === state.me || isAdmin(); }
@@ -28512,19 +28516,29 @@ function renderThreadBody(s, t) {
       h("h3", { class: "bei-dh", title: dom.note, text: dom.name }),
       rows.length ? h("ul", { class: "bei-list" }, rows.map(beiEntryRow)) : h("p", { class: "bei-empty", text: "עוד אין כאן סיכומים." }));
   }
-  // for the management: every waiting discussion, and beside each a quiet "להזמין לסכם" that opens the names of those who wrote in it
-  function beiPendAdmin(pend) {
+  // "להזמין לסכם", for the management and the discussion's opener (update-299, 300): a quiet word, and under it the names of those who wrote there
+  function beiCanInvite(tid) { var t = thread(tid); return isAdmin() || !!(t && t.author === state.me); }
+  function beiInviteBtn(tid) {
+    return h("button", { class: "act bei-inv", type: "button", "aria-expanded": BEI.pick[tid] ? "true" : "false", onclick: function () { beiPeople(tid); } }, "להזמין לסכם");
+  }
+  function beiInviteNames(tid) {
+    var names = BEI.pick[tid];
+    if (!names) return null;
+    if (!names.length) return h("p", { class: "bei-note", text: "אין עוד משתתף שאפשר להזמין." });
+    return h("div", { class: "bei-pick", role: "group", "aria-label": "את מי להזמין" }, names.map(function (id) {
+      return h("button", { type: "button", onclick: function () {
+        beiCall("beirur_invite", { p_thread: tid, p_member: id }, "ההזמנה נשלחה אל " + user(id).name).then(function (ok) { if (ok) { delete BEI.pick[tid]; renderMain(); } });
+      } }, user(id).name);
+    }));
+  }
+  // every waiting discussion on its own line, when the member may invite to any of them
+  function beiPendList(pend) {
     return h("div", { class: "bei-pend" }, h("p", { text: pend.length === 1 ? "סוגיה אחת מחכה לסיכום:" : pend.length + " סוגיות מחכות לסיכום:" }),
       pend.map(function (x) {
-        var t = thread(x.thread_id), names = BEI.pick[x.thread_id];
+        var t = thread(x.thread_id), may = beiCanInvite(x.thread_id);
         return h("div", { class: "bei-wait" },
           h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון"),
-          h("button", { class: "act bei-inv", type: "button", "aria-expanded": names ? "true" : "false", onclick: function () { beiPeople(x.thread_id); } }, "להזמין לסכם"),
-          !names ? null : names.length ? h("div", { class: "bei-pick", role: "group", "aria-label": "את מי להזמין" }, names.map(function (id) {
-            return h("button", { type: "button", onclick: function () {
-              beiCall("beirur_invite", { p_thread: x.thread_id, p_member: id }, "ההזמנה נשלחה אל " + user(id).name).then(function (ok) { if (ok) { delete BEI.pick[x.thread_id]; renderMain(); } });
-            } }, user(id).name);
-          })) : h("p", { class: "bei-note", text: "אין עוד משתתף שאפשר להזמין." }));
+          may ? beiInviteBtn(x.thread_id) : null, may ? beiInviteNames(x.thread_id) : null);
       }));
   }
   function beiPeople(tid) {
@@ -28553,7 +28567,7 @@ function renderThreadBody(s, t) {
       h("div", { class: "head" }, h("button", { class: "back", type: "button", onclick: function () { go(glanceVisible() ? "__glance" : "__home"); } }, glanceVisible() ? "לבית המדרש במבט" : "לבית המדרש"),
         h("h2", { text: "סיכומי סוגיות" })),
       h("p", { class: "legend bei-intro", text: "סוגיות מהדיונים הפתוחים, אחרי שנרגעו: מה נשאל, מי אמר מה ולאן הגיע הדיון. הסיכום אינו פסק. כל סיכום אושר בידי פותח הדיון, חבר שהוזמן לסכם או הנהלת בית המדרש, והדיון שלו נשאר פתוח לכתיבה." }),
-      pend.length ? (isAdmin() ? beiPendAdmin(pend) : h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
+      pend.length ? (pend.some(function (x) { return beiCanInvite(x.thread_id); }) ? beiPendList(pend) : h("p", { class: "bei-pend" }, pend.length === 1 ? "סוגיה אחת מחכה לסיכום: " : pend.length + " סוגיות מחכות לסיכום: ",
         pend.slice(0, 4).map(function (x, i) { var t = thread(x.thread_id); return h("span", null, i ? " · " : "", h("button", { class: "bei-link", type: "button", onclick: function () { beiGo(x); } }, (t && t.title) || (x.data && x.data.title) || "הדיון")); }))) : null,
       body);
   }
