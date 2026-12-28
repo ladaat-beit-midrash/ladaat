@@ -138,11 +138,11 @@ form.busy .line{opacity:1;animation:run 1.1s ease-in-out infinite alternate}
     }
     var OPEN_SITE = "לא הצלחתי להתחבר מהקובץ. אפשר לפתוח את האתר במחשב הזה וללחוץ שם ״לעדכן את הקובץ״.";
     var CSS = [
-      ".offline-note{display:none!important}",
+      ".offline-note,#shared-ask{display:none!important}",
       "body{animation:off-in .35s ease both}@keyframes off-in{from{opacity:0}}",
-      "#off-bar{position:fixed;left:0;top:clamp(470px,64%,calc(100% - 210px));z-index:390;display:flex;direction:ltr;transform:translate(-280px,0);transition:transform .28s cubic-bezier(.2,.7,.2,1);font-family:var(--f-body)}",
+      "#off-bar{position:fixed;left:0;bottom:96px;z-index:390;display:flex;direction:ltr;transform:translate(-280px,0);transition:transform .28s cubic-bezier(.2,.7,.2,1);font-family:var(--f-body)}",
       "#off-bar:hover,#off-bar.open,#off-bar:focus-within{transform:translate(0,0)}",
-      "#off-bar .pan{direction:rtl;width:280px;max-height:min(440px,80vh);overflow:auto;align-self:flex-end;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:0;padding:16px 18px;box-shadow:var(--sh-2);display:flex;flex-direction:column;gap:9px}",
+      "#off-bar .pan{direction:rtl;width:280px;max-height:calc(100vh - 116px);overflow:auto;align-self:flex-end;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:0;padding:16px 18px;box-shadow:var(--sh-2);display:flex;flex-direction:column;gap:9px}",
       "#off-bar{align-items:flex-end}",
       "#off-tab{width:28px;height:104px;padding:0;border:1px solid var(--line);border-left:0;border-radius:0 10px 10px 0;background:var(--surface);color:var(--accent);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;box-shadow:var(--sh-2);font:600 .8rem var(--f-body)}",
       "#off-tab span{writing-mode:vertical-rl;transform:rotate(180deg)}",
@@ -151,9 +151,9 @@ form.busy .line{opacity:1;animation:run 1.1s ease-in-out infinite alternate}
       "#off-bar h4{margin:0;font:500 1.15rem var(--f-display);color:var(--accent)}",
       "#off-bar h4::after{content:'';display:block;width:32px;height:1px;margin-top:6px;background:var(--gilt)}",
       "#off-bar .st{margin:0;font-size:.87rem;color:var(--muted);line-height:1.5}",
-      "#off-bar button.act,#off-bar form button{font:600 .93rem var(--f-body);min-height:38px;border-radius:var(--r-s);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:filter .22s,background .22s}",
-      "#off-bar button.act:hover,#off-bar form button:hover{filter:brightness(1.12)}",
-      "#off-bar button.act.soft{background:transparent;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,var(--line))}",
+      "#off-bar button.ob,#off-bar form button{font:600 .93rem var(--f-body);min-height:38px;border-radius:var(--r-s);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);cursor:pointer;transition:filter .22s,background .22s}",
+      "#off-bar button.ob:hover,#off-bar form button:hover{filter:brightness(1.12)}",
+      "#off-bar button.ob.soft{background:transparent;color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,var(--line))}",
       "#off-bar button.lnk{border:0;background:none;padding:2px;color:var(--accent);font:500 .87rem var(--f-body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}",
       "#off-bar form{display:flex;flex-direction:column;gap:8px;animation:off-up .26s ease both}",
       "#off-bar input{font:inherit;font-size:.92rem;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--surface);color:var(--ink)}",
@@ -169,8 +169,8 @@ form.busy .line{opacity:1;animation:run 1.1s ease-in-out infinite alternate}
       var mail = h("input", { type: "email", placeholder: "האימייל באתר", dir: "ltr", "aria-label": "האימייל באתר" }), pass = h("input", { type: "password", placeholder: "הסיסמה לאתר", dir: "ltr", "aria-label": "הסיסמה לאתר" });
       var fill = h("b"), prog = h("div", { class: "prog" }, fill), go = h("button", { type: "submit" }, "להתחבר ולעדכן");
       var form = h("form", null, mail, pass, go);
-      var up = h("button", { type: "button", id: "off-update", class: "act" }, "לעדכן עכשיו");
-      var keepBtn = h("button", { type: "button", id: "off-save", class: "act soft", onclick: saveDisk }, "לשמור על הדיסק");
+      var up = h("button", { type: "button", id: "off-update", class: "ob" }, "לעדכן עכשיו");
+      var keepBtn = h("button", { type: "button", id: "off-save", class: "ob soft", onclick: saveDisk }, "לשמור על הדיסק");
       var other = window.showOpenFilePicker ? h("button", { type: "button", id: "off-disk", class: "lnk", onclick: syncDisk }, "לסנכרן עם עותק אחר") : null;
       form.hidden = prog.hidden = true;
       var tab = h("button", { type: "button", id: "off-tab", "aria-label": "הקובץ שלך: עדכון ושמירה", onclick: function () { bar.classList.toggle("open"); } }, h("i"), h("span", null, "הקובץ שלך"));

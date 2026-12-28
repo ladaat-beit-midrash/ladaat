@@ -27,23 +27,27 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter"); await a.waitForTimeout(3000);
     // not saved to the disk: the copy this browser keeps still has it after closing and opening again
     a.on("dialog", (x) => x.accept()); await a.reload(); await enter();
-    const [d2] = await Promise.all([a.waitForEvent("download"), a.click("#off-save")]);
+    const [d2] = await Promise.all([a.waitForEvent("download"), a.click("#off-tab").then(() => a.click("#off-save"))]);
     const two = path.join(dir, "saved.html"); await d2.saveAs(two);
     // the other copy (the older one, with nothing waiting) and the one on the computer become the same
     const c3 = await b.newContext({ locale: "he-IL", offline: true }), k = await c3.newPage(); k.on("pageerror", (e) => errs.push(e.message));
     let w = ""; await k.exposeFunction("__got", (x) => { w = x; }); await k.addInitScript((t) => { window.__w = ""; window.showOpenFilePicker = async () => [{ requestPermission: async () => "granted", getFile: async () => ({ text: async () => t }), createWritable: async () => ({ write: async (x) => { window.__w = x; await window.__got(x); }, close: async () => {} }) }]; }, fs.readFileSync(one, "utf8"));
     k.on("dialog", (x) => x.accept()); await k.goto(pathToFileURL(two).href); await k.fill("#pw", PW); await k.keyboard.press("Enter"); await k.locator("#off-disk").waitFor({ timeout: 30000 }); await k.waitForTimeout(2000);
-    await k.click("#off-disk"); for (let i = 0; i < 60 && !w; i++) await k.waitForTimeout(500);
+    await k.click("#off-tab"); await k.click("#off-disk"); for (let i = 0; i < 60 && !w; i++) await k.waitForTimeout(500);
     const F = new Function("crypto", fs.readFileSync(path.join(__dirname, "../../pwa/offline-file.js"), "utf8") + ";return LadaatFile;")(globalThis.crypto);
     const q3 = (await F.open(/<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(w)[1], PW)).data.queue;
     ok(q3.some((e) => JSON.stringify(e).includes(MSG)), "disk sync: the other copy got what was written (" + q3.length + ")");
     const c2 = await b.newContext({ locale: "he-IL", viewport: { width: 1280, height: 800 } }), q = await c2.newPage(); q.on("pageerror", (e) => errs.push(e.message)); q.on("console", (m) => { if (m.type() === "error") console.log("  console " + m.text().slice(0, 200)); });
-    await noPickers(q); await q.goto(pathToFileURL(two).href);
-    await q.fill("#pw", PW); await q.keyboard.press("Enter"); await q.locator("#off-update").waitFor({ timeout: 30000 }); await q.waitForTimeout(3000);
+    let saved = ""; await q.exposeFunction("__got", (x) => { saved = x; }); await q.addInitScript(() => { delete window.showOpenFilePicker; window.showSaveFilePicker = async () => ({ createWritable: async () => ({ write: async (x) => { await window.__got(x); }, close: async () => {} }) }); }); await q.goto(pathToFileURL(two).href);
+    await q.fill("#pw", PW); await q.keyboard.press("Enter"); await q.locator("#off-tab").waitFor({ timeout: 30000 }); await q.waitForTimeout(3000);
     const m = L.member("married");
-    await q.click("#off-update"); await q.fill("input[type=email]", m.email); await q.fill("input[placeholder='הסיסמה לאתר']", m.password); await q.getByRole("button", { name: "לעדכן", exact: true }).click();
-    await q.getByText(/^(עודכן|כדי לעדכן)/).waitFor({ timeout: 90000 });
-    ok(true, "update from inside the file: " + (await q.getByText(/^(עודכן|כדי לעדכן)/).innerText()));
+    await q.click("#off-tab"); await q.click("#off-update"); await q.fill("#off-bar input[type=email]", m.email); await q.fill("#off-bar input[type=password]", m.password); await q.waitForTimeout(500); await snap(q, "drawer");
+    await q.getByRole("button", { name: "להתחבר ולעדכן" }).click();
+    const res = q.locator("#off-bar .msg").filter({ hasText: /^(עודכן|לא הצלחתי|האימייל|זה חשבון)/ }); await res.waitFor({ timeout: 90000 });
+    ok(/^עודכן/.test(await res.innerText()), "update from inside the file: " + (await res.innerText()));
+    const after = (await F.open(/<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(saved)[1], PW)).data;
+    ok(after.queue.length === 0 && JSON.stringify(after.copy).includes(MSG), "the saved file holds the message and nothing waits (" + after.queue.length + ")");
+    await q.waitForTimeout(1500); await snap(q, "updated");
     const got = (await L.rest("married", "posts?select=id&text=eq." + encodeURIComponent(MSG))).body;
     ok(got.length === 1, "the message is on the site once (" + got.length + ")");
     ok(!errs.length, "no errors " + errs.join(" | ").slice(0, 300));
