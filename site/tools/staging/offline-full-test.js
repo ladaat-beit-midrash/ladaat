@@ -24,6 +24,22 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     await noPickers(a); await ctx.setOffline(true); await a.goto(pathToFileURL(one).href);
     const B = process.env.SHOT || ""; const snap = async (pg, n) => { if (shots && B) await pg.screenshot({ path: path.join(shots, B + n + ".png") }); }; const enter = async () => { await a.locator("#pw").waitFor(); await a.waitForTimeout(700); await snap(a, "gate"); await a.fill("#pw", PW); await a.keyboard.press("Enter"); await a.locator("#side .navitem").first().waitFor({ timeout: 30000 }); await a.locator("#off-bar").waitFor(); await a.waitForTimeout(3000); };
     await enter(); ok(true, "the one file opens with no network"); await snap(a, "inside");
+    for (const width of [1280, 1024]) {
+      await a.setViewportSize({ width, height: 800 }); await a.waitForTimeout(600);
+      const under = await a.evaluate(() => {
+        const bar = document.getElementById("off-bar"), r = document.getElementById("off-tab").getBoundingClientRect(), hit = new Set();
+        bar.style.visibility = "hidden";
+        for (let y = r.top + 2; y < r.bottom; y += 6) for (let x = r.left + 2; x < r.right; x += 5) {
+          const e = document.elementFromPoint(x, y); if (!e) continue;
+          const c = e.closest("button, a, input") || ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) ? e : null);
+          if (c) hit.add((c.className || c.tagName) + " " + c.textContent.trim().slice(0, 30));
+        }
+        bar.style.visibility = ""; return [...hit];
+      });
+      ok(!under.length, "closed tab covers nothing at " + width + (under.length ? ": " + under.join(" | ") : ""));
+      if (width === 1024) await snap(a, "w1024");
+    }
+    await a.setViewportSize({ width: 1280, height: 800 });
     await a.locator(".gist-row").first().click(); await a.waitForTimeout(2500); await a.locator(".composer .rich-ta").last().fill(MSG); await a.locator(".composer .rich-ta").last().press("Control+Enter"); await a.waitForTimeout(3000);
     // not saved to the disk: the copy this browser keeps still has it after closing and opening again
     a.on("dialog", (x) => x.accept()); await a.reload(); await enter();
@@ -43,7 +59,7 @@ async function save(p, sel, name) { const [d] = await Promise.all([p.waitForEven
     const m = L.member("married");
     await q.click("#off-tab"); await q.click("#off-update"); await q.fill("#off-bar input[type=email]", m.email); await q.fill("#off-bar input[type=password]", m.password); await q.waitForTimeout(500); await snap(q, "drawer");
     await q.getByRole("button", { name: "להתחבר ולעדכן" }).click();
-    const res = q.locator("#off-bar .msg").filter({ hasText: /^(עודכן|לא הצלחתי|האימייל|זה חשבון)/ }); await res.waitFor({ timeout: 90000 });
+    const res = q.locator("#off-bar .done:not([hidden]), #off-bar .msg").filter({ hasText: /^(עודכן|העדכון לא|הסיסמה|זה חשבון)/ }).first(); await res.waitFor({ timeout: 90000 });
     ok(/^עודכן/.test(await res.innerText()), "update from inside the file: " + (await res.innerText()));
     const after = (await F.open(/<script type="text\/plain" id="data">([^<]*)<\/script>/.exec(saved)[1], PW)).data;
     ok(after.queue.length === 0 && JSON.stringify(after.copy).includes(MSG), "the saved file holds the message and nothing waits (" + after.queue.length + ")");
