@@ -84,3 +84,5 @@
 @media (prefers-reduced-motion: reduce) {
   .bei-link, .bei-in, .bei-pick button, .bei-row, .bei-rq { transition: none; }
 }
+.bei-wait { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 12px; margin-top: 4px; }
+.bei-wait .bei-pick { flex-basis: 100%; justify-content: center; margin: 4px 0 8px; }
