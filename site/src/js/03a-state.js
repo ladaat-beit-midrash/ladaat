@@ -486,9 +486,40 @@
   }
   function countNew(items, key) {
     var ts = readTs(key), local = newRuns(items, key, ts).length, u = state.unread;
-    if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
+    var mn = key.indexOf("t:") === 0 ? mnFresh(items, ts) : [];
+    local += mn.length;
+    if (!u || ts > u.at) return local;
     // the server counts single messages: only those the page does not hold are added to the runs it does
-    return local + Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    var more = 0, mk = "m:" + key.slice(2);
+    if (Object.prototype.hasOwnProperty.call(u.n, key)) more += Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    if (Object.prototype.hasOwnProperty.call(u.n, mk)) more += Math.max(0, u.n[mk] - mn.filter(function (x) { return x.r.ts <= u.at; }).length);
+    return local + more;
+  }
+  // a reply on a margin note is a new message like any other (Moshe 28.12.2026): another's reply, later than the discussion's read mark,
+  // on a note of one of these messages. It is read with its discussion, where it is shown open and marked "חדשה"
+  function mnFresh(items, ts) {
+    var out = [], here = null;
+    (state.margins || []).forEach(function (n) {
+      (n.replies || []).forEach(function (r) {
+        if (r.by === state.me || r.ts <= ts) return;
+        if (!here) { here = {}; items.forEach(function (p) { if (!p.deleted) here[p.id] = 1; }); }
+        if (here[n.post]) out.push({ n: n, r: r });
+      });
+    });
+    return out;
+  }
+  // the same replies as lines of the lists of what is new: each one opens the message its note stands beside
+  function mnNewItems() {
+    var out = [];
+    state.spaces.filter(canSee).forEach(function (s) {
+      if (s.kind === "chat") return;
+      threadsOf(s.id).forEach(function (t) {
+        mnFresh(t.posts, readTs("t:" + t.id)).forEach(function (x) {
+          out.push({ p: { id: x.n.post, author: x.r.by, text: x.r.text, ts: x.r.ts }, s: s, t: t, key: "t:" + t.id, list: t.posts });
+        });
+      });
+    });
+    return out;
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה

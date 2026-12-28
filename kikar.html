@@ -7131,9 +7131,40 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function countNew(items, key) {
     var ts = readTs(key), local = newRuns(items, key, ts).length, u = state.unread;
-    if (!u || !Object.prototype.hasOwnProperty.call(u.n, key) || ts > u.at) return local;
+    var mn = key.indexOf("t:") === 0 ? mnFresh(items, ts) : [];
+    local += mn.length;
+    if (!u || ts > u.at) return local;
     // the server counts single messages: only those the page does not hold are added to the runs it does
-    return local + Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    var more = 0, mk = "m:" + key.slice(2);
+    if (Object.prototype.hasOwnProperty.call(u.n, key)) more += Math.max(0, u.n[key] - items.filter(function (p) { return p.ts <= u.at && isNew(p, key, ts); }).length);
+    if (Object.prototype.hasOwnProperty.call(u.n, mk)) more += Math.max(0, u.n[mk] - mn.filter(function (x) { return x.r.ts <= u.at; }).length);
+    return local + more;
+  }
+  // a reply on a margin note is a new message like any other (Moshe 28.12.2026): another's reply, later than the discussion's read mark,
+  // on a note of one of these messages. It is read with its discussion, where it is shown open and marked "חדשה"
+  function mnFresh(items, ts) {
+    var out = [], here = null;
+    (state.margins || []).forEach(function (n) {
+      (n.replies || []).forEach(function (r) {
+        if (r.by === state.me || r.ts <= ts) return;
+        if (!here) { here = {}; items.forEach(function (p) { if (!p.deleted) here[p.id] = 1; }); }
+        if (here[n.post]) out.push({ n: n, r: r });
+      });
+    });
+    return out;
+  }
+  // the same replies as lines of the lists of what is new: each one opens the message its note stands beside
+  function mnNewItems() {
+    var out = [];
+    state.spaces.filter(canSee).forEach(function (s) {
+      if (s.kind === "chat") return;
+      threadsOf(s.id).forEach(function (t) {
+        mnFresh(t.posts, readTs("t:" + t.id)).forEach(function (x) {
+          out.push({ p: { id: x.n.post, author: x.r.by, text: x.r.text, ts: x.r.ts }, s: s, t: t, key: "t:" + t.id, list: t.posts });
+        });
+      });
+    });
+    return out;
   }
   function threadNew(t) { return countNew(t.posts, "t:" + t.id); }
   // The numbers rule (Moshe 22.11.2026, Yossi b1714918), as Moshe corrected it: one way of counting everywhere, UNREAD MESSAGES ("בספירה
@@ -9092,6 +9123,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
     var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft || ui.unreadHold === k) return;
     var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+    if (ot) mnFresh(ot.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
     if (last > readTs(k)) markRead(k);
   }
   // a place that is open in front of the member, in a window that has the focus, and read near its end (the chat page, the floating chat,
@@ -9105,6 +9137,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     function mark(s, t) {
       var k = keyOf(s, t), last = 0; if (ui.unreadHold === k) return;
       (t ? t.posts : s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+      if (t) mnFresh(t.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
       if (last > readTs(k)) { markRead(k); did = true; }
     }
     var s = space(ui.space), t = s && s.kind !== "chat" && ui.thread ? thread(ui.thread) : null;
@@ -9175,6 +9208,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       }
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
+        // nothing new but a reply on a margin note: its message is the place
+        var mnr = !first && document.querySelector("#main .mn-reply.fresh"); if (mnr) first = mnr.closest("[id^='post-']");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
       }
       return null;
@@ -12347,6 +12382,10 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
         return { p: Object.assign({}, x.p, { text: run.map(function (p) { return p.text; }).filter(Boolean).join(" · ") }), s: x.s, t: x.t, key: x.key, list: x.list };
       });
     });
+    mnNewItems().forEach(function (x) {
+      if (!groups[x.key]) { groups[x.key] = { s: x.s, t: x.t, list: [] }; order.push(x.key); }
+      groups[x.key].list.push(x);
+    });
     var places = [];
     state.spaces.filter(canSee).forEach(function (s) {
       if (s.kind === "chat") places.push({ s: s, t: null, key: "s:" + s.id, n: countNew(s.messages || [], "s:" + s.id) });
@@ -12501,7 +12540,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function sinceVisitPanel() {
     var mark = rowMarker("since"), groups = {}, order = [], total = 0;
-    allItems().forEach(function (x) {
+    allItems().concat(mnNewItems()).forEach(function (x) {
       if (!isNew(x.p, x.key) || x.p.deleted || x.p.pending) return;
       var g = groups[x.key]; if (!g) { g = groups[x.key] = { s: x.s, t: x.t, n: 0, last: x.p }; order.push(x.key); }
       g.n++; total++; if (x.p.ts > g.last.ts) g.last = x.p;
@@ -15138,7 +15177,9 @@ function renderThreadBody(s, t) {
   function mnReplies(n) {
     var rs = n.replies || [], open = ui.mnReply === n.id;
     if (!rs.length && !open) return null;
-    var all = (ui.mnAll || {})[n.id], shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
+    // a reply not read yet is never folded away under "עוד", and is marked "חדשה" while the discussion is open
+    var seen = ui.thread ? seenTs("t:" + ui.thread) : Infinity, isFresh = function (r) { return r.by !== state.me && r.ts > seen; };
+    var all = (ui.mnAll || {})[n.id] || rs.slice(MN_SHOWN).some(isFresh), shown = all ? rs : rs.slice(0, MN_SHOWN), more = rs.length - shown.length;
     return h("div", { class: "mn-replies" },
       shown.map(function (r) {
         var del = r.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת התגובה", onclick: function (e) {
@@ -15155,9 +15196,11 @@ function renderThreadBody(s, t) {
         var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
           on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
           rmarks);
-        return h("div", { class: "mn-reply" },
+        var fresh = isFresh(r);
+        return h("div", { class: "mn-reply" + (fresh ? " fresh" : "") },
           h("div", { class: "mn-rwho" }, avatar(r.by), nameBtn(r.by), h("time", { text: "· " + ago(r.ts), title: fullWhen(r.ts) }),
             r.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(r.edited), text: "· נערך" }) : null,
+            fresh ? h("span", { class: "new-chip", text: "חדשה" }) : null,
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),

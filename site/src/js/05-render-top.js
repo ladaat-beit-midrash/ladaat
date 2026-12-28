@@ -543,6 +543,7 @@
     if (!os || document.hidden || !(os.kind === "chat" || ot)) return;
     var k = keyOf(os, ot); if (!Object.prototype.hasOwnProperty.call(ui.seen, k) || os === ui.dmDraft || ui.unreadHold === k) return;
     var last = 0; (ot ? ot.posts : os.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+    if (ot) mnFresh(ot.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
     if (last > readTs(k)) markRead(k);
   }
   // a place that is open in front of the member, in a window that has the focus, and read near its end (the chat page, the floating chat,
@@ -556,6 +557,7 @@
     function mark(s, t) {
       var k = keyOf(s, t), last = 0; if (ui.unreadHold === k) return;
       (t ? t.posts : s.messages || []).forEach(function (p) { if (p.author !== state.me && !p.deleted && p.ts > last) last = p.ts; });
+      if (t) mnFresh(t.posts, readTs(k)).forEach(function (x) { if (x.r.ts > last) last = x.r.ts; });
       if (last > readTs(k)) { markRead(k); did = true; }
     }
     var s = space(ui.space), t = s && s.kind !== "chat" && ui.thread ? thread(ui.thread) : null;
@@ -626,6 +628,8 @@
       }
       if (tid && !fromHist && !resumeY && JUMP_UNREAD && myPref("jumpUnread") && !neverOpened) {
         var first = document.querySelector("#main .post.unread, #main .article.unread"), sc = document.getElementById("scroller");
+        // nothing new but a reply on a margin note: its message is the place
+        var mnr = !first && document.querySelector("#main .mn-reply.fresh"); if (mnr) first = mnr.closest("[id^='post-']");
         if (first && sc && first.getBoundingClientRect().top > sc.getBoundingClientRect().top + sc.clientHeight * .6) return { id: first.id.replace(/^post-/, ""), resume: true };
       }
       return null;
