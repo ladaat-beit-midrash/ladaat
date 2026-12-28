@@ -163,6 +163,27 @@ async function marginTags() {
   return "לרווק: " + toSingle.length + " התראות (צריך 0); למנהל שבפורום: " + toAdmin[0].n + " (צריך 1)";
 }
 
+// ---------- 1c. a further reply on a margin note reaches its writer and who replied before (update-297), only if they see the place ----------
+// The admin replies as himself on the forum note, where the married member wrote the note and a reply: the married member gets a notice
+// (otherwise the test proves nothing), and the single member, who does not see the forum, gets nothing.
+async function marginReplies() {
+  const ppl = {};
+  for (const r of ["admin", "married", "single"]) ppl[r] = (await L.session(r)).id;
+  const has = (await sql(STAGING, `select position('union select r.author' in prosrc) > 0 ok from pg_proc where proname = 'notes_on_margin_reply'`))[0];
+  if (!has || !has.ok) return "update-297 לא מותקן באתר הניסיון: דולג";
+  const A = q(ppl.admin);
+  const as = `select set_config('request.jwt.claims', json_build_object('sub', ${A}, 'role', 'authenticated')::text, true); set local role authenticated;`;
+  try {
+    const rows = await sql(STAGING, `begin; ${as} insert into margin_note_replies (note_id, author, text) values (${q(F.forumNote)}, ${A}, ${q(MARK + "-NEXTREPLY")}); reset role;
+      select (select count(*)::int from notifications where to_member = ${q(ppl.married)} and text like '%${MARK}-NEXTREPLY%') married,
+             (select count(*)::int from notifications where to_member = ${q(ppl.single)} and text like '%${MARK}-NEXTREPLY%') single; rollback;`);
+    const o = rows[0] || {};
+    if (o.single) leak("single", "התראת תשובה בהערה בשוליים", "NEXTREPLY");
+    if (!o.married) leak("staging", "ביקורת", "כותב ההערה לא קיבל את התשובה: הבדיקה עיוורת");
+    return "לכותב: " + o.married + " (צריך 1); לרווק: " + o.single + " (צריך 0)";
+  } catch (e) { return "לא נוצר: " + e.message.slice(0, 120); }
+}
+
 // ---------- 2a. every table the API exposes ----------
 // a mark made later (אבטחה ופרטיות, 27.11.2026, ממצא 1 מ-8.11, update-251): the management may not mark a tag, a discussion or a place
 // married-only while a member not marked married left a trace there that would vanish for him (a margin note, a reply or a like on one, a
@@ -914,6 +935,7 @@ async function pages() {
   console.log("תוכן סגור באתר הניסיון (נוצר פעם אחת)…");
   await fixtures();
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
+  if (!QUICK) console.log("  תשובה נוספת בהערה בשוליים (update-297): " + (await marginReplies()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK) console.log("  שורת הסיכום לדיון (update-294), לא לנשואים, ונקראת רק למי שרואה: " + (await gists()) + " מקרים");
