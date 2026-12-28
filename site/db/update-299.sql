@@ -2,6 +2,7 @@
 -- ההנהלה מצרפת לסיכום של דיון חברים שכתבו בו ורואים אותו (beirur_library.helpers). חבר שהוזמן יכול לכתוב טיוטה, לערוך ולאשר כמו הפותח,
 -- ומקבל שורה בפעמון. ״לא לסכם״ שלו מוציא רק אותו. אפשר להריץ פעמיים. ביטול: update-299-revert.sql
 -- privacy: ההזמנה רק למי שכתב בדיון ועובר member_sees_space וגם thread_open_to, ונבדק שוב בכל פעולה (beirur_helper). העמודה helpers לא
+-- privacy-review: המנהל, 28.12.2026: הזמנה רק בידי מנהל, רק למי שכתב בדיון ורואה אותו; beirur_helper נבדק בכל פעולה ונלקח מ-authenticated
 --   ניתנת לקריאה לחברים; כל אחד שואל רק על עצמו (beirur_invited), ורשימת המועמדים להנהלה בלבד.
 
 alter table public.beirur_library add column if not exists helpers uuid[] not null default '{}';
