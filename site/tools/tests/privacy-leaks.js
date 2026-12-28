@@ -184,6 +184,34 @@ async function marginReplies() {
   } catch (e) { return "לא נוצר: " + e.message.slice(0, 120); }
 }
 
+// ---------- 1d. "להזמין לסכם" (update-299): a member who was not invited cannot write or read a summary that is not his ----------
+async function beirurInvite() {
+  const P = {}; for (const r of ["admin", "married", "single"]) P[r] = (await L.session(r)).id;
+  const has = (await sql(STAGING, `select to_regprocedure('public.beirur_invite(uuid,uuid)') is not null ok`))[0];
+  if (!has || !has.ok) return "update-299 לא מותקן באתר הניסיון: דולג";
+  const T = ID(1199), as = (who) => `perform set_config('request.jwt.claims', '{"sub":"${who}","role":"authenticated"}', true); set local role authenticated;`;
+  const body = `do $$ declare a text := 'ok'; b text := 'ok'; c int; d int; begin
+    insert into threads (id, space_id, kind, title, author) values ('${T}', '${GEN}', 'thread', 'הזמנה לסכם', '${P.married}');
+    insert into posts (space_id, thread_id, author, text) values ('${GEN}', '${T}', '${P.single}', 'x');
+    insert into beirur_library (thread_id, space_id, state) values ('${T}', '${GEN}', 'offered') on conflict (thread_id) do update set state = 'offered';
+    ${as(P.single)} begin perform public.beirur_decline('${T}'); exception when insufficient_privilege then a := 'denied'; end;
+    begin perform public.beirur_invite('${T}', '${P.single}'); exception when insufficient_privilege then b := 'denied'; end;
+    c := (select count(*) from beirur_library where thread_id = '${T}'); reset role;
+    ${as(P.admin)} perform public.beirur_invite('${T}', '${P.single}'); reset role;
+    ${as(P.single)} d := (select count(*) from beirur_library where thread_id = '${T}'); reset role;
+    raise exception 'RESULT=%', jsonb_build_object('decline', a, 'invite', b, 'before', c, 'after', d); end $$;`;
+  try { await sql(STAGING, body); leak("staging", "הזמנה לסכם", "העסקה נשמרה?!"); return "?"; }
+  catch (e) {
+    const m = String(e).match(/RESULT=(\{[^}]*\})/);
+    if (!m) { leak("staging", "הזמנה לסכם", "לא רצה: " + String(e).slice(0, 160)); return "לא רצה"; }
+    const g = JSON.parse(m[1].replace(/\\"/g, "\""));
+    if (g.decline !== "denied" || g.before !== 0) leak("single", "הזמנה לסכם", "חבר שלא הוזמן הגיע לסיכום: " + m[1]);
+    if (g.invite !== "denied") leak("single", "הזמנה לסכם", "חבר הזמין את עצמו");
+    if (g.after !== 1) leak("staging", "הזמנה לסכם · ביקורת", "המוזמן לא רואה את ההצעה: הבדיקה עיוורת");
+    return "לפני ההזמנה " + g.before + " (צריך 0), אחריה " + g.after + " (צריך 1)";
+  }
+}
+
 // ---------- 2a. every table the API exposes ----------
 // a mark made later (אבטחה ופרטיות, 27.11.2026, ממצא 1 מ-8.11, update-251): the management may not mark a tag, a discussion or a place
 // married-only while a member not marked married left a trace there that would vanish for him (a margin note, a reply or a like on one, a
@@ -936,6 +964,7 @@ async function pages() {
   await fixtures();
   if (!QUICK) console.log("  תיוג בתגובה על הערה בשוליים (update-241): " + (await marginTags()));
   if (!QUICK) console.log("  תשובה נוספת בהערה בשוליים (update-297): " + (await marginReplies()));
+  if (!QUICK) console.log("  להזמין לסכם (update-299): " + (await beirurInvite()));
   if (!QUICK) console.log("  עזר לי / לא עזר (update-256), סימון ושיכתוב של אחר: " + (await aiFeedback()) + " מקרים");
   if (!QUICK) console.log("  שאלה שלא נענתה (update-255), שאלות ממקומות סגורים: " + (await unanswered()) + " מקרים");
   if (!QUICK) console.log("  שורת הסיכום לדיון (update-294), לא לנשואים, ונקראת רק למי שרואה: " + (await gists()) + " מקרים");
