@@ -1,5 +1,7 @@
 <!-- generated file: do not edit kikar.html; edit the parts in site/src, then run node site/src/assemble.mjs -->
 <title>לדעת</title>
+<!-- the classes of the design that 01-core-switches puts on <html>, already here before the first paint: put on by the script alone, the header grew by 9 px after it was seen (29.12.2026; jumps.js G checks the header keeps its height) -->
+<script>document.documentElement.className += " priv-look-1 luxe macos lx-rise lx-genie blue-only side-groups sw-member-card profile-polish sw-mac-motion sw-glass-gate sw-glass-members sw-hist-float sw-side-links sw-demo-pill sw-glance sw-learning sw-week-card sw-mazal";</script>
 <link rel="icon" href="icon-192.png?v=4" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="icon-180.png?v=4">
 <!-- added to the home screen of a phone, it opens as an app, in a window of its own (Moshe 14.12.2026; Android reads the manifest) -->
@@ -4574,6 +4576,8 @@ html body label.tag-btn:has(> input:focus-visible), html body label.weekq-pick:h
 .chat-list .bubble, .bubble { touch-action: pan-y pinch-zoom; }
 /* the count circles come once, when the page has finished arriving (18-chat.js rollCounts, Moshe 14.12.2026); their place is kept, so nothing moves */
 html.ck-wait [data-ck] { visibility: hidden; }
+/* the top buttons fill late (the words of "כתיבה חדשה", the member's name) and pushed one another: they come once, already in place */
+html:not(.top-ready) .head-grid .top-tools { visibility: hidden; }
 /* the chat writing box: the quote strip (and the chips) on the first line, the microphone beside the words under it; the microphone (order -1) stood above the strip (14.12.2026) */
 .chat-panel .composer :is(.replying, .src-chips, .att-chips) { order: -2; }
 /* the bell: one line for each discussion or talk, and a small circle with how many new ones it holds (Moshe 14.12.2026; was a dot) */
@@ -8758,6 +8762,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   window.addEventListener("resize", placeNavTab);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
+    // the buttons at the top are shown once they hold what they will hold ("כתיבה חדשה", the member's name): until then they keep their place unseen
+    document.documentElement.classList.add("top-ready");
     var nav = document.getElementById("topnav");
     // the order, right to left (Moshe 27.11.2026): "בית המדרש" first, "הדף האישי" in the middle, then "סיומים"
     var items = navOn() ? [["general", "בית המדרש"], ["__home", "הדף האישי"], ["__events", S("סיומים")]]
@@ -24381,7 +24387,11 @@ function renderThreadBody(s, t) {
       else if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
       // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
-      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
+      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () {
+        if (part && partialLive()) return;
+        // an open discussion drawn whole keeps the message being read where it is (older ones may have come in above it, 29.12.2026)
+        if (ui.thread && document.querySelector(".main .posts")) keepReading(document.getElementById("scroller"), render); else render();
+      }); }
       // margins that changed together with messages: drawn after them
       if (ch && ch.some(function (c) { return c.margin; }) && ch.some(function (c) { return c.id; })) mnSync();
     }, function () { refreshFull = true; });
@@ -24611,6 +24621,12 @@ function renderThreadBody(s, t) {
   }
   function renderGate(gate) {
     gate.hidden = false;
+    // a member already signed in, while the site is read: the name alone, not the sign-in form that flashed for some seconds (29.12.2026)
+    if (ui.booting) {
+      gate.replaceChildren(h("div", { class: "gate-page gate-boot", role: "status" },
+        h("div", { class: "gate-brand compact" }, h("h1", { class: FEATURES.kollelBrand ? "kollel-name" : null, text: brandName() }), h("span", { class: "sub", text: "טוען…" }))));
+      return;
+    }
     var photo = "";
     var err = h("div", { class: "err", "aria-live": "polite" });
     var nameIn = h("input", { id: "j-name", type: "text", autocomplete: "name", placeholder: "שם פרטי ושם משפחה" });
@@ -28962,6 +28978,7 @@ function renderThreadBody(s, t) {
       return false;
     };
     window.LADAAT_DB.onSaveState = showSaveState;
+    window.LADAAT_DB.openThread = function () { return state.me ? ui.thread : null; };   // a full read brings it whole (db.js)
     // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
     // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back
     function paintOffline(s) {
@@ -29010,11 +29027,16 @@ function renderThreadBody(s, t) {
     if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;
     // the code lock for this computer (43-code-lock.js): its screen first, and the site starts only once the code opened what is kept here
     var liveStart = function () {
+      // a sign-in kept in this browser: the quiet loading page, until the site is drawn or the sign-in turns out to be gone
+      try { ui.booting = !ui.recovery && Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }); } catch (e) {}
+      var booted = function () { if (!ui.booting) return; ui.booting = false; if (!state.me) render(); };
+      setTimeout(booted, 20000);
       render(); openFromHash();
       // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
       Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
         .then(function () { return window.LADAAT_DB.session(); })
-        .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
+        .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {})
+        .then(booted, booted);
     };
     if (lockShut()) lockScreen(liveStart); else liveStart();
     // a page left open for days still learns the next Shabbat or Yom Tov

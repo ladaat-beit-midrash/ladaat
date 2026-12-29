@@ -153,6 +153,8 @@
   window.addEventListener("resize", placeNavTab);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeNavTab);
   function renderTop() {
+    // the buttons at the top are shown once they hold what they will hold ("כתיבה חדשה", the member's name): until then they keep their place unseen
+    document.documentElement.classList.add("top-ready");
     var nav = document.getElementById("topnav");
     // the order, right to left (Moshe 27.11.2026): "בית המדרש" first, "הדף האישי" in the middle, then "סיומים"
     var items = navOn() ? [["general", "בית המדרש"], ["__home", "הדף האישי"], ["__events", S("סיומים")]]

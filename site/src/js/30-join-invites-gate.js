@@ -485,7 +485,11 @@
       else if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
       // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
-      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
+      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () {
+        if (part && partialLive()) return;
+        // an open discussion drawn whole keeps the message being read where it is (older ones may have come in above it, 29.12.2026)
+        if (ui.thread && document.querySelector(".main .posts")) keepReading(document.getElementById("scroller"), render); else render();
+      }); }
       // margins that changed together with messages: drawn after them
       if (ch && ch.some(function (c) { return c.margin; }) && ch.some(function (c) { return c.id; })) mnSync();
     }, function () { refreshFull = true; });

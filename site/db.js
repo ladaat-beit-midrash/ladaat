@@ -490,6 +490,17 @@
       // a new visit asks again about what the database refused last time, in case the reason has passed
       if (meNow !== meId) { meNow = meId; var kept = queue(); kept.forEach(function (x) { if (x.state === "refused") { x.state = "wait"; x.why = ""; } }); queueWrite(kept); }
       if (held) keepHeld(r, held);
+      // the discussion on the screen comes whole with this read. Without it, a page opened from the copy showed the whole discussion and then,
+      // when this read arrived, only its last days (90 messages became 3, and stayed so; 29.12.2026, "the site shakes as it loads")
+      var open = RECENT_DAYS && window.LADAAT_DB.openThread && window.LADAAT_DB.openThread();
+      if (open && r.threads.get(String(open))) {
+        var whole = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", open); }, ["created_at", "id"]);
+        whole.forEach(function (p) { r.posts.set(keyOf("posts", p), p); });
+        var had = {}; r.reactions.forEach(function (x) { had[x.post_id] = 1; });
+        var marks = whole.filter(function (p) { return !had[p.id]; }).map(function (p) { return p.id; });
+        if (marks.length) await reactionsOf(marks);   // while loading they are queued, and go in on top
+        complete.threads[open] = true;
+      }
       raw = r;
     } finally { loading--; }
     await askedP;
@@ -633,9 +644,13 @@
           if (!th.length) { missing[id] = true; complete.threads[id] = true; return; }
           patch("threads", th[0]);
         }
-        var posts = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", id); }, ["created_at", "id"]);
-        posts.forEach(function (p) { patch("posts", p); });
-        await reactionsOf(posts.map(function (p) { return p.id; }));
+        // a full read that started the history anew while this one was on its way would drop what it brought: read again
+        for (var since = null; since !== complete;) {
+          since = complete;
+          var posts = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", id); }, ["created_at", "id"]);
+          posts.forEach(function (p) { patch("posts", p); });
+          await reactionsOf(posts.map(function (p) { return p.id; }));
+        }
         complete.threads[id] = true;
       })()]);
     });
