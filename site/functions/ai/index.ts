@@ -2112,6 +2112,7 @@ Deno.serve(async (req) => {
     if (aiForumRoom) sys += "\n\nזה הפורום הפרטי של החבר איתך, לעיון. ענה תשובה מלאה ומפורטת, בסגנון של פורום, בכמה פסקאות, אלא אם ביקש קצר.";
     if (triage) sys += TRIAGE_NOTE;
     if (keyHelp) sys += KEY_HELP;
+    if (kind === "post" && ownRoom && OFFLINE_ASK.test(mineText + " " + turns.slice(-4).map((t) => t.content).join(" "))) sys += OFFLINE_HELP;
     const strongAsk = route === "gemini" && (MEMBER_STRONG.includes(kind) || sheet) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
@@ -3430,6 +3431,18 @@ async function postImages(admin: any, asMe: any, me: string, postId: string): Pr
   }
   return out;
 }
+// what the assistant knows of the offline file (51-offline-full.js, offline-app.html; Moshe 29.12.2026, after it told a member of "two files"):
+// keep it alike with the site
+const OFFLINE_ASK = /אופליין|בלי אינטרנט|ללא אינטרנט|דיסק און קי|און קי|אונקי|disk on key|usb|לדעת\.html|להוריד את בית המדרש|לעדכן את הקובץ|הקובץ שלך/i;
+const OFFLINE_HELP = "\n\nבית המדרש בלי אינטרנט, כך הוא עובד באתר (רק זה נכון, אל תמציא):\n" +
+  "• יש קובץ אחד בלבד, ״לדעת.html״. אין קובץ אפליקציה נפרד ואין קובץ עדכון נפרד.\n" +
+  "• להורדה: לוחצים על השם שלך בסרגל העליון, ובחלון ההגדרות האישיות גוללים למטה לחלק שכותרתו ״החשבון״. שם הכפתור ״להוריד את בית המדרש לשימוש בלי אינטרנט״. " +
+  "בוחרים סיסמה של לפחות 6 תווים (בלי הסיסמה אי אפשר לפתוח את הקובץ, ואין דרך לשחזר אותה), ושומרים את הקובץ על דיסק און קי או במחשב.\n" +
+  "• שימוש: פותחים את הקובץ בדפדפן בכל מחשב, מקלידים את הסיסמה, קוראים וכותבים. בצד שמאל של המסך יש לשונית ״הקובץ שלך״, ובה ״לשמור על הדיסק״ כדי שמה שנכתב יישמר בקובץ.\n" +
+  "• עדכון: במחשב עם אינטרנט פותחים את הקובץ, ובלשונית ״הקובץ שלך״ לוחצים ״לעדכן עכשיו״ (בפעם הראשונה בכל פתיחה מקלידים את האימייל והסיסמה של האתר). " +
+  "דרך נוספת: באתר, באותו חלק ״החשבון״, הכפתור ״לעדכן את הקובץ״, ובוחרים את הקובץ.\n" +
+  "• מי שהוריד קובץ לפני 28.12 כדאי שיוריד מחדש.\n" +
+  "ענה בקצרה, צעד אחד בכל שורה. אם החבר לא מוצא משהו, בקש צילום מסך. אם משהו לא עובד כמו שכתוב כאן, זו תקלה: אמור שהעברת להנהלה.";
 // what the representative knows of the key guide (14-members-profile-publish.js, KEY_STEPS): keep the two alike
 const KEY_HELP = "\n\nהחבר מחבר מפתח Gemini חינמי, לפי ההדרכה בהגדרות האישיות באתר. זו לא פנייה להנהלה ולא site: עזור לו בעצמך (answer).\n" +
   "הצעדים בהדרכה: 1. כפתור ״פתיחת הדף של Google״ (aistudio.google.com/apikey), ונכנסים עם חשבון ה-Gmail. 2. לוחצים על Create API key. " +
