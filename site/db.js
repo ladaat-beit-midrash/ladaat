@@ -493,6 +493,8 @@
       // the discussion on the screen comes whole with this read. Without it, a page opened from the copy showed the whole discussion and then,
       // when this read arrived, only its last days (90 messages became 3, and stayed so; 29.12.2026, "the site shakes as it loads")
       var open = RECENT_DAYS && window.LADAAT_DB.openThread && window.LADAAT_DB.openThread();
+      // a discussion older than the recent days is not among the rows just read at all: its own row is read too
+      if (open && !r.threads.get(String(open))) (await one(sb.from("threads").select("*").eq("id", open))).forEach(function (th) { r.threads.set(keyOf("threads", th), th); });
       if (open && r.threads.get(String(open))) {
         var whole = await keysetAll(function () { return sb.from("posts").select("*").eq("thread_id", open); }, ["created_at", "id"]);
         whole.forEach(function (p) { r.posts.set(keyOf("posts", p), p); });
