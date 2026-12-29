@@ -5666,8 +5666,8 @@ async function guardRoom(admin: any, key: string, c: any): Promise<void> {
   if (Number(used) >= day - (Number(c.guardReserve) >= 0 ? Number(c.guardReserve) : GUARD_RESERVE)) throw new GuardStop("reserve");
 }
 // one call: models in order; "busy" waits and tries again; the strong model's day being used stops the run (GuardStop)
-async function guardAsk(admin: any, c: any, models: string[], system: string, input: string, maxOut = 6000): Promise<{ out: any; model: string }> {
-  const payload = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: input }] }],
+async function guardAsk(admin: any, c: any, models: string[], system: string, input: string, maxOut = 6000, files: { mimeType: string; data: string }[] = []): Promise<{ out: any; model: string }> {
+  const payload = { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: input }, ...files.map((f) => ({ inlineData: f }))] }],
     generationConfig: { maxOutputTokens: maxOut, temperature: 0.2, responseMimeType: "application/json" } };
   let err: unknown = null;
   for (const model of models) {
@@ -5799,6 +5799,8 @@ const GIST_SYSTEM = `<role>
 3. כתוב רק מה שכתוב בדיון, בלשון שקטה ועניינית.
 4. כתוב על הרעיונות ולא על הכותבים: בלי שמות, ובלי ״משתתף״.
 5. הוסף על הכותרת, ואל תחזור עליה.
+6. אם צורף קובץ, קרא אותו: לרוב הוא עצמו התוכן שהדיון עוסק בו (מאמר, מפה, מקור). כתוב על התוכן שבו.
+7. הבחן בין העניין עצמו ובין דיבורים סביבו (מי כתב, איך נכתב, האם בעזרת בינה מלאכותית, תודות, ענייני האתר). את השורה כתוב על העניין עצמו, אלא אם הדיון כולו עוסק בדבר אחר.
 </rules>
 
 <format>
@@ -5809,6 +5811,26 @@ JSON בלבד: {"line": "..."}
 <example>{"line": "האם מותר להכין בשבת לצורך מוצאי שבת, ומה נחשב הכנה ניכרת"}</example>
 <example>{"line": "איך שומרים על כוונה בתפילה קבועה; עלתה הצעה להתמקד בברכה אחת בכל יום"}</example>
 </examples>`;
+// the PDF and plain-text files the writers attached to a discussion (at most 3 of 4MB, kept under the discussion's own space), for the model to
+// read beside the messages; a line "משתתף N צירף קובץ: ..." goes into the material, so the model knows who brought which file (beirur, gist)
+async function threadFiles(admin: any, threadId: string, label: Record<string, string>, unname: (s: string) => string, lines: string[]): Promise<{ mimeType: string; data: string }[]> {
+  const att: { mimeType: string; data: string }[] = [];
+  const { data: fp } = await admin.from("posts").select("author, files, space_id").eq("thread_id", threadId).eq("deleted", false).eq("by_ai", false)
+    .is("hidden_at", null).order("created_at");
+  for (const p of fp || []) for (const f of (Array.isArray(p.files) ? p.files : [])) {
+    const mime = String(f?.type || "").split(";")[0];
+    if (att.length >= 3 || !label[p.author] || f?.gone || typeof f?.path !== "string" || !f.path.startsWith("spaces/" + p.space_id + "/") || f.path.includes("..")) continue;
+    if (!/^(application\/pdf|text\/plain)$/.test(mime) || Number(f.size) > 4 * 1024 * 1024) continue;
+    const dl = await admin.storage.from("files").download(f.path);
+    if (dl.error || !dl.data) continue;
+    const bytes = new Uint8Array(await dl.data.arrayBuffer());
+    if (bytes.length > 4 * 1024 * 1024) continue;
+    let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    att.push({ mimeType: mime, data: btoa(bin) });
+    lines.splice(Math.min(lines.length, 12), 0, label[p.author] + " צירף קובץ: " + unname(String(f.name || "קובץ")).slice(0, 120));
+  }
+  return att;
+}
 async function gistRun(admin: any, c: any): Promise<number> {
   const { data: due, error } = await admin.rpc("gist_claim", { p_lim: 4 });
   if (error || !Array.isArray(due)) return 0;
@@ -5816,9 +5838,12 @@ async function gistRun(admin: any, c: any): Promise<number> {
   for (const t of due) {
     const { label, unname } = await nameless(admin, t.posts || []);
     const lines = (t.posts || []).map((p: any) => label[p.author] + ": " + unname(String(p.text || "").replace(/\s+/g, " ").trim()));
-    const input = "<discussion>\n<title>" + unname(String(t.title || "")) + "</title>\n" + lines.join("\n") + "\n</discussion>\n\nכתוב את השורה.";
+    // the attached files too (Moshe 29.12.2026: "שיבחר כותרת גם לפי הקובץ המצורף"): often the file is the discussion itself
+    const att = await threadFiles(admin, t.id, label, unname, lines).catch(() => []);
+    const input = "<discussion>\n<title>" + unname(String(t.title || "")) + "</title>\n" + lines.join("\n") + "\n</discussion>\n\n"
+      + (att.length ? "מצורפים גם הקבצים שהמשתתפים צירפו לדיון. קרא אותם: לרוב הקובץ הוא עצמו העניין של הדיון.\n\n" : "") + "כתוב את השורה.";
     try {
-      const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], GIST_SYSTEM, input, 2000);
+      const { out, model } = await guardAsk(admin, c, [GEMINI_DEFAULT], GIST_SYSTEM, input, 2000, att);
       const line = String(out?.line || "").replace(/\s+/g, " ").replace(/[*_#]/g, "").trim().replace(/[.:]+$/, "");
       // Hebrew only, short, and nothing about the writers; otherwise the opening line stays, and it is tried again later
       if (line.length < 8 || line.length > 140 || /משתתף|אחד החברים/.test(line) || beirurForeign({ line }) || (line.match(/[A-Za-z]+/g) || []).some((w: string) => !input.includes(" " + w + " "))) continue;
@@ -5856,21 +5881,7 @@ async function beirurDraft(admin: any, me: string, threadId: string): Promise<Re
     // files the writers attached (Moshe 23.12.2026: "אתה צריך לקרוא ולסכם גם קבצים שהועלו... על שם מי שהביא את הקובץ"): PDF and plain text,
     // at most 3 of 4MB, kept under the discussion's own space. The model reads them beside the messages, and a line in the material says who
     // attached which file, so its view is written in his name and its name may stand as a source
-    const att: { mimeType: string; data: string }[] = [];
-    const { data: fp } = await admin.from("posts").select("author, files, space_id").eq("thread_id", threadId).eq("deleted", false).eq("by_ai", false)
-      .is("hidden_at", null).order("created_at");
-    for (const p of fp || []) for (const f of (Array.isArray(p.files) ? p.files : [])) {
-      const mime = String(f?.type || "").split(";")[0];
-      if (att.length >= 3 || !label[p.author] || f?.gone || typeof f?.path !== "string" || !f.path.startsWith("spaces/" + p.space_id + "/") || f.path.includes("..")) continue;
-      if (!/^(application\/pdf|text\/plain)$/.test(mime) || Number(f.size) > 4 * 1024 * 1024) continue;
-      const dl = await admin.storage.from("files").download(f.path);
-      if (dl.error || !dl.data) continue;
-      const bytes = new Uint8Array(await dl.data.arrayBuffer());
-      if (bytes.length > 4 * 1024 * 1024) continue;
-      let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-      att.push({ mimeType: mime, data: btoa(bin) });
-      lines.splice(Math.min(lines.length, 12), 0, label[p.author] + " צירף קובץ: " + unname(String(f.name || "קובץ")).slice(0, 120));
-    }
+    const att = await threadFiles(admin, threadId, label, unname, lines);
     // a very long discussion: the opening and the end are kept, the middle gives way
     while (lines.join("\n").length > 70000 && lines.length > 20) lines.splice(12, 1);
     const material = lines.join("\n");
