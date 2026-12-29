@@ -3,8 +3,11 @@
 // the sender's name, only through the database function bridge_post(), which repeats every check.
 // A message is accepted only when: the personal token in the address is valid and active, the From address is exactly the
 // member's own email, and Gmail's Authentication-Results show dkim or spf "pass" for the sender's domain.
-// Everything in the mail is untrusted text: no HTML, no attachments, quoted history and signature cut, size limited,
-// control and direction-override characters removed. It is never handed to the AI.
+// Everything in the mail is untrusted: no HTML is posted (a mail without a plain part is turned into plain text), quoted history and
+// signature cut, size limited, control and direction-override characters removed. The text is never handed to the AI.
+// A mail bigger than MAX_RAW is not read whole: its structure (BODYSTRUCTURE) and only its text part are fetched (29.12.2026).
+// Attachments of a reply (update-302): the same kinds and size as an upload on the site, into the "files" bucket under the member's own
+// folder, and into posts.files by bridge_post. Pictures of the quote, the signature and logos are left out; what is refused is logged.
 // Secrets: GMAIL_USER, GMAIL_APP_PASSWORD (the same as the "mail" function).
 // A new discussion by mail (update-267): mail to <mailbox>+new<token>@ (the member's own address, from the site's settings) opens a discussion
 // in the open forum through topic_post() only, with the same checks (token, exact From, DKIM/SPF, verified address, limits), and sends a
@@ -15,10 +18,13 @@
 // Called by hand: {key, probe:true} only logs in; {key, dry:true} judges the waiting mail and changes nothing.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { ImapFlow } from "npm:imapflow@1.0.164";
+import { Buffer } from "node:buffer";
 
 // <core> pure logic, tested by site/functions/mailbridge/test.mjs (which cuts this part out of the file). No imports in here.
 const TOKEN_RE = /^[0-9a-f]{64}$/;
-const MAX_RAW = 300_000;       // a message bigger than this is refused without being read
+const MAX_RAW = 300_000;       // a message bigger than this is not read whole, only its headers and its text part
+const MAX_PART = 2_000_000;    // the most that is fetched of a text part
+const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;   // as on the site (MAX_FILE in kikar.html, and the bucket's own limit)
 const MAX_TEXT = 4000;         // the longest reply that is posted
 
 type Headers = Map<string, string[]>;
@@ -58,29 +64,171 @@ const param = (v: string, name: string) => {
   return m ? (m[2] ?? m[3]) : "";
 };
 
-// the first text/plain part that is not an attachment; HTML is never used. raw is the message as a binary (latin1) string.
-function plainText(raw: string, depth = 0): { text: string | null; attachments: number } {
-  const cut = raw.search(/\r?\n\r?\n/);
-  const head = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
-  const body = cut < 0 ? "" : raw.slice(cut).replace(/^\r?\n\r?\n/, "");
-  const ct = (head.get("content-type") || ["text/plain"])[0], type = ct.split(";")[0].trim().toLowerCase();
-  const disp = (head.get("content-disposition") || [""])[0].toLowerCase();
-  if (type.startsWith("multipart/") && depth < 4) {
-    const b = param(ct, "boundary");
-    if (!b) return { text: null, attachments: 0 };
-    const parts = body.split("--" + b).slice(1).filter((p) => !p.startsWith("--"));
-    let text: string | null = null, attachments = 0;
-    for (const p of parts) {
-      const r = plainText(p.replace(/^\r?\n/, ""), depth + 1);
-      attachments += r.attachments;
-      if (text === null && r.text !== null) text = r.text;
+// HTML as a mail program writes it, cut where the quoted history or the signature begins
+function htmlNew(html: string): string {
+  const marks = [/<(?:div|blockquote)\b[^>]*\bclass\s*=\s*["'][^"']*\b(?:gmail_quote|gmail_signature|yahoo_quoted|moz-cite-prefix|moz-signature|OutlookMessageHeader)\b/i,
+    /<[a-z]+\b[^>]*\bdata-smartmail\s*=\s*["']gmail_signature/i, /<blockquote\b[^>]*\btype\s*=\s*["']?cite/i,
+    /<[a-z]+\b[^>]*\bid\s*=\s*["']?(?:x_)?(?:divRplyFwdMsg|appendonsend|mail-editor-reference-message-container|Signature|ms-outlook-mobile-signature)\b/i,
+    /<div\b[^>]*\bstyle\s*=\s*["']border:none;border-top:solid #(?:E1E1E1|B5C4DF)/i];
+  let cut = html.length;
+  for (const re of marks) { const m = re.exec(html); if (m && m.index < cut) cut = m.index; }
+  return html.slice(0, cut);
+}
+// HTML to plain text, for a mail that has no plain part. The result is text only: every tag is dropped
+function htmlToText(html: string): string {
+  const named: Record<string, string> = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", rlm: "\u200F", lrm: "\u200E", ndash: "\u2013", mdash: "\u2014", hellip: "\u2026" };
+  const chr = (n: number) => (n > 0 && n < 0x110000 ? String.fromCodePoint(n) : "");
+  return html.replace(/<!--[\s\S]*?(?:-->|$)/g, "").replace(/<(style|script|head|title)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/<(div|p)\b[^<>]*>\s*<br\b[^<>]*>\s*<\/\1>/gi, "<br>")   // an empty line, as Gmail writes it
+    .replace(/<\/?(?:div|p|li|ul|ol|tr|table|h[1-6]|blockquote|pre)\b[^<>]*>/gi, "\u0001")
+    .replace(/<br\b[^<>]*>/gi, "\n").replace(/<[^<>]*>/g, "")
+    .replace(/ *\u0001[\u0001 ]*/g, "\n")
+    .replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,8}));/gi, (all, x, d, n) => (x ? chr(parseInt(x, 16)) : d ? chr(+d) : named[n.toLowerCase()] ?? all))
+    .split("\n").map((l) => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// the first text/plain part that is not an attachment, and when there is none the first text/html part as plain text.
+// raw is the message as a binary (latin1) string. quoted: keep the quoted history of an HTML part (the site's inbox)
+function plainText(raw: string, quoted = false): { text: string | null; attachments: number } {
+  let text: string | null = null, html: string | null = null, attachments = 0;
+  const walk = (part: string, depth: number) => {
+    const cut = part.search(/\r?\n\r?\n/);
+    const head = parseHeaders(cut < 0 ? part : part.slice(0, cut));
+    const body = cut < 0 ? "" : part.slice(cut).replace(/^\r?\n\r?\n/, "");
+    const ct = (head.get("content-type") || ["text/plain"])[0], type = ct.split(";")[0].trim().toLowerCase();
+    const disp = (head.get("content-disposition") || [""])[0].toLowerCase();
+    if (type.startsWith("multipart/") && depth < 6) {
+      const b = param(ct, "boundary");
+      if (b) for (const p of body.split("--" + b).slice(1).filter((x) => !x.startsWith("--"))) walk(p.replace(/^\r?\n/, ""), depth + 1);
+      return;
     }
-    return { text, attachments };
+    if (disp.startsWith("attachment") || (type !== "text/plain" && type !== "text/html")) { attachments++; return; }
+    if (type === "text/plain" ? text !== null : html !== null) return;
+    const t = decodeBytes(decodeTransfer(body, (head.get("content-transfer-encoding") || [""])[0]), param(ct, "charset"));
+    if (type === "text/plain") text = t; else html = t;
+  };
+  walk(raw, 0);
+  if (text === null && html !== null) text = htmlToText(quoted ? html : htmlNew(html));
+  return { text, attachments };
+}
+
+// ---- a mail read by its structure (imapflow's bodyStructure): which part is the text, and which parts are files ----
+type BsNode = { part?: string; type?: string; parameters?: Record<string, string>; id?: string; encoding?: string; size?: number; disposition?: string; dispositionParameters?: Record<string, string>; childNodes?: BsNode[] };
+type FilePart = { part: string; type: string; name: string; disposition: string; cid: string; size: number; encoding: string };
+type MailPlan = { plain: BsNode | null; html: BsNode | null; reaction: BsNode | null; files: FilePart[]; report: boolean };
+function mailPlan(root: BsNode | undefined): MailPlan {
+  const out: MailPlan = { plain: null, html: null, reaction: null, files: [], report: String(root?.type || "").toLowerCase() === "multipart/report" };
+  const walk = (n: BsNode, depth: number) => {
+    const type = String(n.type || "text/plain").toLowerCase();
+    if (type.startsWith("multipart/")) { if (depth < 8) for (const c of n.childNodes || []) walk(c, depth + 1); return; }
+    const node = { ...n, type, part: n.part || "1" };
+    const disposition = String(n.disposition || "").toLowerCase(), name = String(n.dispositionParameters?.filename || n.parameters?.name || "");
+    if (disposition !== "attachment") {
+      if (type === "text/vnd.google.email-reaction+json") { out.reaction ||= node; return; }
+      if (type === "text/plain" && !out.plain) { out.plain = node; return; }
+      if (type === "text/html" && !out.html) { out.html = node; return; }
+      if (type.startsWith("text/") && !name) return;
+    }
+    out.files.push({ part: node.part, type, name, disposition, cid: String(n.id || "").replace(/^<|>$/g, ""), size: Number(n.size) || 0, encoding: String(n.encoding || "") });
+  };
+  if (root) walk(root, 0);
+  return out;
+}
+// the message as if it held only its text part: the mail's own headers (in their order, so Gmail's Authentication-Results stays on top), the part's type and encoding
+function onlyPart(head: string, node: BsNode | null, body: string, report: boolean): string {
+  const lines: string[] = [];
+  let skip = false;
+  for (const l of head.replace(/\r\n/g, "\n").split("\n")) {
+    if (!/^[ \t]/.test(l)) skip = !report && /^content-(type|transfer-encoding|disposition)\s*:/i.test(l);
+    if (l && !skip) lines.push(l);
   }
-  if (disp.startsWith("attachment") || (type !== "text/plain" && type !== "text/html")) return { text: null, attachments: 1 };
-  if (type !== "text/plain") return { text: null, attachments: 0 };
-  const bytes = decodeTransfer(body, (head.get("content-transfer-encoding") || [""])[0]);
-  return { text: decodeBytes(bytes, param(ct, "charset")), attachments: 0 };
+  if (!report && node) {
+    const cs = String(node.parameters?.charset || "").replace(/[^A-Za-z0-9._:-]/g, "");
+    lines.push("Content-Type: " + node.type + (cs ? "; charset=" + cs : ""), "Content-Transfer-Encoding: " + String(node.encoding || "7bit").replace(/[^a-z0-9-]/gi, ""));
+  } else if (!report) lines.push("Content-Type: application/octet-stream", "Content-Disposition: attachment");
+  return lines.join("\r\n") + "\r\n\r\n" + (report ? "" : body);
+}
+
+// the site's own kinds of attachment (attType in kikar.html, the bucket and post_files_ok); a mail program often says only "octet-stream"
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document", HTMLF = "application/vnd.ladaat.html";
+const EXT_TYPE: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", pdf: "application/pdf", mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", wav: "audio/wav" };
+const TYPE_EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", [DOCX]: "docx", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/wav": "wav", "audio/webm": "webm" };
+function fileKind(name: string, type: string): { type: string; why?: undefined } | { type?: undefined; why: string } {
+  const ext = (/\.([a-z0-9]{1,8})$/i.exec(name) || [])[1]?.toLowerCase() || "";
+  let t = type.toLowerCase();
+  if (/^(docm|dotm|doc|dot)$/.test(ext)) return { why: "Word ישן או עם מאקרו" };
+  if (ext === "html" || ext === "htm" || t === "text/html") return { type: HTMLF };
+  if (ext === "docx" && (t === DOCX || t === "application/octet-stream" || !t)) return { type: DOCX };
+  if (t === "application/octet-stream" || !t) t = EXT_TYPE[ext] || t;
+  if (t === "image/jpg" || t === "image/pjpeg") t = "image/jpeg";
+  if (t === "application/x-pdf") t = "application/pdf";
+  if (t.startsWith("image/")) return /^image\/(jpeg|png|gif|webp|bmp|avif)$/.test(t) ? { type: t } : { why: "סוג תמונה שהאתר לא מציג" };
+  if (/^audio\/[a-z0-9.+-]+$/.test(t) || t === "application/pdf" || t === DOCX) return { type: t };
+  if (t.startsWith("video/")) return { why: "סרטון אפשר לצרף רק בצ'אט עוזר AI" };
+  return { why: "סוג קובץ שהאתר לא מתיר" };
+}
+const fileName = (name: string, type: string, i: number) =>
+  name.replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\/\\]/g, "").trim().slice(-200) || "קובץ-" + (i + 1) + "." + (TYPE_EXT[type] || "bin");
+// which parts go into the message. A part with a Content-ID that the HTML shows goes only when the NEW text shows it (not the quote or the
+// signature); one that no HTML shows goes only when it is a real attachment. A small picture inside the text is a logo.
+function pickFiles(files: FilePart[], html: string): { take: (FilePart & { kind: string })[]; dropped: { name: string; why: string }[]; inline: number } {
+  const cids = (h: string) => new Set([...h.matchAll(/cid:([^"'\s>)\]]{1,300})/gi)].map((m) => { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }));
+  const all = cids(html), fresh = cids(htmlNew(html));
+  const take: (FilePart & { kind: string })[] = [], dropped: { name: string; why: string }[] = [];
+  let inline = 0;
+  files.forEach((f, i) => {
+    const shown = !!f.cid && all.has(f.cid);
+    if (shown ? !fresh.has(f.cid) : !!f.cid && f.disposition !== "attachment") { inline++; return; }
+    if (shown && f.disposition !== "attachment" && f.type.startsWith("image/") && f.size < 15_000) { inline++; return; }
+    const k = fileKind(f.name, f.type), name = fileName(f.name, k.type || f.type, i);
+    const bytes = f.encoding === "base64" ? Math.floor(f.size * 0.73) : f.encoding === "quoted-printable" ? Math.floor(f.size / 3) : f.size;   // at least this many
+    if (k.why !== undefined) dropped.push({ name, why: k.why });
+    else if (bytes > MAX_FILE) dropped.push({ name, why: "גדול מ-20MB" });
+    else if (take.length >= MAX_FILES) dropped.push({ name, why: "יותר מ-" + MAX_FILES + " קבצים" });
+    else take.push({ ...f, name, kind: k.type });
+  });
+  return { take, dropped, inline };
+}
+// a JPEG without its EXIF, XMP and IPTC blocks (the place a phone photo was taken among them), as the site's own upload drops them; only the
+// picture's orientation is kept. Anything that is not a readable JPEG comes back as it is.
+function cleanJpeg(b: Uint8Array): { bytes: Uint8Array; turned: boolean } {
+  if (b[0] !== 0xFF || b[1] !== 0xD8) return { bytes: b, turned: false };
+  const keep: Uint8Array[] = [];
+  let i = 2, orient = 1;
+  while (i + 4 <= b.length && b[i] === 0xFF && b[i + 1] !== 0xDA) {
+    const m = b[i + 1], len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return { bytes: b.slice(0, 2), turned: false };
+    if (m === 0xE1 && String.fromCharCode(...b.slice(i + 4, i + 8)) === "Exif") {
+      const t = i + 10, le = b[t] === 0x49;
+      const u16 = (o: number) => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+      const u32 = (o: number) => (le ? u16(o) + u16(o + 2) * 65536 : u16(o) * 65536 + u16(o + 2));
+      const ifd = t + u32(t + 4);
+      if (ifd + 2 <= i + 2 + len) for (let n = u16(ifd), e = ifd + 2; n > 0 && e + 12 <= i + 2 + len; n--, e += 12) if (u16(e) === 0x0112) orient = u16(e + 8);
+    }
+    if (m !== 0xE1 && m !== 0xED && m !== 0xFE) keep.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  const o = orient >= 2 && orient <= 8 ? orient : 1;
+  if (o !== 1) keep.unshift(new Uint8Array([0xFF, 0xE1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, o, 0, 0, 0, 0, 0, 0]));
+  const parts = [b.subarray(0, 2), ...keep, b.subarray(i)];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0; for (const p of parts) { out.set(p, at); at += p.length; }
+  return { bytes: out, turned: o >= 5 };
+}
+// a picture's size, kept with the file so the page holds its place (picBox), as the site's upload does
+function imageSize(b: Uint8Array, type: string, turned = false): { w: number; h: number } | null {
+  let w = 0, h = 0;
+  const be = (o: number) => (b[o] << 8) | b[o + 1];
+  if (type === "image/png" && b.length > 24) { w = be(16) * 65536 + be(18); h = be(20) * 65536 + be(22); }
+  else if (type === "image/gif" && b.length > 10) { w = b[6] | (b[7] << 8); h = b[8] | (b[9] << 8); }
+  else if (type === "image/jpeg") {
+    for (let i = 2; i + 9 < b.length && b[i] === 0xFF; i += 2 + be(i + 2)) {
+      const m = b[i + 1];
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) { h = be(i + 5); w = be(i + 7); break; }
+    }
+  }
+  return w && h ? (turned ? { w: h, h: w } : { w, h }) : null;
 }
 
 // the single sender address of a From header, or null when it is not exactly one plain address
@@ -149,7 +297,8 @@ function authFailure(h: Headers, fromAddr: string): string | null {
 
 // plain text, quoted history and signature cut, dangerous characters removed, size limited
 function cleanBody(t: string): string {
-  t = t.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+  t = t.replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u200B-\u200D\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/\[(image|cid):[^\]\n]{0,200}\]/g, "");
   const lines = t.split("\n"), out: string[] = [];
   const isWrote = (i: number) => {
     const l = lines[i].trim(), two = (l + " " + (lines[i + 1] || "").trim()).trim();   // the line may wrap onto the next
@@ -176,7 +325,7 @@ function cleanBody(t: string): string {
 type Verdict = { skip: string; token: string | null; from: string | null } | { skip?: undefined; token: string; from: string; text: string; emoji: string | null };
 // tokenOverride (update-283): a reply to a bridge mail that came to the site's own address (the bridge mails have no Reply-To): the database found the
 // member's token by the mail's In-Reply-To / References (bridge_reply_token). The sender checks below are the same; a plus address in the mail wins over it.
-function judge(raw: string, gmailUser: string, tokenOverride?: string): Verdict {
+function judge(raw: string, gmailUser: string, tokenOverride?: string, hasFiles = false): Verdict {
   const cut = raw.search(/\r?\n\r?\n/);
   const h = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
   let tk = findToken(h, gmailUser);
@@ -188,10 +337,10 @@ function judge(raw: string, gmailUser: string, tokenOverride?: string): Verdict 
   if (!from) return no("כתובת השולח לא תקינה");
   const bad = authFailure(h, from); if (bad) return no(bad);
   const p = plainText(raw);
-  if (p.text === null) return no("אין טקסט פשוט במייל");
-  const text = cleanBody(p.text);
-  if (!text) return no("הודעה ריקה");
-  return { token: tk.token, from, text, emoji: emojiOnly(text) };
+  if (p.text === null && !hasFiles) return no("אין טקסט פשוט במייל");
+  const text = cleanBody(p.text || "");
+  if (!text && !hasFiles) return no("הודעה ריקה");
+  return { token: tk.token, from, text, emoji: hasFiles ? null : emojiOnly(text) };
 }
 
 // the site's nine marks, as the site writes them (reactions.emoji; the same list as bridge_react_in)
@@ -267,9 +416,10 @@ function judgeTopic(raw: string, gmailUser: string): TopicVerdict {
 // "תיבת הדואר של האתר" (update-260): any other incoming mail, kept for the management only. Plain text alone (no HTML, no attachments),
 // control and direction characters removed, cut at 4000 letters; quoted history stays (it may be what the mail is about). Never to the AI.
 const INBOX_TEXT = 4000;
-function inboxText(raw: string): { body: string; note: string | null } {
-  if (!raw) return { body: "", note: "המייל גדול מדי, ולא נקרא" };
-  const p = plainText(raw);
+function inboxText(raw: string, files?: number): { body: string; note: string | null } {
+  if (!raw) return { body: "", note: "המייל לא נקרא" };
+  const p = plainText(raw, true);
+  if (files !== undefined) p.attachments = files;
   const cut = raw.search(/\r?\n\r?\n/);
   const auto = automatic(parseHeaders(cut < 0 ? raw : raw.slice(0, cut)), "\u0000");
   const notes = [auto, p.attachments ? "צרופות: " + p.attachments + " (לא נשמרו)" : null, p.text === null ? "אין טקסט פשוט במייל" : null].filter(Boolean);
@@ -360,6 +510,7 @@ function judgeReaction(raw: string, gmailUser: string): ReactVerdict {
 // </core>
 
 const GMAIL_USER = Deno.env.get("GMAIL_USER") || "", GMAIL_PASS = (Deno.env.get("GMAIL_APP_PASSWORD") || "").replace(/\s+/g, "");
+const latin1String = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString("latin1");
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 Deno.serve(async (req) => {
@@ -481,6 +632,60 @@ Deno.serve(async (req) => {
       return Response.json({ error: String(e) }, { status: 500 });
     } finally { try { await imap.logout(); } catch { /* closed */ } }
   }
+  // a part of the open mailbox's message, as it is in the mail (BODY.PEEK: nothing becomes read)
+  async function fetchPart(uid: number, part: string, max?: number): Promise<Uint8Array> {
+    const m = await imap.fetchOne(String(uid), { bodyParts: [max ? { key: part, start: 0, maxLength: max } : part] }, { uid: true });
+    const v = m && m.bodyParts ? [...(m.bodyParts as Map<string, Uint8Array>).values()][0] : null;
+    if (!v) throw new Error("part " + part + " was not returned");
+    return v;
+  }
+  // one message: whole when it is small; else its headers and only its text part. plan says which parts are files, html is for their Content-IDs
+  async function readMail(uid: number, size: number): Promise<{ raw: string; plan: MailPlan; html: string; big: boolean }> {
+    const big = size > MAX_RAW;
+    const m = await imap.fetchOne(String(uid), { uid: true, bodyStructure: true, ...(big ? { headers: true } : { source: true }) }, { uid: true });
+    if (!m) return { raw: "", plan: mailPlan(undefined), html: "", big };
+    const plan = mailPlan(m.bodyStructure as BsNode);
+    let raw = "", html = "";
+    const htmlOf = async () => {
+      const n = plan.html!;
+      return decodeBytes(decodeTransfer(latin1String(await fetchPart(uid, n.part!, MAX_PART)), n.encoding || ""), n.parameters?.charset || "");
+    };
+    if (big) {
+      const node = plan.reaction || plan.plain || plan.html;
+      raw = onlyPart(latin1String(m.headers as Uint8Array), node, node && !plan.report ? latin1String(await fetchPart(uid, node.part!, MAX_PART)) : "", plan.report);
+    } else if (m.source) raw = latin1String(m.source as Uint8Array);   // bytes as they are (not windows-1252)
+    if (plan.html && plan.files.some((f) => f.cid)) html = await htmlOf();
+    return { raw, plan, html, big };
+  }
+  // the reply's files go to the "files" bucket, in the member's own folder of the place, as uploadFile in site/db.js does
+  type Stored = { name: string; type: string; size: number; path: string; w?: number; h?: number };
+  async function storeFiles(uid: number, take: (FilePart & { kind: string })[], space: string, member: string, dropped: { name: string; why: string }[]): Promise<Stored[] | null> {
+    const done: Stored[] = [];
+    for (const f of take) {
+      let bytes: Uint8Array = await fetchPart(uid, f.part);
+      if (f.encoding === "base64") bytes = Buffer.from(latin1String(bytes), "base64");
+      else if (f.encoding === "quoted-printable") bytes = decodeTransfer(latin1String(bytes), "quoted-printable");
+      let turned = false;
+      if (f.kind === "image/jpeg") ({ bytes, turned } = cleanJpeg(bytes));
+      if (!bytes.length || bytes.length > MAX_FILE) { dropped.push({ name: f.name, why: bytes.length ? "גדול מ-20MB" : "קובץ ריק" }); continue; }
+      const path = "spaces/" + space + "/" + member + "/" + crypto.randomUUID() + "." + (TYPE_EXT[f.kind] || "bin");
+      const u = await sb.storage.from("files").upload(path, bytes, { contentType: f.kind, upsert: false, cacheControl: "3600" });
+      if (u.error) {
+        if (/mime|not supported|too large|maximum/i.test(u.error.message)) { dropped.push({ name: f.name, why: "האחסון סירב" }); continue; }
+        console.error("upload", u.error.message);
+        await removeFiles(done);
+        return null;   // a passing failure: the next run tries the whole mail again
+      }
+      done.push({ name: f.name, type: f.kind, size: bytes.length, path, ...(f.kind.startsWith("image/") ? imageSize(bytes, f.kind, turned) || {} : {}) });
+    }
+    return done;
+  }
+  async function removeFiles(list: Stored[]) {
+    if (!list.length) return;
+    const r = await sb.storage.from("files").remove(list.map((f) => f.path));
+    if (r.error) console.error("remove", r.error.message);
+  }
+  type Mail = Awaited<ReturnType<typeof readMail>>;
   const report: unknown[] = [];
   // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
   const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as Record<string, unknown>[], events: [] as unknown[] };
@@ -508,8 +713,9 @@ Deno.serve(async (req) => {
   }
   // a reply by mail (a personal address, or since update-283 an answer to a bridge mail): judged, then posted by bridge_post only, which repeats every check.
   // {retry: true} = nothing was decided (a database error): not marked, the next run tries again
-  async function handleReply(raw: string, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean }> {
-    const v = judge(raw, GMAIL_USER, tok);
+  async function handleReply(mail: Mail, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean }> {
+    const raw = mail.raw, sel = pickFiles(mail.plan.files, mail.html);
+    const v = judge(raw, GMAIL_USER, tok, sel.take.length > 0);
     if (v.skip !== undefined) {
       // quiet about mail that was not meant for the bridge at all; the rest is written for the management
       if (!dry && v.token) await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
@@ -522,10 +728,37 @@ Deno.serve(async (req) => {
       if (x.retry) { report.push({ uid, error: x.reason }); return { ok: false, retry: true }; }
       if (!x.plain) { report.push({ uid, from: v.from, mark: "reply", ...x }); return x; }
     }
-    const r = await sb.rpc("bridge_post", { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text, dry });
-    if (r.error) { report.push({ uid, error: r.error.message }); return { ok: false, retry: true }; }
-    const outcome = r.data as { ok: boolean; reason?: string; ai?: boolean; post?: string };
-    report.push({ uid, from: v.from, ...outcome, ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
+    const args = { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text };
+    // files: bridge_post is first asked dry (every check, and the place), so nothing is uploaded for a mail that will be refused
+    let files: Stored[] = [];
+    if (sel.take.length) {
+      const d = await sb.rpc("bridge_post", { ...args, dry: true, files: [{}] });
+      // before update-302 the function has no "files": the text is posted alone, as before, and the files are logged
+      if (d.error && /Could not find the function|does not exist/i.test(d.error.message)) sel.take.splice(0).forEach((f) => sel.dropped.push({ name: f.name, why: "האתר עוד לא מקבל קבצים במייל" }));
+      else if (d.error) { report.push({ uid, error: d.error.message }); return { ok: false, retry: true }; }
+      else {
+        const p = d.data as { ok: boolean; member?: string; space?: string };
+        if (p.ok && !dry) {
+          const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped);
+          if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true }; }
+          files = stored;
+        }
+      }
+    }
+    const r = await sb.rpc("bridge_post", { ...args, dry, ...(dry && sel.take.length ? { files: [{}] } : files.length ? { files } : {}) });
+    if (r.error) { await removeFiles(files); report.push({ uid, error: r.error.message }); return { ok: false, retry: true }; }
+    const outcome = r.data as { ok: boolean; reason?: string; ai?: boolean; post?: string; member?: string; space?: string };
+    if (!outcome.ok) await removeFiles(files);
+    // what did not get into the message, for the management ("bridge_events")
+    else if (!dry) {
+      const notes = sel.dropped.slice(0, 10).map((x) => "קובץ לא צורף (" + x.why + "): " + x.name);
+      if (sel.inline) notes.push("לא צורפו " + sel.inline + " תמונות של ציטוט, חתימה או לוגו");
+      if (notes.length) {
+        const w = await sb.from("bridge_events").insert(notes.map((n) => ({ kind: "refused", member_id: outcome.member, space_id: outcome.space, reason: n.slice(0, 80), who: v.from.slice(0, 120) })));
+        if (w.error) console.error("bridge_events", w.error.message);
+      }
+    }
+    report.push({ uid, from: v.from, ...outcome, ...(sel.take.length || sel.dropped.length || sel.inline ? { files: dry ? sel.take.map((f) => f.name) : files.map((f) => f.name), dropped: sel.dropped, inline: sel.inline } : {}), ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
     // the AI representative was tagged in the mail (update-159): site/functions/ai answers, server to server, with the service key
     if (!dry && outcome.ok && outcome.ai && outcome.post) {
       const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -570,11 +803,7 @@ Deno.serve(async (req) => {
           const rows: Record<string, unknown>[] = [];
           for (const o of others.filter((x) => !x.id || !have.has(x.id)).slice(-30)) {
             const meta = await imap.fetchOne(String(o.uid), { uid: true, size: true }, { uid: true });
-            let raw = "";
-            if (meta && (meta.size || 0) <= MAX_RAW) {
-              const one = await imap.fetchOne(String(o.uid), { source: true }, { uid: true });
-              raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
-            }
+            const mail = await readMail(o.uid, meta ? meta.size || 0 : 0), raw = mail.raw;
             // a Gmail reaction on a bridge mail comes to the site's own address (not to a personal one): handled here, and kept out of the inbox (update-282)
             if (raw && bridged && reactionPart(raw).found) {
               const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
@@ -589,11 +818,11 @@ Deno.serve(async (req) => {
               const tr = refs.length ? await sb.rpc("bridge_reply_token", { key, refs }) : null;
               if (tr && !tr.error && typeof tr.data === "string" && tr.data) {
                 const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
-                const x = await handleReply(raw, mid, o.uid, tr.data);
+                const x = await handleReply(mail, mid, o.uid, tr.data);
                 if (!x.retry) { if (x.ok === false && !report.some((y) => (y as { uid: number }).uid === o.uid)) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
               }
             }
-            const it = inboxText(raw), f = (o.env.from || [])[0] || {};
+            const it = inboxText(raw, mail.big ? mail.plan.files.length : undefined), f = (o.env.from || [])[0] || {};
             const clip = (s: unknown, n: number) => String(s || "").replace(/[\u0000-\u001F\u007F‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
             rows.push({ msg: o.id || "none:" + await sha(o.uid + raw.slice(0, 2000)), from_addr: clip(f.address, 320), from_name: clip(f.name, 200), subject: clip(o.env.subject, 300),
               body: it.body, note: it.note, sent_at: o.env.date ? new Date(o.env.date).toISOString() : null });
@@ -611,17 +840,14 @@ Deno.serve(async (req) => {
       const metas: { uid: number; size: number }[] = [];
       for await (const m of imap.fetch(uids, { uid: true, size: true }, { uid: true })) metas.push({ uid: m.uid, size: m.size || 0 });
       for (const m of metas) {
-        let raw = "", msgId = "";
-        if (m.size <= MAX_RAW) {
-          const one = await imap.fetchOne(String(m.uid), { source: true }, { uid: true });
-          raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";   // bytes as they are (not windows-1252)
-        }
+        let msgId = "";
+        const mail = await readMail(m.uid, m.size), raw = mail.raw;
         const cut = raw.search(/\r?\n\r?\n/);
         const hh = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
         msgId = ((hh.get("message-id") || [""])[0] || "").slice(0, 200) || "none:" + await sha(m.uid + raw.slice(0, 2000));
         let outcome: { ok: boolean; reason?: string };
         if (!raw) {
-          outcome = { ok: false, reason: "המייל גדול מדי" };
+          outcome = { ok: false, reason: "המייל לא נקרא" };
           if (!dry) await sb.rpc("bridge_log", { key, tok: null, msg: msgId || "big:" + m.uid, reason: outcome.reason, who: "" });
         } else if (reactionPart(raw).found) {
           // an emoji reaction (update-282), never a text reply
@@ -630,7 +856,7 @@ Deno.serve(async (req) => {
           outcome = o;
           report.push({ uid: m.uid, reaction: true, ...o });
         } else {
-          const o = await handleReply(raw, msgId, m.uid);
+          const o = await handleReply(mail, msgId, m.uid);
           if (o.retry) continue;   // not marked: the next run tries again
           outcome = o;
         }
@@ -649,17 +875,13 @@ Deno.serve(async (req) => {
         const call = (fn: string, payload: unknown) => fetch(base + "/functions/v1/" + fn, { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
           body: JSON.stringify(payload), signal: AbortSignal.timeout(90000) }).then((x) => x.text()).catch((e) => { console.error(fn, String(e)); return ""; });
         for (const m of tmetas) {
-          let raw = "";
-          if (m.size <= MAX_RAW) {
-            const one = await imap.fetchOne(String(m.uid), { source: true }, { uid: true });
-            raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
-          }
+          const mail = await readMail(m.uid, m.size), raw = mail.raw;   // files of a new discussion are not attached
           const cut = raw.search(/\r?\n\r?\n/);
           const hh = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
           const msgId = ((hh.get("message-id") || [""])[0] || "").slice(0, 200) || "none:" + await sha(m.uid + raw.slice(0, 2000));
           if (!raw) {
-            if (!dry) await sb.rpc("topic_log", { key, tok: null, msg: msgId, reason: "המייל גדול מדי", who: "" });
-            report.push({ topic: m.uid, ok: false, reason: "המייל גדול מדי" });
+            if (!dry) await sb.rpc("topic_log", { key, tok: null, msg: msgId, reason: "המייל לא נקרא", who: "" });
+            report.push({ topic: m.uid, ok: false, reason: "המייל לא נקרא" });
           } else {
             const v = judgeTopic(raw, GMAIL_USER);
             if (v.skip !== undefined) {
@@ -671,6 +893,8 @@ Deno.serve(async (req) => {
               if (r.error) { report.push({ topic: m.uid, error: r.error.message }); continue; }   // not marked: the next run tries again
               const out = r.data as { ok: boolean; reason?: string; thread?: string; post?: string; ai?: boolean };
               report.push({ topic: m.uid, from: v.from, ...out, ...(dry ? { title: v.title, preview: v.text.slice(0, 200) } : {}) });
+              const extra = pickFiles(mail.plan.files, mail.html).take;
+              if (!dry && out.ok && extra.length) await sb.from("bridge_events").insert({ kind: "refused", reason: ("בדיון חדש במייל לא מצרפים קבצים: " + extra.map((f) => f.name).join(", ")).slice(0, 80), who: v.from.slice(0, 120) });
               if (!dry && out.ok && out.post && out.thread) {
                 // the check is the site's own: ״עוזר AI: קוד אתי״ (guard_source, update-96/99) reads every post in the open forum, this one too, and
                 // brings what it marks to ועדת רוח האתר. (aiCheckPost's old "flag" question is off on the site since 12.11.) A tag of the representative:
