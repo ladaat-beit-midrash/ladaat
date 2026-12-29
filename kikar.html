@@ -4274,6 +4274,16 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 #main[data-air] .disc-head, #main[data-air=thread] h3 { font-size: .95rem !important; font-weight: 500 !important; letter-spacing: .01em; }
 #main[data-air] article.article { background: transparent !important; }
 #main[data-air] article.article:not(:has(> .mn-col.on)) { padding-left: 28% !important; }
+/* The room for margin notes is kept from the start, so a note that opens or arrives never breaks the words of a message again (Yossi
+   29.12.2026: "כל איזה שינוי וכתיבת הערת צד שוברת את כל הפוסט, מרעידה אותו"). A message keeps its own width and the note stands outside it, in the free
+   side of the page, as a comment does in a word processor; on a narrow screen the message leaves that room from the start. An article
+   keeps one left padding, with notes and without. The phone (below 761 px) keeps its own layout: the notes under the message */
+@media (min-width: 761px) {
+  #main[data-air] .posts .post { max-width: min(640px, calc(100% - var(--mn-w) - 24px)) !important; }
+  #main[data-air] .posts .post:has(> .mn-col.on) { padding-left: 0 !important; }
+  #main[data-air] .posts .post > .mn-col { left: auto; right: calc(100% + 18px); }
+  #main[data-air] article.article, #main[data-air] article.article:has(> .mn-col.on) { padding-left: max(28%, calc(var(--mn-w) + 42px)) !important; }
+}
 #main[data-air] article.article .body { line-height: 2 !important; font-size: 1.04rem; }
 #main[data-air] article.article .abstract { margin-bottom: 28px !important; }
 #main[data-air=home] .about-card, #main[data-air=home] .panel, #main[data-air=home] .qshare { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
@@ -15061,7 +15071,7 @@ function renderThreadBody(s, t) {
     var arr = cur.reactions[e] = (cur.reactions[e] || []).slice(), i = arr.indexOf(state.me);
     if (i === -1) arr.push(state.me); else arr.splice(i, 1);
     if (!arr.length) delete cur.reactions[e];
-    save(); renderMain();
+    save(); mnSync();
   }
   // a mark on a reply (update-261, Yossi 10.12.2026: "אפשר ללייק רק לפוסט הראשון", "למה אי אפשר לעשות אימוג'י?"): the same as on a note
   function mnToggleR(n, rid, e) {
@@ -15071,7 +15081,7 @@ function renderThreadBody(s, t) {
     var arr = r.reactions[e] = (r.reactions[e] || []).slice(), i = arr.indexOf(state.me);
     if (i === -1) arr.push(state.me); else arr.splice(i, 1);
     if (!arr.length) delete r.reactions[e];
-    save(); renderMain();
+    save(); mnSync();
   }
   function mnReplyMarksOn() { return !LIVE || !!state.v261; }
   function mnMarks(n, toggle) {
@@ -15102,24 +15112,69 @@ function renderThreadBody(s, t) {
     notes.forEach(function (n) { var g = byQ[n.quote]; if (!g) { g = byQ[n.quote] = { quote: n.quote, notes: [] }; groups.push(g); } g.notes.push(n); });
     var col = h("aside", { class: "mn-col on", "aria-label": "הערות בשוליים" },
       groups.map(function (g) {
-        return h("div", { class: "mn-group", "data-q": g.quote }, g.notes.map(function (n) {
+        return mnKey(h("div", { class: "mn-group", "data-q": g.quote }, g.notes.map(function (n) {
           var del = n.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת ההערה", onclick: function (e) {
             var b = e.currentTarget;
             if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק?"; setTimeout(function () { b.classList.remove("sure"); b.textContent = "מחיקה"; }, 3000); return; }
-            state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); renderMain(); toast("ההערה נמחקה");
+            state.margins = (state.margins || []).filter(function (x) { return x.id !== n.id; }); save(); mnSync(); toast("ההערה נמחקה");
           } }, "מחיקה") : null;
           var editing = ui.mnEdit === n.id;
-          return h("div", { class: "mn-note" },
+          return mnKey(h("div", { class: "mn-note" },
             h("div", { class: "mn-who" }, avatar(n.by), nameBtn(n.by), h("time", { text: "· " + ago(n.ts), title: fullWhen(n.ts) }),
               n.edited ? h("span", { class: "mn-edited", title: "נערך " + fullWhen(n.edited), text: "· נערך" }) : null, del),
             // the marks come after the words (Yossi 24.11.2026: "השורה של לייקים נמצאת למעלה, צריך להוריד לאחרי ההודעה"): the pills under the
             // note's words in the row of "השב", and the small quick row at that row's far side, when the pointer is over the note
-            editing ? mnEditBox(n) : mnText(n.text), editing ? null : mnActs(n, mnMarks(n)), mnReplies(n));
-        }));
+            editing ? mnEditBox(n) : mnText(n.text), editing ? null : mnActs(n, mnMarks(n)), mnReplies(n)), n.id,
+            // what the note shows: while this stays the same, its element on the page stays too (mnSync)
+            JSON.stringify([n, editing, ui.mnReply === n.id, ui.mnEditR, !!(ui.mnAll || {})[n.id]]));
+        })), g.quote, "");
       }),
-      draft ? mnComposer(p, draft) : null);
+      draft ? mnKey(mnComposer(p, draft), "\u0000draft", draft.quote) : null);
     setTimeout(mnLayout, 0); setTimeout(mnLayout, 450);
     return col;
+  }
+  // ----- drawing only what changed (Yossi 29.12.2026: every side note shook the whole post) -----
+  // A change in a margin (one's own, or one that arrived) redraws the margin alone: the messages stay as they are on the page, and in the
+  // margin only the note that changed is made anew, so the box being written in keeps its words and its cursor
+  function mnKey(el, key, sig) { el.__mnKey = key; el.__mnSig = sig; return el; }
+  // the wanted elements under parent, moving only what is out of place (moving a box being written in takes the cursor out of it)
+  function mnPut(parent, wanted) {
+    [].slice.call(parent.children).forEach(function (el) { if (wanted.indexOf(el) === -1) el.remove(); });
+    wanted.forEach(function (el, i) { if (parent.children[i] !== el) parent.insertBefore(el, parent.children[i] || null); });
+  }
+  function mnMerge(col, fresh) {
+    var old = {}; [].forEach.call(col.children, function (g) { old[g.__mnKey] = g; });
+    var wanted = [].map.call(fresh.children, function (g) {
+      var o = old[g.__mnKey];
+      if (!o) return g;
+      if (g.__mnKey === "\u0000draft") return o.__mnSig === g.__mnSig ? o : g;
+      var had = {}; [].forEach.call(o.children, function (x) { had[x.__mnKey] = x; });
+      mnPut(o, [].map.call(g.children, function (x) { var y = had[x.__mnKey]; return y && y.__mnSig === x.__mnSig ? y : x; }));
+      return o;
+    });
+    // the order on the page is mnLayout's (beside the sentences): a group that stays is not moved, a new one goes last
+    [].slice.call(col.children).forEach(function (el) { if (wanted.indexOf(el) === -1) el.remove(); });
+    wanted.forEach(function (el) { if (el.parentNode !== col) col.appendChild(el); });
+  }
+  function mnSync() {
+    var t = ui.thread && thread(ui.thread), sc = document.getElementById("scroller");
+    var hosts = t && sc ? [].slice.call(document.querySelectorAll("#main .article[data-post], #main .posts .post[data-post]")) : [];
+    if (!hosts.length) { renderMain(); return; }   // not on an open discussion
+    // the message at the top of the screen stays where it is, whatever grew above it
+    var top = sc.getBoundingClientRect().top, a = hosts.find(function (x) { return x.getBoundingClientRect().bottom > top + 1; }), at = a && a.getBoundingClientRect().top;
+    var was = mentionPlace; mentionPlace = space(t.spaceId);
+    try {
+      hosts.forEach(function (host) {
+        var id = host.getAttribute("data-post"), p = t.posts.find(function (q) { return q.id === id; }), col = host.querySelector(":scope > .mn-col");
+        var fresh = p ? marginEl(t, p) : null;
+        if (fresh && col) mnMerge(col, fresh);
+        else if (fresh) host.appendChild(fresh);
+        else if (col) { col.remove(); host.querySelectorAll(":scope > .mn-line").forEach(function (x) { x.remove(); }); host.style.minHeight = ""; }
+      });
+    } finally { mentionPlace = was; }
+    if (!document.querySelector(".mn-col.on") && window.CSS && CSS.highlights) CSS.highlights.delete("mn-hl");
+    mnLayout();   // at once, so no frame shows the notes before they stand beside their words
+    if (a) { var d = a.getBoundingClientRect().top - at; if (Math.abs(d) >= 1) sc.scrollTo({ top: sc.scrollTop + d, behavior: "instant" }); }
   }
   // ----- editing a margin note, and replies on it (Moshe 23.11.2026, from Yossi; update-231) -----
   // Under each note a quiet row: "השב" for whoever sees it, "עריכה" for its writer (words only, no frame, no arrow). The replies stand open
@@ -15139,13 +15194,13 @@ function renderThreadBody(s, t) {
       if (cur === auto[n.id]) cur = "";   // a tag put in a moment ago, nothing written after it: the new one takes its place
       if (cur.indexOf(tag.trim()) === -1) { ui.mnReplyText[n.id] = cur ? cur.replace(/\s*$/, " ") + tag : tag; if (!cur) auto[n.id] = tag; }
     }
-    renderMain();
+    mnSync();
   }
   function mnActs(n, marks) {
     return h("div", { class: "mn-acts" },
       // "השב" is the same sign as in the chat, the word on the pointer (Moshe 24.11.2026)
       h("button", { type: "button", class: "mn-reply-ic", title: "השב", "aria-label": "השב", onclick: function (e) { e.stopPropagation(); mnReplyTo(n, ui.mnReply === n.id ? null : n.by); } }, replyDownIc()),
-      n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; renderMain(); } }, "עריכה") : null,
+      n.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEdit = n.id; ui.mnReply = null; mnSync(); } }, "עריכה") : null,
       marks || null);
   }
   // Enter sends, Shift+Enter is a new line, Escape closes; not while a word is still being composed or the tag list chooses a member
@@ -15160,11 +15215,11 @@ function renderThreadBody(s, t) {
   function mnEditBox(n) {
     var ta = h("textarea", { class: "mn-ta", rows: 3, maxlength: String(MN_MAX), "aria-label": "עריכת ההערה" }); ta.value = n.text;
     var tags = mentionFor(ta, mentionPlace);
-    function close() { ui.mnEdit = null; renderMain(); }
+    function close() { ui.mnEdit = null; mnSync(); }
     function send() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       var cur = mnNow(n); if (v !== cur.text) { cur.text = v.slice(0, MN_MAX); cur.edited = Date.now(); save(); }
-      ui.mnEdit = null; renderMain();
+      ui.mnEdit = null; mnSync();
     }
     mnKeys(ta, send, close);
     return h("div", { class: "mn-edit" }, h("div", { class: "ta-wrap" }, tags, ta),
@@ -15176,12 +15231,12 @@ function renderThreadBody(s, t) {
   function mnReplyEdit(n, r) {
     var ta = h("textarea", { class: "mn-ta", rows: 2, maxlength: String(MN_REPLY_MAX), "aria-label": "עריכת התגובה" }); ta.value = r.text;
     var tags = mentionFor(ta, mentionPlace);
-    function close() { ui.mnEditR = null; renderMain(); }
+    function close() { ui.mnEditR = null; mnSync(); }
     function send() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       var cur = mnNow(n), rr = (cur.replies || []).find(function (x) { return x.id === r.id; });
       if (rr && v !== rr.text) { rr.text = v.slice(0, MN_REPLY_MAX); rr.edited = Date.now(); save(); }
-      ui.mnEditR = null; renderMain();
+      ui.mnEditR = null; mnSync();
     }
     mnKeys(ta, send, close);
     return h("div", { class: "mn-edit" }, h("div", { class: "ta-wrap" }, tags, ta),
@@ -15200,7 +15255,7 @@ function renderThreadBody(s, t) {
         var del = r.by === state.me || isAdmin() ? h("button", { class: "mn-del", type: "button", title: "מחיקת התגובה", onclick: function (e) {
           e.stopPropagation(); var b = e.currentTarget;
           if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "למחוק?"; setTimeout(function () { b.classList.remove("sure"); b.textContent = "מחיקה"; }, 3000); return; }
-          var cur = mnNow(n); cur.replies = (cur.replies || []).filter(function (x) { return x.id !== r.id; }); save(); renderMain();
+          var cur = mnNow(n); cur.replies = (cur.replies || []).filter(function (x) { return x.id !== r.id; }); save(); mnSync();
         } }, "מחיקה") : null;
         // a reply is edited by its writer, and marked by the others, as a note is (update-261, Yossi 10.12.2026)
         var editingR = ui.mnEditR === r.id, on261 = mnReplyMarksOn();
@@ -15209,7 +15264,7 @@ function renderThreadBody(s, t) {
         // למטה?"; Moshe chose it 13.12). On one's own reply too (Yossi 10.12: "אין אפשרות להשיב על משהו שאני כתבתי"); mnReplyTo tags nobody of oneself
         var rrep = h("button", { type: "button", class: "mn-rreply", title: r.by === state.me ? "השב" : "השב ל" + user(r.by).name, onclick: function (e) { e.stopPropagation(); mnReplyTo(n, r.by); } }, replyDownIc(), "השב");
         var racts = editingR ? null : h("div", { class: "mn-acts mn-racts" }, rrep,
-          on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; renderMain(); } }, "עריכה") : null,
+          on261 && r.by === state.me ? h("button", { type: "button", onclick: function (e) { e.stopPropagation(); ui.mnEditR = r.id; ui.mnReply = null; ui.mnEdit = null; mnSync(); } }, "עריכה") : null,
           rmarks);
         var fresh = isFresh(r);
         return h("div", { class: "mn-reply" + (fresh ? " fresh" : "") },
@@ -15219,7 +15274,7 @@ function renderThreadBody(s, t) {
             del),
           editingR ? mnReplyEdit(n, r) : mnText(r.text), racts);
       }),
-      more > 0 ? h("button", { class: "mn-more", type: "button", onclick: function (e) { e.stopPropagation(); (ui.mnAll = ui.mnAll || {})[n.id] = true; renderMain(); } },
+      more > 0 ? h("button", { class: "mn-more", type: "button", onclick: function (e) { e.stopPropagation(); (ui.mnAll = ui.mnAll || {})[n.id] = true; mnSync(); } },
         more === 1 ? "עוד תגובה אחת" : "עוד " + more + " תגובות") : null,
       open ? mnReplyBox(n) : null);
   }
@@ -15242,13 +15297,13 @@ function renderThreadBody(s, t) {
     ta.value = (ui.mnReplyText || {})[n.id] || "";
     ta.addEventListener("input", function () { (ui.mnReplyText = ui.mnReplyText || {})[n.id] = ta.value; });
     var tags = mentionFor(ta, mentionPlace);
-    function close() { ui.mnReply = null; renderMain(); }
+    function close() { ui.mnReply = null; mnSync(); }
     function send() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       var cur = mnNow(n); (cur.replies = cur.replies || []).push({ id: uid("r"), by: state.me, text: v.slice(0, MN_REPLY_MAX), ts: Date.now() });
       if (ui.mnReplyText) delete ui.mnReplyText[n.id];
       (ui.mnAll = ui.mnAll || {})[n.id] = true;   // the member sees his own reply at the end of the thread
-      ui.mnReply = null; save(); renderMain();
+      ui.mnReply = null; save(); mnSync();
     }
     mnKeys(ta, send, close);
     return h("div", { class: "mn-rbox" }, h("div", { class: "ta-wrap" }, tags, ta), mnHideBtn(ta), h("button", { class: "btn btn-main sm", type: "button", onclick: send }, "שליחה"));
@@ -15301,14 +15356,14 @@ function renderThreadBody(s, t) {
     function add() {
       var v = ta.value.trim(); if (!v) { ta.focus(); return; }
       (state.margins = state.margins || []).push({ id: uid("m"), post: p.id, by: state.me, quote: d.quote, text: v.slice(0, MN_MAX), ts: Date.now() });
-      ui.mnDraft = null; save(); renderMain(); toast("ההערה נוספה בשוליים");
+      ui.mnDraft = null; save(); mnSync(); toast("ההערה נוספה בשוליים");
     }
     ta.addEventListener("input", upd); upd();
     // the tag list first, so its Enter (choosing a member) comes before ours and stops it
     var tagList = mentionFor(ta, mentionPlace);
     // Enter adds the note, as in the chat; Shift+Enter is a new line (Moshe 22.11.2026; was Ctrl+Enter). Not while a word is still being composed
     ta.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; renderMain(); }
+      if (e.key === "Escape") { e.stopPropagation(); ui.mnDraft = null; mnSync(); }
       if (!e.defaultPrevented && ctrlEnterLine(e, ta)) return;
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !e.defaultPrevented) { e.preventDefault(); add(); }
     });
@@ -15325,7 +15380,7 @@ function renderThreadBody(s, t) {
     return h("div", { class: "mn-group mn-draft", "data-q": d.quote },
       h("div", { class: "mn-head", text: "הערה קצרה על המשפט המסומן" }), h("div", { class: "ta-wrap" }, tagList, ta),
       h("div", { class: "mn-row" }, mnBoldBtn(ta), mnHideBtn(ta), cnt, h("span", { class: "spacer" }),
-        h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; renderMain(); } }, "ביטול"),
+        h("button", { class: "act", type: "button", onclick: function () { ui.mnDraft = null; mnSync(); } }, "ביטול"),
         h("button", { class: "btn btn-main sm mn-add", type: "button", onclick: add }, "הוספה")));
   }
   // the sentence inside the message, across its formatting: a Range over its text nodes (the quotes and sources inside it are skipped), or null
@@ -15393,7 +15448,7 @@ function renderThreadBody(s, t) {
         host.appendChild(h("div", { class: "mn-line", "aria-hidden": "true",
           style: "left:" + x1 + "px;top:" + y1 + "px;width:" + Math.hypot(dx, dy) + "px;transform:rotate(" + Math.atan2(dy, dx) + "rad)" }));
       });
-      host.style.minHeight = last + 28 > host.offsetHeight ? (last + 28) + "px" : "";
+      host.style.minHeight = last > 0 ? (last + 28) + "px" : "";
     });
     if (window.CSS && CSS.highlights && window.Highlight) {
       if (marks.length) CSS.highlights.set("mn-hl", new Highlight(...marks)); else CSS.highlights.delete("mn-hl");
@@ -15432,7 +15487,7 @@ function renderThreadBody(s, t) {
         quote ? h("span", { class: "sb-sep", "aria-hidden": "true" }) : null,
         h("button", { type: "button", onmousedown: keep, onclick: function () {
           mnPillOff(); window.getSelection().removeAllRanges();
-          ui.mnDraft = { post: m.p.id, quote: m.txt, text: "" }; renderMain();
+          ui.mnDraft = { post: m.p.id, quote: m.txt, text: "" }; mnSync();
         } }, "הערה בשוליים"));
       document.body.appendChild(pill);
       pill.style.top = Math.max(8, rr.top - 46) + "px";
@@ -24320,10 +24375,15 @@ function renderThreadBody(s, t) {
       }
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
-      if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
+      // only margin notes changed (in place): the margins alone are drawn, the messages and the box being written in stay (mnSync)
+      var ch = st === state && !wantFull && ui.thread && document.querySelector(".main .posts") && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (ch && ch.some(function (c) { return c.margin; }) && !ch.some(function (c) { return c.id; })) { drawTimed("margin", function () { mnSync(); renderSide(); renderTop(); applyPops(); }); }
+      else if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
       // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
       else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
+      // margins that changed together with messages: drawn after them
+      if (ch && ch.some(function (c) { return c.margin; }) && ch.some(function (c) { return c.id; })) mnSync();
     }, function () { refreshFull = true; });
   }
   // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only

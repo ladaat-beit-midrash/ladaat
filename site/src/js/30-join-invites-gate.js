@@ -479,10 +479,15 @@
       }
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
-      if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
+      // only margin notes changed (in place): the margins alone are drawn, the messages and the box being written in stay (mnSync)
+      var ch = st === state && !wantFull && ui.thread && document.querySelector(".main .posts") && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (ch && ch.some(function (c) { return c.margin; }) && !ch.some(function (c) { return c.id; })) { drawTimed("margin", function () { mnSync(); renderSide(); renderTop(); applyPops(); }); }
+      else if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
       // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
       else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
+      // margins that changed together with messages: drawn after them
+      if (ch && ch.some(function (c) { return c.margin; }) && ch.some(function (c) { return c.id; })) mnSync();
     }, function () { refreshFull = true; });
   }
   // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only

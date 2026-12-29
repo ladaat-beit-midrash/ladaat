@@ -164,6 +164,16 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
 #main[data-air] .disc-head, #main[data-air=thread] h3 { font-size: .95rem !important; font-weight: 500 !important; letter-spacing: .01em; }
 #main[data-air] article.article { background: transparent !important; }
 #main[data-air] article.article:not(:has(> .mn-col.on)) { padding-left: 28% !important; }
+/* The room for margin notes is kept from the start, so a note that opens or arrives never breaks the words of a message again (Yossi
+   29.12.2026: "כל איזה שינוי וכתיבת הערת צד שוברת את כל הפוסט, מרעידה אותו"). A message keeps its own width and the note stands outside it, in the free
+   side of the page, as a comment does in a word processor; on a narrow screen the message leaves that room from the start. An article
+   keeps one left padding, with notes and without. The phone (below 761 px) keeps its own layout: the notes under the message */
+@media (min-width: 761px) {
+  #main[data-air] .posts .post { max-width: min(640px, calc(100% - var(--mn-w) - 24px)) !important; }
+  #main[data-air] .posts .post:has(> .mn-col.on) { padding-left: 0 !important; }
+  #main[data-air] .posts .post > .mn-col { left: auto; right: calc(100% + 18px); }
+  #main[data-air] article.article, #main[data-air] article.article:has(> .mn-col.on) { padding-left: max(28%, calc(var(--mn-w) + 42px)) !important; }
+}
 #main[data-air] article.article .body { line-height: 2 !important; font-size: 1.04rem; }
 #main[data-air] article.article .abstract { margin-bottom: 28px !important; }
 #main[data-air=home] .about-card, #main[data-air=home] .panel, #main[data-air=home] .qshare { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }

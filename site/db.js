@@ -775,6 +775,23 @@
     var t = n.target || {};
     return { id: n.id, to: n.to_member, kind: n.kind, text: n.text, target: { s: t.s ? idToSlug[t.s] || t.s : undefined, t: t.t, p: t.p, ev: t.ev, sd: t.sd || undefined, g: t.g || undefined, ct: t.ct || undefined }, ts: T(n.created_at), popped: n.popped, from: n.from_member || undefined };
   }
+  // the margin notes, with their marks and replies, made from the rows read. Also on their own, into the state the page holds, when a live
+  // change touched only them (current): the page then draws only the note that changed (29.12.2026, "the post shakes with every side note")
+  function placeMargins(st) {
+    var L = function (t) { return raw[t] ? Array.from(raw[t].values()) : []; };
+    // the margin notes (update-98.sql), oldest first
+    // and the marks on them, as in the chat (update-215: each row has its emoji; a row from before it is a like)
+    var mnMarks = {}; L("margin_note_likes").forEach(function (x) { var r = mnMarks[x.note_id] = mnMarks[x.note_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
+    if (L("margin_notes").some(function (n) { return "edited_at" in n; }) || L("margin_note_replies").length) st.v231 = true;   // update-231 is in
+    // and the replies on them, one flat thread each, oldest first (update-231); a note written over carries when (edited)
+    // a reply edited (its writer only) and the marks on it, as on a note (update-261, Yossi 10.12.2026)
+    var rlMarks = {}; L("margin_reply_likes").forEach(function (x) { var r = rlMarks[x.reply_id] = rlMarks[x.reply_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
+    if (L("margin_note_replies").some(function (x) { return "edited_at" in x; }) || L("margin_reply_likes").length) st.v261 = true;   // update-261 is in
+    var mnReplies = {}; L("margin_note_replies").forEach(function (x) { (mnReplies[x.note_id] = mnReplies[x.note_id] || []).push({ id: x.id, by: x.author, text: x.text, ts: T(x.created_at), edited: x.edited_at ? T(x.edited_at) : undefined, reactions: rlMarks[x.id] || {} }); });
+    Object.keys(mnReplies).forEach(function (k) { mnReplies[k].sort(function (a, b) { return a.ts - b.ts; }); });
+    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), edited: n.edited_at ? T(n.edited_at) : undefined, reactions: mnMarks[n.id] || {}, replies: mnReplies[n.id] || [] }; })
+      .sort(function (a, b) { return a.ts - b.ts; });
+  }
   function build() {
     if (!raw || !meNow) return null;
     offSoon();   // the offline copy follows what the page holds, at most once in 20 seconds
@@ -959,18 +976,7 @@
           status: b.status, resolvedAt: T(b.resolved_at), resolvedBy: b.resolved_by || null };
       });
     }
-    // the margin notes (update-98.sql), oldest first
-    // and the marks on them, as in the chat (update-215: each row has its emoji; a row from before it is a like)
-    var mnMarks = {}; L("margin_note_likes").forEach(function (x) { var r = mnMarks[x.note_id] = mnMarks[x.note_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
-    if (L("margin_notes").some(function (n) { return "edited_at" in n; }) || L("margin_note_replies").length) st.v231 = true;   // update-231 is in
-    // and the replies on them, one flat thread each, oldest first (update-231); a note written over carries when (edited)
-    // a reply edited (its writer only) and the marks on it, as on a note (update-261, Yossi 10.12.2026)
-    var rlMarks = {}; L("margin_reply_likes").forEach(function (x) { var r = rlMarks[x.reply_id] = rlMarks[x.reply_id] || {}, e = x.emoji || "👍"; (r[e] = r[e] || []).push(x.member_id); });
-    if (L("margin_note_replies").some(function (x) { return "edited_at" in x; }) || L("margin_reply_likes").length) st.v261 = true;   // update-261 is in
-    var mnReplies = {}; L("margin_note_replies").forEach(function (x) { (mnReplies[x.note_id] = mnReplies[x.note_id] || []).push({ id: x.id, by: x.author, text: x.text, ts: T(x.created_at), edited: x.edited_at ? T(x.edited_at) : undefined, reactions: rlMarks[x.id] || {} }); });
-    Object.keys(mnReplies).forEach(function (k) { mnReplies[k].sort(function (a, b) { return a.ts - b.ts; }); });
-    st.margins = L("margin_notes").map(function (n) { return { id: n.id, post: n.post_id, by: n.author, quote: n.quote, text: n.text, ts: T(n.created_at), edited: n.edited_at ? T(n.edited_at) : undefined, reactions: mnMarks[n.id] || {}, replies: mnReplies[n.id] || [] }; })
-      .sort(function (a, b) { return a.ts - b.ts; });
+    placeMargins(st);
     // simchas, newest first, each with the members who wished mazal tov
     var wishes = groupBy(L("simcha_wishes"), "simcha_id");
     st.simchas = L("simchas").sort(function (a, b) { return T(b.created_at) - T(a.created_at); }).map(function (x) {
@@ -1038,9 +1044,10 @@
   // when the row arrives, so a change of the member's own that is still on its way is not overwritten.
   // tools/tests/in-place.js checks that the result equals a whole build from the same rows, over thousands of random changes.
   var IN_PLACE = !!cfg.liveInPlace, cur = null, changedRows = [], wholeBuild = true;
+  var MARGIN_TABLES = { margin_notes: 1, margin_note_likes: 1, margin_note_replies: 1, margin_reply_likes: 1 };
   function noteChange(table, key) {
     if (!IN_PLACE || wholeBuild) return;
-    if ((table === "posts" || table === "reactions" || table === "notifications") && key != null) changedRows.push([table, key]); else wholeBuild = true;
+    if ((table === "posts" || table === "reactions" || table === "notifications" || MARGIN_TABLES[table]) && key != null) changedRows.push([table, key]); else wholeBuild = true;
   }
   var byTimeRow = function (a, b) { return a.ts - b.ts || (String(a.id) < String(b.id) ? -1 : 1); };
   function postOfRow(r) {
@@ -1123,14 +1130,23 @@
     // a poll's results come from the server's tally (pollTally), the same object build reads, so a message with a poll is made the same
     // way here; a vote itself arrives through poll_votes, which makes the next state a whole build
     overlay();
-    var posts = {}, notes = {};
-    changedRows.forEach(function (c) { if (c[0] === "notifications") notes[c[1]] = true; else posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
+    var posts = {}, notes = {}, margins = false;
+    changedRows.forEach(function (c) { if (MARGIN_TABLES[c[0]]) margins = true; else if (c[0] === "notifications") notes[c[1]] = true; else posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
     changedRows = [];
     emptied = false;
     Object.keys(posts).forEach(function (id) { placePost(st, id); });
     // (into the same object: the page holds it)
     if (emptied) { var whole = build(); Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, whole); lastChanges = null; cur = st; return st; }
     Object.keys(notes).forEach(function (id) { placeNote(st, id); });
+    if (margins) {
+      placeMargins(st);
+      lastChanges.push({ margin: true });
+      // remembered as the comparison would remember them, so the next save sends nothing back
+      if (last) {
+        Object.keys(last).forEach(function (k) { if (MARGIN_TABLES[last[k].table]) delete last[k]; });
+        rowsOf(st).forEach(function (x) { if (MARGIN_TABLES[x[0]]) last[x[0] + "|" + x[1]] = { row: JSON.stringify(x[2]), how: x[3], table: x[0], id: x[1] }; });
+      }
+    }
     shownSig = null;
     return st;
   }
@@ -2531,7 +2547,7 @@
         if (table === "profiles" && row && row.id === meNow && row.is_admin !== undefined && raw && raw.profiles.get(String(meNow)) && raw.profiles.get(String(meNow)).is_admin !== row.is_admin) return fullRead();
         var changed;
         try { changed = m.eventType === "DELETE" ? unpatch(table, old) : row ? patch(table, row) : false; } catch (e) { return fullRead(); }
-        var hot = table === "posts" || table === "reactions", here = hot || table === "notifications";
+        var hot = table === "posts" || table === "reactions", here = hot || table === "notifications" || !!MARGIN_TABLES[table];
         if (changed && here) noteChange(table, keyOf(table, row || old));
         if (changed) poke(false, hot, here);
       });
@@ -2545,7 +2561,7 @@
       if (g.tbl === "tag_access" && g.to_member === meNow) return fullRead();
       if (!g.tbl || !g.h || !raw || !raw[g.tbl]) return;
       var list = {}; list[g.tbl] = {}; list[g.tbl][g.h] = true;
-      var hot = g.tbl === "posts" || g.tbl === "reactions", here = hot || g.tbl === "notifications";
+      var hot = g.tbl === "posts" || g.tbl === "reactions", here = hot || g.tbl === "notifications" || !!MARGIN_TABLES[g.tbl];
       dropGone(list, function (t, k) { noteChange(t, k); }).then(function (n) { if (n) poke(false, hot, here); }, function () {});
     });
     // what this member may see changed (update-163): the management removed or brought back an item, or a tag, a group, the married mark
