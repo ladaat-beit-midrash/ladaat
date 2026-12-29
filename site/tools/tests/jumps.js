@@ -7,13 +7,14 @@
 //   D  a returning member: the offline copy first, the server answering 0.4-1.5 s late, then the link
 //   B  the general chat (the side panel) read in the middle: six messages arrive live, two with pictures
 //   E  a link to a message of the chat: the landing in the panel
+//   G  the first load of the main pages: layout shift (CLS) under 0.05, and no sign-in form on the way in of a signed-in member
 //   F  margin notes in a discussion: open, type, add, a reply and a note arriving live, answering; nothing moves and no message is built again
-// Exit code 1 when any of them shows a jump.   node site	ools	estsjumps.js [a|b|c|d|e|f|all]     OLD=1: the code of HEAD instead of sitepublic
+// Exit code 1 when any of them shows a jump.   node site	ools	estsjumps.js [a|b|c|d|e|f|g|all]     OLD=1: the code of HEAD instead of sitepublic
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");   // site/tools/tests → the project
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
 const exe = require("../browser-path.js")();
-const WHICH = process.argv[2] || "all", PORT = 8885, U = "http://127.0.0.1:" + PORT;
+const CLS_MAX = 0.05, WHICH = process.argv[2] || "all", PORT = 8885, U = "http://127.0.0.1:" + PORT;
 const SP = "00000000-0000-4000-8000-0000000000aa", CH = "00000000-0000-4000-8000-0000000000ab", ME = "00000000-0000-4000-8000-000000000001", OTHER = "00000000-0000-4000-8000-000000000002";
 const IMG = fs.readFileSync(path.join(ROOT, "media", "gevilim.jpg"));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), DAY = 864e5, ago = (d) => new Date(Date.now() - d * DAY).toISOString();
@@ -217,13 +218,43 @@ function jumps(rec, fromVisible) {
     console.log("F shown:", JSON.stringify(out.F.shown));
     await ctx3.close();
   }
+  if (WHICH === "g" || WHICH === "all") {
+    // G. the first load of the main pages (Moshe 29.12.2026: "באופן כללי יש רעידות באתר, בפרט בתחילת הטעינה"): the browser's layout shift
+    // (cls-probe.js), at 1280 and 1024, with an empty cache and a full one, the server answering 0.4-1.2 s late. Over CLS_MAX is a failure.
+    // Also: a member who is signed in never sees the sign-in form on the way in
+    const { INIT } = require("./cls-probe.js");
+    out.G = [];
+    // pictures as the site keeps them: each with its width and height, so its place is held before it arrives (picBox, 29-attachments)
+    const jpg = (() => { for (let i = 2; i < IMG.length;) { const m = IMG[i + 1], n = IMG.readUInt16BE(i + 2); if (m >= 0xc0 && m <= 0xc3) return { h: IMG.readUInt16BE(i + 5), w: IMG.readUInt16BE(i + 7) }; i += 2 + n; } return {}; })();
+    for (const p of await (await fetch(U + "/rest/v1/posts")).json()) if ((p.files || []).length) await fetch(U + "/rest/v1/posts?id=eq." + p.id, { method: "PATCH", body: JSON.stringify({ files: p.files.map((f) => ({ ...f, ...jpg })) }) });
+    for (const [w, h] of [[1280, 860], [1024, 768]]) {
+      for (const [name, hash, tab] of [["beit midrash", "", null], ["personal page", "", "הדף האישי"], ["discussion", "#m-" + data.target, null], ["chat", "#m-" + data.chat[60].id, null]]) {
+        const c = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: "block" });
+        await c.route(/\/storage\/v1\/object\/sign\//, imgRoute); await useCode(c);
+        await c.route(/\/rest\/v1\//, async (route) => { await wait(400 + Math.random() * 800); route.continue().catch(() => {}); });
+        await c.addInitScript(INIT);
+        await c.addInitScript(() => { const look = () => { const g = document.getElementById("gate"); if (g && !g.hidden && g.querySelector("input[type=email], input[type=password]")) window.__sawForm = 1; const hd = document.querySelector("header.top"), hh = hd && hd.getBoundingClientRect().height; if (hh) (window.__head = window.__head || new Set()).add(Math.round(hh)); requestAnimationFrame(look); }; look(); });
+        for (const cache of ["empty", "full"]) {
+          const pg = await c.newPage();
+          await pg.goto(U + "/" + hash, { waitUntil: "commit" }); await wait(6500);
+          if (tab) { await pg.evaluate((t) => { window.__cls.total = 0; window.__cls.list = []; const x = [...document.querySelectorAll("button, a")].find((y) => y.textContent.replace(/[\d+]+/g, "").trim() === t); if (x) x.click(); else window.__cls.missing = 1; }, tab); await wait(3000); }
+          const r = await pg.evaluate(() => Object.assign({ form: !!window.__sawForm, head: [...(window.__head || [])] }, window.__cls));
+          out.G.push({ w, page: name, cache, cls: +r.total.toFixed(3), form: r.form, head: r.head, missing: r.missing, list: r.list });
+          await pg.close();
+        }
+        await c.close();
+      }
+    }
+    for (const x of out.G) { console.log("  G " + x.w + " " + x.page + " (" + x.cache + " cache): CLS " + x.cls + (x.form ? " · the sign-in form was shown" : "") + (x.head.length > 1 ? " · the header changed height " + x.head.join(" → ") : "")); if (process.env.VERBOSE_G) for (const e of x.list.filter((y) => y.v > 0.003)) console.log("      " + e.at + " " + e.v + " " + e.by.join(" | ")); }
+  }
   const bad = [];
   // A: no jump after the landing, and the animated page change captured the landing place itself (within 40 px of where the message rests)
   if (out.A && (out.A.landed === false || out.A.jumps || !(out.A.vtCaptured || []).length || out.A.vtCaptured.some((t) => typeof t !== "number" || Math.abs(t - out.A.finalTop) > 40))) bad.push("A");
   for (const k of ["B", "C", "D", "E"]) if (out[k] && (out[k].landed === false || out[k].jumps)) bad.push(k);
   if (out.F && (out.F.shown.notes < 2 || out.F.shown.replies < 2 || out.F.steps.some((x) => Math.abs(x.message) > 3 || Math.abs(x.next) > 3 || x.words || x.width || x.built))) bad.push("F");
+  if (out.G && out.G.some((x) => x.cls > CLS_MAX || x.form || x.head.length > 1 || x.missing)) bad.push("G");
   if (process.env.VERBOSE) console.log(JSON.stringify(out, null, 1));
-  for (const k of Object.keys(out)) if (k === "F") console.log((bad.includes("F") ? "  ✗ " : "  ✓ ") + "F: margin notes (" + out.F.steps.filter((x) => x.message || x.next || x.words || x.width || x.built).length + " steps of " + out.F.steps.length + " moved or rebuilt)"); else console.log((bad.some((b) => b[0] === k) ? "  ✗ " : "  ✓ ") + k + ": " + (out[k].landed === false ? "the message was not reached" : out[k].jumps + " visible jumps" + (out[k].maxOff != null ? ", at most " + out[k].maxOff + " px off" : "") + (out[k].vtCaptured ? ", the animated change captured it at " + out[k].vtCaptured.join("/") + " px" : "")));
+  for (const k of Object.keys(out)) if (k === "G") console.log((bad.includes("G") ? "  ✗ " : "  ✓ ") + "G: first load, the worst CLS " + Math.max(...out.G.map((x) => x.cls)) + " (at most " + CLS_MAX + ")"); else if (k === "F") console.log((bad.includes("F") ? "  ✗ " : "  ✓ ") + "F: margin notes (" + out.F.steps.filter((x) => x.message || x.next || x.words || x.width || x.built).length + " steps of " + out.F.steps.length + " moved or rebuilt)"); else console.log((bad.some((b) => b[0] === k) ? "  ✗ " : "  ✓ ") + k + ": " + (out[k].landed === false ? "the message was not reached" : out[k].jumps + " visible jumps" + (out[k].maxOff != null ? ", at most " + out[k].maxOff + " px off" : "") + (out[k].vtCaptured ? ", the animated change captured it at " + out[k].vtCaptured.join("/") + " px" : "")));
   console.log(bad.length ? "✗ jumps: " + bad.join(", ") : "✓ no jumps");
   process.exitCode = bad.length ? 1 : 0;
   await b.close(); srv.kill();
