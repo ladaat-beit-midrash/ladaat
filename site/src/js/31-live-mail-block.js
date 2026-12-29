@@ -147,6 +147,12 @@
   }
   function renderGate(gate) {
     gate.hidden = false;
+    // a member already signed in, while the site is read: the name alone, not the sign-in form that flashed for some seconds (29.12.2026)
+    if (ui.booting) {
+      gate.replaceChildren(h("div", { class: "gate-page gate-boot", role: "status" },
+        h("div", { class: "gate-brand compact" }, h("h1", { class: FEATURES.kollelBrand ? "kollel-name" : null, text: brandName() }), h("span", { class: "sub", text: "טוען…" }))));
+      return;
+    }
     var photo = "";
     var err = h("div", { class: "err", "aria-live": "polite" });
     var nameIn = h("input", { id: "j-name", type: "text", autocomplete: "name", placeholder: "שם פרטי ושם משפחה" });

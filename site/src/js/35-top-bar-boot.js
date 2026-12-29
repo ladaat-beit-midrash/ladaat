@@ -128,6 +128,7 @@
       return false;
     };
     window.LADAAT_DB.onSaveState = showSaveState;
+    window.LADAAT_DB.openThread = function () { return state.me ? ui.thread : null; };   // a full read brings it whole (db.js)
     // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
     // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back
     function paintOffline(s) {
@@ -176,11 +177,16 @@
     if (window.LADAAT_DB.isRecovery && window.LADAAT_DB.isRecovery()) ui.recovery = true;
     // the code lock for this computer (43-code-lock.js): its screen first, and the site starts only once the code opened what is kept here
     var liveStart = function () {
+      // a sign-in kept in this browser: the quiet loading page, until the site is drawn or the sign-in turns out to be gone
+      try { ui.booting = !ui.recovery && Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }); } catch (e) {}
+      var booted = function () { if (!ui.booting) return; ui.booting = false; if (!state.me) render(); };
+      setTimeout(booted, 20000);
       render(); openFromHash();
       // a personal link from one of our mails signs its member in first (site/db.js linkSignIn); then the usual check of the stored sign-in
       Promise.resolve(window.LADAAT_DB.linkSignIn ? window.LADAAT_DB.linkSignIn() : false).catch(function () { return false; })
         .then(function () { return window.LADAAT_DB.session(); })
-        .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {});
+        .then(function (s) { if (s && !state.me && !ui.recovery) return startSession(s.user.id).then(placeBack); }, function () {})
+        .then(booted, booted);
     };
     if (lockShut()) lockScreen(liveStart); else liveStart();
     // a page left open for days still learns the next Shabbat or Yom Tov

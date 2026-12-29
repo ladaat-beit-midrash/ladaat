@@ -169,6 +169,7 @@ http.createServer((req, res) => {
   if (p === "/debug/rest") { restMode = u.searchParams.get("mode") || "ok"; return json(res, 200, { restMode }); }
   if (p === "/debug/drop") { const n = sockets.size; for (const s of sockets) s.destroy(); return json(res, 200, { dropped: n }); }
   if (p === "/debug/refuse") { refuseNext = +u.searchParams.get("n") || 1; return json(res, 200, { refuseNext }); }
+  if (p === "/debug/row") { const tb = u.searchParams.get("table"), r = JSON.parse(u.searchParams.get("row")); (db[tb] = db[tb] || []).push(r); push(tb, r); return json(res, 200, { pushed: r.id || tb }); }
   if (p === "/debug/push") { const sp = u.searchParams.get("space"); const r = { id: crypto.randomUUID(), space_id: sp || SP, thread_id: sp ? u.searchParams.get("thread") || null : TH, author: OTHER, text: u.searchParams.get("text") || "הודעה חיה", files: JSON.parse(u.searchParams.get("files") || "[]"), created_at: new Date().toISOString() }; db.posts.push(r); push("posts", r); return json(res, 200, { pushed: r.id }); }
   if (p.startsWith("/auth/v1/user")) return json(res, 200, user);
   if (p.startsWith("/auth/v1/token")) return json(res, 200, { access_token: token, refresh_token: "r", token_type: "bearer", expires_in: 86400, expires_at: FAR, user });

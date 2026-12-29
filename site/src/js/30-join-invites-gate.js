@@ -479,10 +479,29 @@
       }
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
-      if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
+      // only marks changed: each message gets its marks anew and nothing is built again (29.12.2026)
+      var rx = st === state && !wantFull && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (rx && rx.some(function (c) { return c.rx; }) && rx.every(function (c) { return c.rx || c.note; })) {
+        drawTimed("marks", function () {
+          if (rx.some(function (c) { return c.note; })) renderBell();
+          if (!rx.every(function (c) { return !c.rx || patchMarks(c.id); })) keepReading(document.getElementById("scroller"), render);
+          renderSide(); renderTop(); applyPops();
+        });
+        return;
+      }
+      // only margin notes changed (in place): the margins alone are drawn, the messages and the box being written in stay (mnSync)
+      var ch = st === state && !wantFull && ui.thread && document.querySelector(".main .posts") && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (ch && ch.some(function (c) { return c.margin; }) && !ch.some(function (c) { return c.id; })) { drawTimed("margin", function () { mnSync(); renderSide(); renderTop(); applyPops(); }); }
+      else if (soft && b === a && a.isConnected) { if (!softLive()) refreshWaiting = true; }
       // a full read (after a reconnect, or back from another window) is drawn whole: the partial drawing follows lastChanges, which only a
       // live message fills, so a message written while the connection was down stayed off the open discussion (the smoke test, 20.11.2026)
-      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () { if (!(part && partialLive())) render(); }); }
+      else { var part = PARTIAL && st === state && !wantFull; drawTimed(part ? "partial" : "full", function () {
+        if (part && partialLive()) return;
+        // an open discussion drawn whole keeps the message being read where it is (older ones may have come in above it, 29.12.2026)
+        if (ui.thread && document.querySelector(".main .posts")) keepReading(document.getElementById("scroller"), render); else render();
+      }); }
+      // margins that changed together with messages: drawn after them
+      if (ch && ch.some(function (c) { return c.margin; }) && ch.some(function (c) { return c.id; })) mnSync();
     }, function () { refreshFull = true; });
   }
   // Phase 2b, step 3 (config.js partialRedraw; off unless set): when a live message or mark changed the state in place (step 2), only
