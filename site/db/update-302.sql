@@ -57,7 +57,7 @@ begin
     return jsonb_build_object('ok', false, 'reason', why);
   end if;
   if not dry then
-    insert into posts (space_id, thread_id, author, text, via_mail, files) values (tk.space_id, tk.thread_id, tk.member_id, txt, true, fl) returning id into new_id;
+    insert into posts (space_id, thread_id, author, text, via_mail, files) values (tk.space_id, tk.thread_id, tk.member_id, txt, true, coalesce(fl, '[]'::jsonb)) returning id into new_id;
     -- update-302: the files belong to the member, as after an upload on the site (so he can remove them there). A failure here never stops the post.
     if fl is not null then
       begin

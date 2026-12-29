@@ -713,7 +713,7 @@ Deno.serve(async (req) => {
   }
   // a reply by mail (a personal address, or since update-283 an answer to a bridge mail): judged, then posted by bridge_post only, which repeats every check.
   // {retry: true} = nothing was decided (a database error): not marked, the next run tries again
-  async function handleReply(mail: Mail, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean }> {
+  async function handleReply(mail: Mail, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; later?: boolean }> {
     const raw = mail.raw, sel = pickFiles(mail.plan.files, mail.html);
     const v = judge(raw, GMAIL_USER, tok, sel.take.length > 0);
     if (v.skip !== undefined) {
@@ -740,7 +740,7 @@ Deno.serve(async (req) => {
         const p = d.data as { ok: boolean; member?: string; space?: string };
         if (p.ok && !dry) {
           const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped);
-          if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true }; }
+          if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true, later: true }; }
           files = stored;
         }
       }
@@ -819,6 +819,7 @@ Deno.serve(async (req) => {
               if (tr && !tr.error && typeof tr.data === "string" && tr.data) {
                 const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
                 const x = await handleReply(mail, mid, o.uid, tr.data);
+                if (x.later) continue;   // the files did not go up: not kept in the inbox, so the next run tries the reply again
                 if (!x.retry) { if (x.ok === false && !report.some((y) => (y as { uid: number }).uid === o.uid)) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
               }
             }
