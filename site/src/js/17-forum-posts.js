@@ -86,7 +86,7 @@
     var p = postNow({ id: id });
     if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
     var cnt = h("span", { class: "ql-n" });
-    var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
+    var b = h("button", { class: "q-like", type: "button", "data-ql": p.id, title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
       onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
       onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
     function paint() {
@@ -94,6 +94,7 @@
       cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
     }
+    b.__paint = function () { p = postNow(p); paint(); };   // another member's like on the same words (patchMarks)
     paint(); return b;
   }
   // a whole message quoted keeps its marks, so its links stay links (יוסי 30.11.2026); snippet() kept only the bare words. A long one is cut
@@ -518,20 +519,10 @@
       var where = !x ? "" : x.t ? " " + W("בדיון", "בחידוש") + " \"" + plain(x.t.title) + "\"" : x.s.name ? " בקבוצה \"" + x.s.name + "\"" : " בצ'אט", few = snippet(p.text, 40);
       if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + where + (few ? ": «" + few + "»" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
-    // a mark on a chat message changes only that message's pills, wherever it is shown (the chat page, the side panel): nothing else is
-    // drawn again, so the talk does not move under the member's hand (Moshe 12.11.2026)
-    var chatS = state.spaces.find(function (x) { return x.kind === "chat" && (x.messages || []).indexOf(p) !== -1; });
-    var shown = chatS ? document.querySelectorAll('.bubble[data-post="' + p.id + '"]') : [];
-    if (chatS && shown.length) {
-      saveDirect(function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; });
-      shown.forEach(function (bub) { patchChatPills(chatS, p, bub); });
-      popMark(p.id, e, i === -1);
-      return;
-    }
-    // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
-    var ds = ui.dockOpen && dockSpaceObj();
-    var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };
-    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { saveDirect(rx); renderDock(); } else { saveDirect(rx); renderMain(); }
+    // a mark changes only that message's marks, wherever it is shown: nothing else is drawn again, so neither the talk nor the discussion
+    // moves under the member's hand (Moshe 12.11.2026 for the chat, 29.12.2026 for all the rest)
+    saveDirect(function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; });
+    if (!patchMarks(p.id)) keepReading(document.getElementById("scroller"), renderMain);
     // a mark just added comes alive (LX_REACT); one taken back settles back
     popMark(p.id, e, i === -1);
   }
@@ -540,6 +531,40 @@
   // After every redraw, applyPops finds the new button and carries the motion on from the point it had reached (a negative delay),
   // so it plays once, whole, and never restarts.
   var POPS = {};
+  // the marks of one message put anew where it is shown (a post, an article, a bubble, a like on its quoted words), the message being
+  // read staying where it is. false: it is shown in a way that has to be drawn whole (the faces view)
+  function patchMarks(id) {
+    var x = allItems().find(function (y) { return y.p.id === id; }), whole = false;
+    if (!x) return true;
+    var p = x.p;
+    document.querySelectorAll('[data-post="' + id + '"]').forEach(function (el) {
+      if (el.classList.contains("face")) { whole = true; return; }
+      var sc = el.parentElement;
+      while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      keepReading(sc, function () {
+        if (el.classList.contains("bubble")) {
+          patchChatPills(x.s, p, el);
+          el.querySelectorAll(".hov-reacts button[data-rx]").forEach(function (b) {
+            var on = ((p.reactions || {})[b.getAttribute("data-rx")] || []).indexOf(state.me) !== -1;
+            b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          if (el.__sig != null) bubbleSig(el, el.__m, el.__s);
+          return;
+        }
+        var old = el.querySelector(":scope > .acts, :scope > .b > .acts"), fresh = old && actions(x.s, x.t, p);
+        if (!fresh) return;
+        var at = document.activeElement, had = old.contains(at) && at.getAttribute("data-rx");
+        old.replaceWith(fresh);
+        if (had) { var f = fresh.querySelector('button.react[data-rx="' + had + '"], button.like-btn[data-rx="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+        // the ״חידוש״ seal comes and goes with its marks
+        var seal = chiddushSeal(p), head = el.querySelector(":scope > .b > .meta, :scope > .byline"), tag = head && head.querySelector(".ch-tag");
+        el.classList.toggle("ch-seal", !!seal);
+        if (tag && !seal) tag.remove(); else if (tag && seal) tag.replaceWith(sealTag(p)); else if (seal && head) head.insertBefore(sealTag(p), head.classList.contains("meta") ? head.firstChild : null);
+      });
+    });
+    document.querySelectorAll('[data-ql="' + id + '"]').forEach(function (b) { if (b.__paint) b.__paint(); });
+    return !whole;
+  }
   function popMark(pid, e, given) {
     if (!LX_REACT || STILL) return;
     POPS[pid + "|" + e] = { t: performance.now(), cls: given ? "lx-pop" : "lx-unpop" };

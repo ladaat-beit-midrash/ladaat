@@ -1149,9 +1149,12 @@
     overlay();
     var posts = {}, notes = {}, margins = false;
     changedRows.forEach(function (c) { if (MARGIN_TABLES[c[0]]) margins = true; else if (c[0] === "notifications") notes[c[1]] = true; else posts[c[0] === "posts" ? c[1] : String(c[1]).split("|")[0]] = true; });
+    var said = {}; changedRows.forEach(function (c) { if (c[0] === "posts") said[c[1]] = true; });
     changedRows = [];
     emptied = false;
     Object.keys(posts).forEach(function (id) { placePost(st, id); });
+    // a message whose marks alone changed: the page puts anew only its marks
+    lastChanges.forEach(function (c) { if (c.id && c.was && c.now && !said[c.id]) c.rx = true; });
     // (into the same object: the page holds it)
     if (emptied) { var whole = build(); Object.keys(st).forEach(function (k) { delete st[k]; }); Object.assign(st, whole); lastChanges = null; cur = st; return st; }
     Object.keys(notes).forEach(function (id) { placeNote(st, id); });

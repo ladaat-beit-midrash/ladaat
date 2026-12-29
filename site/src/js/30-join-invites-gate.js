@@ -479,6 +479,16 @@
       }
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
+      // only marks changed: each message gets its marks anew and nothing is built again (29.12.2026)
+      var rx = st === state && !wantFull && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (rx && rx.some(function (c) { return c.rx; }) && rx.every(function (c) { return c.rx || c.note; })) {
+        drawTimed("marks", function () {
+          if (rx.some(function (c) { return c.note; })) renderBell();
+          if (!rx.every(function (c) { return !c.rx || patchMarks(c.id); })) keepReading(document.getElementById("scroller"), render);
+          renderSide(); renderTop(); applyPops();
+        });
+        return;
+      }
       // only margin notes changed (in place): the margins alone are drawn, the messages and the box being written in stay (mnSync)
       var ch = st === state && !wantFull && ui.thread && document.querySelector(".main .posts") && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
       if (ch && ch.some(function (c) { return c.margin; }) && !ch.some(function (c) { return c.id; })) { drawTimed("margin", function () { mnSync(); renderSide(); renderTop(); applyPops(); }); }

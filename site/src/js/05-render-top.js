@@ -513,9 +513,12 @@
 
   // history of views for the back and forward arrows
   var hist = { back: [], fwd: [] };
-  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, bei: ui.bei, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
+  // the message at the top of the screen and where it stands: the way back returns to it, also when messages above it changed their height
+  // meanwhile (the unread marks leave once read, so a bare number of pixels landed elsewhere, 29.12.2026)
+  function snapAt(sc) { if (!sc || sc.scrollTop < 1) return null; var top = sc.getBoundingClientRect().top, a = [].find.call(sc.querySelectorAll("[id^='post-']"), function (p) { return p.getBoundingClientRect().bottom > top + 1; }); return a ? { id: a.id, off: a.getBoundingClientRect().top - top } : null; }
+  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, bei: ui.bei, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0, at: ui.thread ? snapAt(sc) : null }; }
   function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag) && (a.space !== "__beirurim" || (a.bei || null) === (b.bei || null)); }
-  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go.bei = v.bei || null; go(v.space, v.thread, null, true); }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go.back = v.at; if (v.space === "__topics") ui.tag = v.tag; go.bei = v.bei || null; go(v.space, v.thread, null, true); }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
@@ -599,14 +602,14 @@
     var mainEl = document.getElementById("main");
     var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;
     // going back or forward returns to the place on the page where the member was (SCROLL_MEMORY); a new page opens at its top
-    var backY = fromHist && SCROLL_MEMORY ? go.y : null; go.y = null;
+    var backY = fromHist && SCROLL_MEMORY ? go.y : null, backAt = backY ? go.back : null; go.y = null; go.back = null;
     var resumeY = tid ? go.resume : null; go.resume = null;   // "קראתי לאחרונה": back to where the member stopped reading
     if (resumeY) backY = resumeY;
     // a discussion the member never opened (no place where he stopped, not among the last he read) opens at its head, at the opening message,
     // even when a "סימון הכול כנקרא" left only its last replies unread (the site review 24.11.2026, item 3)
     var neverOpened = !!tid && !stopGet(tid) && !recentList().some(function (x) { return x.t === tid; });
     if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid, sid);
-    function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
+    function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); var el = sc && backAt && document.getElementById(backAt.id); if (el) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - backAt.off, behavior: "instant" }); } }
     // Where the new page lands, decided once, as soon as it is drawn: a link's message, a chat's last message, or in a discussion the
     // message the member stopped at ("המשך מאיפה שעצרת") or the first not read. preLand puts the page there in the same moment it is
     // drawn, inside the animated page change, so the page arrives at its place: it is never seen at its top first and then jumping there

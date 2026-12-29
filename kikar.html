@@ -9122,9 +9122,12 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
 
   // history of views for the back and forward arrows
   var hist = { back: [], fwd: [] };
-  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, bei: ui.bei, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0 }; }
+  // the message at the top of the screen and where it stands: the way back returns to it, also when messages above it changed their height
+  // meanwhile (the unread marks leave once read, so a bare number of pixels landed elsewhere, 29.12.2026)
+  function snapAt(sc) { if (!sc || sc.scrollTop < 1) return null; var top = sc.getBoundingClientRect().top, a = [].find.call(sc.querySelectorAll("[id^='post-']"), function (p) { return p.getBoundingClientRect().bottom > top + 1; }); return a ? { id: a.id, off: a.getBoundingClientRect().top - top } : null; }
+  function snap() { var sc = document.getElementById("scroller"); return { space: ui.space, thread: ui.thread, profile: ui.profile, tag: ui.tag, bei: ui.bei, q: ui.q, pubSpace: ui.pubSpace, newKind: ui.newKind, y: sc ? sc.scrollTop : 0, at: ui.thread ? snapAt(sc) : null }; }
   function sameView(a, b) { return a && b && a.space === b.space && a.thread === b.thread && (a.space !== "__profile" || a.profile === b.profile) && (a.space !== "__topics" || a.tag === b.tag) && (a.space !== "__beirurim" || (a.bei || null) === (b.bei || null)); }
-  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; if (v.space === "__topics") ui.tag = v.tag; go.bei = v.bei || null; go(v.space, v.thread, null, true); }
+  function restore(v) { ui.profile = v.profile; ui.q = v.q; ui.pubSpace = v.pubSpace; ui.newKind = v.newKind; go.y = v.y; go.back = v.at; if (v.space === "__topics") ui.tag = v.tag; go.bei = v.bei || null; go(v.space, v.thread, null, true); }
   function goBack() { if (!hist.back.length) return; hist.fwd.push(snap()); go.dir = "back"; restore(hist.back.pop()); }
   function goFwd() { if (!hist.fwd.length) return; hist.back.push(snap()); go.dir = "fwd"; restore(hist.fwd.pop()); }
   // the arrows say where they lead (Moshe 12.11.2026): "חזרה ל: הפורום", "קדימה ל: <the discussion>"; a place the member can no longer see is not named
@@ -9208,14 +9211,14 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
     var mainEl = document.getElementById("main");
     var dir = go.dir || (fromHist ? "back" : "fwd"); go.dir = null;
     // going back or forward returns to the place on the page where the member was (SCROLL_MEMORY); a new page opens at its top
-    var backY = fromHist && SCROLL_MEMORY ? go.y : null; go.y = null;
+    var backY = fromHist && SCROLL_MEMORY ? go.y : null, backAt = backY ? go.back : null; go.y = null; go.back = null;
     var resumeY = tid ? go.resume : null; go.resume = null;   // "קראתי לאחרונה": back to where the member stopped reading
     if (resumeY) backY = resumeY;
     // a discussion the member never opened (no place where he stopped, not among the last he read) opens at its head, at the opening message,
     // even when a "סימון הכול כנקרא" left only its last replies unread (the site review 24.11.2026, item 3)
     var neverOpened = !!tid && !stopGet(tid) && !recentList().some(function (x) { return x.t === tid; });
     if (tid && space(sid) && space(sid).kind !== "chat") recentTouch(tid, sid);
-    function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); } }
+    function place() { toTop(); if (backY) { var sc = document.getElementById("scroller"); if (sc) sc.scrollTo({ top: backY, behavior: "instant" }); var el = sc && backAt && document.getElementById(backAt.id); if (el) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - backAt.off, behavior: "instant" }); } }
     // Where the new page lands, decided once, as soon as it is drawn: a link's message, a chat's last message, or in a discussion the
     // message the member stopped at ("המשך מאיפה שעצרת") or the first not read. preLand puts the page there in the same moment it is
     // drawn, inside the animated page change, so the page arrives at its place: it is never seen at its top first and then jumping there
@@ -15936,7 +15939,7 @@ function renderThreadBody(s, t) {
     var p = postNow({ id: id });
     if (!p || !p.text || p.deleted || p.pending || p.author === state.me || p.author === AI) return null;
     var cnt = h("span", { class: "ql-n" });
-    var b = h("button", { class: "q-like", type: "button", title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
+    var b = h("button", { class: "q-like", type: "button", "data-ql": p.id, title: "לייק לציטוט: נספר כלייק להודעה של " + user(p.author).name,
       onclick: function (e) { e.stopPropagation(); toggleReact(p, "👍"); p = postNow(p); paint(); },
       onkeydown: function (e) { e.stopPropagation(); } }, icon("like"), cnt);
     function paint() {
@@ -15944,6 +15947,7 @@ function renderThreadBody(s, t) {
       cnt.textContent = who.length ? String(who.length) : ""; b.classList.toggle("on", on); b.classList.toggle("has", !!who.length);
       b.setAttribute("aria-pressed", on ? "true" : "false"); b.setAttribute("aria-label", (on ? "ביטול הלייק לציטוט" : "לייק לציטוט") + (who.length ? ", " + who.length + " לייקים" : ""));
     }
+    b.__paint = function () { p = postNow(p); paint(); };   // another member's like on the same words (patchMarks)
     paint(); return b;
   }
   // a whole message quoted keeps its marks, so its links stay links (יוסי 30.11.2026); snippet() kept only the bare words. A long one is cut
@@ -16368,20 +16372,10 @@ function renderThreadBody(s, t) {
       var where = !x ? "" : x.t ? " " + W("בדיון", "בחידוש") + " \"" + plain(x.t.title) + "\"" : x.s.name ? " בקבוצה \"" + x.s.name + "\"" : " בצ'אט", few = snippet(p.text, 40);
       if (x) notify(state, p.author, "like", me().name + " סימן " + reactName(e) + " על ההודעה שלך" + where + (few ? ": «" + few + "»" : ""), { s: x.s.id, t: x.t ? x.t.id : null, p: p.id });
     }
-    // a mark on a chat message changes only that message's pills, wherever it is shown (the chat page, the side panel): nothing else is
-    // drawn again, so the talk does not move under the member's hand (Moshe 12.11.2026)
-    var chatS = state.spaces.find(function (x) { return x.kind === "chat" && (x.messages || []).indexOf(p) !== -1; });
-    var shown = chatS ? document.querySelectorAll('.bubble[data-post="' + p.id + '"]') : [];
-    if (chatS && shown.length) {
-      saveDirect(function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; });
-      shown.forEach(function (bub) { patchChatPills(chatS, p, bub); });
-      popMark(p.id, e, i === -1);
-      return;
-    }
-    // a mark given inside the side panel redraws only the panel, so the page behind it stays where it is
-    var ds = ui.dockOpen && dockSpaceObj();
-    var rx = function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; };
-    if (ds && (ds.messages || []).indexOf(p) !== -1 && ui.space !== ds.id) { saveDirect(rx); renderDock(); } else { saveDirect(rx); renderMain(); }
+    // a mark changes only that message's marks, wherever it is shown: nothing else is drawn again, so neither the talk nor the discussion
+    // moves under the member's hand (Moshe 12.11.2026 for the chat, 29.12.2026 for all the rest)
+    saveDirect(function () { return [window.LADAAT_DB.rows.reaction(p.id, e, i === -1)]; });
+    if (!patchMarks(p.id)) keepReading(document.getElementById("scroller"), renderMain);
     // a mark just added comes alive (LX_REACT); one taken back settles back
     popMark(p.id, e, i === -1);
   }
@@ -16390,6 +16384,40 @@ function renderThreadBody(s, t) {
   // After every redraw, applyPops finds the new button and carries the motion on from the point it had reached (a negative delay),
   // so it plays once, whole, and never restarts.
   var POPS = {};
+  // the marks of one message put anew where it is shown (a post, an article, a bubble, a like on its quoted words), the message being
+  // read staying where it is. false: it is shown in a way that has to be drawn whole (the faces view)
+  function patchMarks(id) {
+    var x = allItems().find(function (y) { return y.p.id === id; }), whole = false;
+    if (!x) return true;
+    var p = x.p;
+    document.querySelectorAll('[data-post="' + id + '"]').forEach(function (el) {
+      if (el.classList.contains("face")) { whole = true; return; }
+      var sc = el.parentElement;
+      while (sc && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+      keepReading(sc, function () {
+        if (el.classList.contains("bubble")) {
+          patchChatPills(x.s, p, el);
+          el.querySelectorAll(".hov-reacts button[data-rx]").forEach(function (b) {
+            var on = ((p.reactions || {})[b.getAttribute("data-rx")] || []).indexOf(state.me) !== -1;
+            b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+          });
+          if (el.__sig != null) bubbleSig(el, el.__m, el.__s);
+          return;
+        }
+        var old = el.querySelector(":scope > .acts, :scope > .b > .acts"), fresh = old && actions(x.s, x.t, p);
+        if (!fresh) return;
+        var at = document.activeElement, had = old.contains(at) && at.getAttribute("data-rx");
+        old.replaceWith(fresh);
+        if (had) { var f = fresh.querySelector('button.react[data-rx="' + had + '"], button.like-btn[data-rx="' + had + '"]'); if (f) f.focus({ preventScroll: true }); }
+        // the ״חידוש״ seal comes and goes with its marks
+        var seal = chiddushSeal(p), head = el.querySelector(":scope > .b > .meta, :scope > .byline"), tag = head && head.querySelector(".ch-tag");
+        el.classList.toggle("ch-seal", !!seal);
+        if (tag && !seal) tag.remove(); else if (tag && seal) tag.replaceWith(sealTag(p)); else if (seal && head) head.insertBefore(sealTag(p), head.classList.contains("meta") ? head.firstChild : null);
+      });
+    });
+    document.querySelectorAll('[data-ql="' + id + '"]').forEach(function (b) { if (b.__paint) b.__paint(); });
+    return !whole;
+  }
   function popMark(pid, e, given) {
     if (!LX_REACT || STILL) return;
     POPS[pid + "|" + e] = { t: performance.now(), cls: given ? "lx-pop" : "lx-unpop" };
@@ -24381,6 +24409,16 @@ function renderThreadBody(s, t) {
       }
       deskNotify(); readOnScreen();   // what arrived in the place the member is reading now is read, before the badges are drawn
       var b = document.activeElement;
+      // only marks changed: each message gets its marks anew and nothing is built again (29.12.2026)
+      var rx = st === state && !wantFull && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
+      if (rx && rx.some(function (c) { return c.rx; }) && rx.every(function (c) { return c.rx || c.note; })) {
+        drawTimed("marks", function () {
+          if (rx.some(function (c) { return c.note; })) renderBell();
+          if (!rx.every(function (c) { return !c.rx || patchMarks(c.id); })) keepReading(document.getElementById("scroller"), render);
+          renderSide(); renderTop(); applyPops();
+        });
+        return;
+      }
       // only margin notes changed (in place): the margins alone are drawn, the messages and the box being written in stay (mnSync)
       var ch = st === state && !wantFull && ui.thread && document.querySelector(".main .posts") && window.LADAAT_DB.lastChanges && window.LADAAT_DB.lastChanges();
       if (ch && ch.some(function (c) { return c.margin; }) && !ch.some(function (c) { return c.id; })) { drawTimed("margin", function () { mnSync(); renderSide(); renderTop(); applyPops(); }); }

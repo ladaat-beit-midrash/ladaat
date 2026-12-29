@@ -7,9 +7,10 @@
 //   D  a returning member: the offline copy first, the server answering 0.4-1.5 s late, then the link
 //   B  the general chat (the side panel) read in the middle: six messages arrive live, two with pictures
 //   E  a link to a message of the chat: the landing in the panel
+//   H  marks in a discussion and in the chat (given, taken back, arriving): nothing moves or is built again
 //   G  the first load of the main pages: layout shift (CLS) under 0.05, and no sign-in form on the way in of a signed-in member
 //   F  margin notes in a discussion: open, type, add, a reply and a note arriving live, answering; nothing moves and no message is built again
-// Exit code 1 when any of them shows a jump.   node site	ools	estsjumps.js [a|b|c|d|e|f|g|all]     OLD=1: the code of HEAD instead of sitepublic
+// Exit code 1 when any of them shows a jump.   node site	ools	estsjumps.js [a|b|c|d|e|f|g|h|all]     OLD=1: the code of HEAD instead of sitepublic
 const path = require("path"), fs = require("fs"), crypto = require("crypto"), { spawn } = require("child_process");
 const ROOT = path.resolve(__dirname, "..", "..", "..");   // site/tools/tests → the project
 const { chromium } = require(path.join(ROOT, "site/tools/e2e/node_modules/playwright-core"));
@@ -247,14 +248,78 @@ function jumps(rec, fromVisible) {
     }
     for (const x of out.G) { console.log("  G " + x.w + " " + x.page + " (" + x.cache + " cache): CLS " + x.cls + (x.form ? " · the sign-in form was shown" : "") + (x.head.length > 1 ? " · the header changed height " + x.head.join(" → ") : "")); if (process.env.VERBOSE_G) for (const e of x.list.filter((y) => y.v > 0.003)) console.log("      " + e.at + " " + e.v + " " + e.by.join(" | ")); }
   }
+  if (WHICH === "h" || WHICH === "all") {
+    // H. marks (Moshe 29.12.2026: "יש גם קפיצות גדולות במיקום בשרשור ובכל הניווט והדפדוף באתר אחרי סימון לייק או אימוג'י"): a like and an emoji
+    // given and taken back in a discussion (tree and article) and in the chat, a mark of another member arriving live (also while a reply is
+    // being written), then away and back. The message being read stays where it is, and no message and no bubble is built again
+    const T = crypto.randomUUID(), ids = [];
+    await rest("threads", { id: T, space_id: SP, kind: "thread", title: "דיון לסימונים", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(2.5) });
+    for (let i = 0; i < 30; i++) { const id = crypto.randomUUID(); ids.push(id); await rest("posts", { id, space_id: SP, thread_id: T, author: OTHER, reply_to: i > 2 && i % 3 === 0 ? ids[i - 2] : null, text: "הודעה " + i + ". " + lorem(20 + (i * 13) % 70), files: [], created_at: ago(2 - i * 0.02) }); }
+    const ctx4 = await b.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: "block" });
+    await useCode(ctx4);
+    const pg = await ctx4.newPage();
+    await pg.goto(U + "/", { waitUntil: "load" }); await wait(3000);
+    for (let i = 0; i < 4 && (await pg.$("#overlay")); i++) { const shut = await pg.evaluate(() => { const b = [...document.querySelectorAll("#overlay button")].find((x) => /^(סגירה|אחר כך|הבנתי|לא עכשיו)$/.test(x.textContent.trim()) || x.getAttribute("aria-label") === "סגירה"); if (b) { b.click(); return true; } return false; }); if (!shut) await pg.keyboard.press("Escape"); await wait(300); }
+    await pg.evaluate(() => { const x = [...document.querySelectorAll("#tour button")].find((y) => y.textContent.trim() === "דילוג"); if (x) x.click(); const t = [...document.querySelectorAll("button")].find((y) => y.textContent.trim() === "בלי טיפים"); if (t) t.click(); }); await wait(400);
+    const steps = [];
+    const run = async (place, sel, id, other) => {
+      // the watched message a third down the screen
+      await pg.evaluate(([sel, id]) => { const el = document.querySelector(sel.replace("ID", id)); if (!el) throw new Error("gone " + sel + " " + id + " hash=" + location.hash + " bubbles=" + document.querySelectorAll(".bubble").length + " posts=" + document.querySelectorAll("#main .post").length + " " + document.querySelector("#main").textContent.slice(0, 120)); let sc = el.parentElement; while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement; sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - sc.clientHeight / 3, behavior: "instant" }); }, [sel, id]);
+      await wait(800);
+      const snap = () => pg.evaluate(([sel, id]) => { const el = document.querySelector(sel.replace("ID", id)), all = [...document.querySelectorAll("#main [data-post], #dock .bubble")]; return { top: el ? Math.round(el.getBoundingClientRect().top) : null, built: all.filter((e) => !e.__same).length, marks: el ? el.querySelectorAll(".react, .react-pill").length : -1 }; }, [sel, id]);
+      const step = async (name, act) => { await pg.evaluate(() => document.querySelectorAll("#main [data-post], #dock .bubble").forEach((e) => { e.__same = 1; })); const a = await snap(); await act(); await wait(2500); const z = await snap(); steps.push({ place, name, moved: z.top == null ? "gone" : z.top - a.top, built: z.built, marks: z.marks }); };
+      const click = (q) => pg.evaluate(([sel, id, q]) => { const el = document.querySelector(sel.replace("ID", id)), x = el && el.querySelector(q); if (!x) throw new Error("no " + q + " in " + (el ? el.outerHTML.slice(0, 900) : sel)); x.click(); }, [sel, id, q]);
+      const bubble = sel.indexOf("bubble") > -1, like = bubble ? '.hov-reacts button[data-rx="👍"]' : ".like-btn";
+      await step("like", () => click(like));
+      await step("take it back", () => click(like));
+      await step("an emoji", () => click(bubble ? '.hov-reacts button[data-rx="😊"]' : '.react-pop button[data-rx]:nth-child(2)'));
+      await step("another's mark arrives", () => fetch(U + "/debug/row?table=reactions&row=" + encodeURIComponent(JSON.stringify({ post_id: id, member_id: other, emoji: "💪", created_at: new Date().toISOString() }))));
+    };
+    const THIRD = "00000000-0000-4000-8000-000000000003";
+    await pg.evaluate((id) => { location.hash = "#m-" + id; }, ids[14]); await wait(5000);
+    await run("discussion", "#post-ID", ids[14], OTHER);
+    // while a reply is being written
+    await pg.evaluate((id) => { const t = document.getElementById("reply-" + id); t.focus({ preventScroll: true }); t.value = "באמצע כתיבה"; t.dispatchEvent(new Event("input", { bubbles: true })); }, T);
+    await pg.evaluate((id) => { const el = document.getElementById("post-" + id), sc = document.getElementById("scroller"); sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 200, behavior: "instant" }); }, ids[14]); await wait(600);
+    { await pg.evaluate(() => document.querySelectorAll("#main [data-post]").forEach((e) => { e.__same = 1; })); const f = () => pg.evaluate((id) => ({ top: Math.round(document.getElementById("post-" + id).getBoundingClientRect().top), built: [...document.querySelectorAll("#main [data-post]")].filter((e) => !e.__same).length, marks: document.getElementById("post-" + id).querySelectorAll(".react").length }), ids[14]); const a = await f(); await fetch(U + "/debug/row?table=reactions&row=" + encodeURIComponent(JSON.stringify({ post_id: ids[14], member_id: THIRD, emoji: "🤝", created_at: new Date().toISOString() }))); await wait(3000); const z = await f(); steps.push({ place: "discussion", name: "arrives while writing", moved: z.top - a.top, built: z.built, marks: z.marks }); }
+    await pg.evaluate(() => { const t = document.activeElement; t.value = ""; t.dispatchEvent(new Event("input", { bubbles: true })); t.blur(); }); await wait(1000);
+    // away (the personal page) and back with the arrow: the message is where it was
+    await pg.evaluate((id) => { const el = document.getElementById("post-" + id), sc = document.getElementById("scroller"); sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 250, behavior: "instant" }); }, ids[14]); await wait(600);
+    const at = () => pg.evaluate((id) => { const el = document.getElementById("post-" + id); return el ? Math.round(el.getBoundingClientRect().top) : null; }, ids[14]);
+    const was = await at();
+    await pg.evaluate(() => [...document.querySelectorAll("#topnav button, #topnav a")].find((y) => y.textContent.replace(/[\d+]+/g, "").trim() === "הדף האישי").click()); await wait(2500);
+    await pg.keyboard.press("Alt+ArrowRight"); await wait(3000);
+    if ((await at()) == null) { await pg.keyboard.press("Alt+ArrowLeft"); await wait(3000); }
+    const back = await at(); steps.push({ place: "discussion", name: "away and back", moved: back == null ? "gone" : back - was, built: 0, marks: 1 });
+    // an article (its opening message is drawn apart), and the beit midrash page: another member's mark arrives while the page is scrolled
+    const A = crypto.randomUUID(), lead = crypto.randomUUID();
+    await rest("threads", { id: A, space_id: SP, kind: "article", title: "מאמר לסימונים", author: OTHER, tags: [], views: 1, pinned: false, created_at: ago(0.5) });
+    await rest("posts", { id: lead, space_id: SP, thread_id: A, author: OTHER, reply_to: null, text: lorem(200), files: [], created_at: ago(0.4) });
+    for (let i = 0; i < 8; i++) await rest("posts", { id: crypto.randomUUID(), space_id: SP, thread_id: A, author: OTHER, reply_to: null, text: "תגובה " + i + " " + lorem(40), files: [], created_at: ago(0.3 - i * 0.01) });
+    await wait(2000);
+    await pg.evaluate((id) => { location.hash = "#m-" + id; }, lead); await wait(5000);
+    await run("article", "#post-ID", lead, THIRD);
+    await pg.evaluate(() => [...document.querySelectorAll("#topnav button, #topnav a")].find((y) => y.textContent.replace(/[\d+]+/g, "").trim() === "בית המדרש").click()); await wait(3000);
+    { await pg.evaluate(() => { const sc = document.getElementById("scroller"); sc.scrollTo({ top: 300, behavior: "instant" }); }); await wait(600);
+      const f = () => pg.evaluate(() => { const m = document.getElementById("main"), all = [...m.querySelectorAll(":scope > *, :scope > * > *")]; const r = { y: Math.round(document.getElementById("scroller").scrollTop), built: all.filter((e) => !e.__same).length }; all.forEach((e) => { e.__same = 1; }); return r; });
+      await f(); const a = await f(); await fetch(U + "/debug/row?table=reactions&row=" + encodeURIComponent(JSON.stringify({ post_id: ids[20], member_id: THIRD, emoji: "👍", created_at: new Date().toISOString() }))); await wait(3000); const z = await f();
+      steps.push({ place: "beit midrash", name: "another's mark arrives", moved: z.y - a.y, built: z.built, marks: 1 }); }
+    // the chat, in the side panel
+    await pg.evaluate((id) => { location.hash = "#m-" + id; }, data.chat[55].id); await wait(5000);
+    await run("chat", '.bubble[id="post-ID"]', await pg.evaluate(() => [...document.querySelectorAll(".bubble.theirs[data-post]")].slice(-9)[0].getAttribute("data-post")), THIRD);
+    out.H = { steps };
+    console.table(steps);
+    await ctx4.close();
+  }
   const bad = [];
   // A: no jump after the landing, and the animated page change captured the landing place itself (within 40 px of where the message rests)
   if (out.A && (out.A.landed === false || out.A.jumps || !(out.A.vtCaptured || []).length || out.A.vtCaptured.some((t) => typeof t !== "number" || Math.abs(t - out.A.finalTop) > 40))) bad.push("A");
   for (const k of ["B", "C", "D", "E"]) if (out[k] && (out[k].landed === false || out[k].jumps)) bad.push(k);
   if (out.F && (out.F.shown.notes < 2 || out.F.shown.replies < 2 || out.F.steps.some((x) => Math.abs(x.message) > 3 || Math.abs(x.next) > 3 || x.words || x.width || x.built))) bad.push("F");
   if (out.G && out.G.some((x) => x.cls > CLS_MAX || x.form || x.head.length > 1 || x.missing)) bad.push("G");
+  if (out.H && out.H.steps.some((x) => x.moved === "gone" || Math.abs(x.moved) > 3 || x.built || !x.marks && !/take it back|^like/.test(x.name))) bad.push("H");
   if (process.env.VERBOSE) console.log(JSON.stringify(out, null, 1));
-  for (const k of Object.keys(out)) if (k === "G") console.log((bad.includes("G") ? "  ✗ " : "  ✓ ") + "G: first load, the worst CLS " + Math.max(...out.G.map((x) => x.cls)) + " (at most " + CLS_MAX + ")"); else if (k === "F") console.log((bad.includes("F") ? "  ✗ " : "  ✓ ") + "F: margin notes (" + out.F.steps.filter((x) => x.message || x.next || x.words || x.width || x.built).length + " steps of " + out.F.steps.length + " moved or rebuilt)"); else console.log((bad.some((b) => b[0] === k) ? "  ✗ " : "  ✓ ") + k + ": " + (out[k].landed === false ? "the message was not reached" : out[k].jumps + " visible jumps" + (out[k].maxOff != null ? ", at most " + out[k].maxOff + " px off" : "") + (out[k].vtCaptured ? ", the animated change captured it at " + out[k].vtCaptured.join("/") + " px" : "")));
+  for (const k of Object.keys(out)) if (k === "H") console.log((bad.includes("H") ? "  ✗ " : "  ✓ ") + "H: marks (" + out.H.steps.filter((x) => x.moved === "gone" || Math.abs(x.moved) > 3 || x.built).length + " steps of " + out.H.steps.length + " moved or rebuilt)"); else if (k === "G") console.log((bad.includes("G") ? "  ✗ " : "  ✓ ") + "G: first load, the worst CLS " + Math.max(...out.G.map((x) => x.cls)) + " (at most " + CLS_MAX + ")"); else if (k === "F") console.log((bad.includes("F") ? "  ✗ " : "  ✓ ") + "F: margin notes (" + out.F.steps.filter((x) => x.message || x.next || x.words || x.width || x.built).length + " steps of " + out.F.steps.length + " moved or rebuilt)"); else console.log((bad.some((b) => b[0] === k) ? "  ✗ " : "  ✓ ") + k + ": " + (out[k].landed === false ? "the message was not reached" : out[k].jumps + " visible jumps" + (out[k].maxOff != null ? ", at most " + out[k].maxOff + " px off" : "") + (out[k].vtCaptured ? ", the animated change captured it at " + out[k].vtCaptured.join("/") + " px" : "")));
   console.log(bad.length ? "✗ jumps: " + bad.join(", ") : "✓ no jumps");
   process.exitCode = bad.length ? 1 : 0;
   await b.close(); srv.kill();
