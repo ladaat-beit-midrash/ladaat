@@ -1,6 +1,7 @@
 -- לדעת · update 302 revert: bridge_post כמו ב-update-290, בלי files. קבצים שכבר צורפו להודעות נשארים.
 
 drop function if exists public.bridge_post(text, text, text, text, text, boolean, jsonb);
+drop function if exists public.bridge_senders(text);
 
 create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$

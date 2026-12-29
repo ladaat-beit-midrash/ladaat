@@ -6,6 +6,9 @@
 // Everything in the mail is untrusted: no HTML is posted (a mail without a plain part is turned into plain text), quoted history and
 // signature cut, size limited, control and direction-override characters removed. The text is never handed to the AI.
 // A mail bigger than MAX_RAW is not read whole: its structure (BODYSTRUCTURE) and only its text part are fetched (29.12.2026).
+// Only a member's mail is opened by the bridge (29.12): the From of the envelope is checked before anything else of the mail is fetched;
+// first the members whose bridge is on, then every other registered member. Any other sender's mail is kept in site_inbox as before.
+// A file that could not be attached is told to the member in a short mail, in the same mail thread, once.
 // Attachments of a reply (update-302): the same kinds and size as an upload on the site, into the "files" bucket under the member's own
 // folder, and into posts.files by bridge_post. Pictures of the quote, the signature and logos are left out; what is refused is logged.
 // Secrets: GMAIL_USER, GMAIL_APP_PASSWORD (the same as the "mail" function).
@@ -19,12 +22,15 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { ImapFlow } from "npm:imapflow@1.0.164";
 import { Buffer } from "node:buffer";
+import nodemailer from "npm:nodemailer@6.9.16";
 
 // <core> pure logic, tested by site/functions/mailbridge/test.mjs (which cuts this part out of the file). No imports in here.
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 const MAX_RAW = 300_000;       // a message bigger than this is not read whole, only its headers and its text part
 const MAX_PART = 2_000_000;    // the most that is fetched of a text part
-const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;   // as on the site (MAX_FILE in kikar.html, and the bucket's own limit)
+const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;   // the "files" bucket's own limit is used; this is for when it cannot be read
+const MAX_FILE_TOP = 50 * 1024 * 1024;               // never more, whatever the bucket says (the function's memory)
+const RETRY_UPLOAD = 30 * 60_000;                    // a file that still cannot be stored after this is given up, and the member is told
 const MAX_TEXT = 4000;         // the longest reply that is posted
 
 type Headers = Map<string, string[]>;
@@ -89,8 +95,8 @@ function htmlToText(html: string): string {
 }
 
 // the first text/plain part that is not an attachment, and when there is none the first text/html part as plain text.
-// raw is the message as a binary (latin1) string. quoted: keep the quoted history of an HTML part (the site's inbox)
-function plainText(raw: string, quoted = false): { text: string | null; attachments: number } {
+// raw is the message as a binary (latin1) string. useHtml false: the plain part only (the site inbox and the mailbox view)
+function plainText(raw: string, useHtml = true): { text: string | null; attachments: number } {
   let text: string | null = null, html: string | null = null, attachments = 0;
   const walk = (part: string, depth: number) => {
     const cut = part.search(/\r?\n\r?\n/);
@@ -109,8 +115,24 @@ function plainText(raw: string, quoted = false): { text: string | null; attachme
     if (type === "text/plain") text = t; else html = t;
   };
   walk(raw, 0);
-  if (text === null && html !== null) text = htmlToText(quoted ? html : htmlNew(html));
+  if (useHtml && text === null && html !== null) text = htmlToText(htmlNew(html));
   return { text, attachments };
+}
+
+// the tier of a sender among the members: 1 = the bridge is on, 2 = another registered member (also the extra sign-in address), 0 = not a member.
+// Exactly one From address, else 0
+function senderTier(from: { address?: string }[] | undefined, on: Set<string>, members: Set<string>): 0 | 1 | 2 {
+  if (!from || from.length !== 1) return 0;
+  const a = String(from[0].address || "").trim().toLowerCase();
+  return on.has(a) ? 1 : members.has(a) ? 2 : 0;
+}
+// the short mail to a member whose file did not get into the message: which file, why, and whether the message itself got in
+function failNotice(dropped: { name: string; why: string }[], posted: boolean, newTopic = false): string {
+  return "שלום,\n\n" + (posted
+    ? (newTopic ? "הדיון ששלחת במייל נפתח באתר" : "ההודעה ששלחת במייל נכנסה לאתר") + ", אבל " + (dropped.length > 1 ? "הקבצים האלה לא עלו:" : "הקובץ הזה לא עלה:")
+    : "ההודעה ששלחת במייל לא נכנסה לאתר, כי לא היה בה טקסט ו" + (dropped.length > 1 ? "הקבצים לא עלו:" : "הקובץ לא עלה:"))
+    + "\n" + dropped.slice(0, 10).map((x) => "• " + x.name + ": " + x.why).join("\n")
+    + "\n\nאפשר לצרף " + (dropped.length > 1 ? "אותם" : "אותו") + " באתר עצמו, אם הסוג והגודל מותרים.\n\nהנהלת בית המדרש";
 }
 
 // ---- a mail read by its structure (imapflow's bodyStructure): which part is the text, and which parts are files ----
@@ -172,7 +194,7 @@ const fileName = (name: string, type: string, i: number) =>
   name.replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\/\\]/g, "").trim().slice(-200) || "קובץ-" + (i + 1) + "." + (TYPE_EXT[type] || "bin");
 // which parts go into the message. A part with a Content-ID that the HTML shows goes only when the NEW text shows it (not the quote or the
 // signature); one that no HTML shows goes only when it is a real attachment. A small picture inside the text is a logo.
-function pickFiles(files: FilePart[], html: string): { take: (FilePart & { kind: string })[]; dropped: { name: string; why: string }[]; inline: number } {
+function pickFiles(files: FilePart[], html: string, max = MAX_FILE): { take: (FilePart & { kind: string })[]; dropped: { name: string; why: string }[]; inline: number } {
   const cids = (h: string) => new Set([...h.matchAll(/cid:([^"'\s>)\]]{1,300})/gi)].map((m) => { try { return decodeURIComponent(m[1]); } catch { return m[1]; } }));
   const all = cids(html), fresh = cids(htmlNew(html));
   const take: (FilePart & { kind: string })[] = [], dropped: { name: string; why: string }[] = [];
@@ -184,7 +206,7 @@ function pickFiles(files: FilePart[], html: string): { take: (FilePart & { kind:
     const k = fileKind(f.name, f.type), name = fileName(f.name, k.type || f.type, i);
     const bytes = f.encoding === "base64" ? Math.floor(f.size * 0.73) : f.encoding === "quoted-printable" ? Math.floor(f.size / 3) : f.size;   // at least this many
     if (k.why !== undefined) dropped.push({ name, why: k.why });
-    else if (bytes > MAX_FILE) dropped.push({ name, why: "גדול מ-20MB" });
+    else if (bytes > max) dropped.push({ name, why: "גדול מ-" + Math.floor(max / 1048576) + "MB" });
     else if (take.length >= MAX_FILES) dropped.push({ name, why: "יותר מ-" + MAX_FILES + " קבצים" });
     else take.push({ ...f, name, kind: k.type });
   });
@@ -416,10 +438,9 @@ function judgeTopic(raw: string, gmailUser: string): TopicVerdict {
 // "תיבת הדואר של האתר" (update-260): any other incoming mail, kept for the management only. Plain text alone (no HTML, no attachments),
 // control and direction characters removed, cut at 4000 letters; quoted history stays (it may be what the mail is about). Never to the AI.
 const INBOX_TEXT = 4000;
-function inboxText(raw: string, files?: number): { body: string; note: string | null } {
-  if (!raw) return { body: "", note: "המייל לא נקרא" };
-  const p = plainText(raw, true);
-  if (files !== undefined) p.attachments = files;
+function inboxText(raw: string): { body: string; note: string | null } {
+  if (!raw) return { body: "", note: "המייל גדול מדי, ולא נקרא" };
+  const p = plainText(raw, false);
   const cut = raw.search(/\r?\n\r?\n/);
   const auto = automatic(parseHeaders(cut < 0 ? raw : raw.slice(0, cut)), "\u0000");
   const notes = [auto, p.attachments ? "צרופות: " + p.attachments + " (לא נשמרו)" : null, p.text === null ? "אין טקסט פשוט במייל" : null].filter(Boolean);
@@ -566,7 +587,7 @@ Deno.serve(async (req) => {
         if ((meta.size || 0) > MAX_RAW) return Response.json({ error: "message too large", size: meta.size }, { status: 413 });
         const one = await imap.fetchOne(String(uid), { source: true }, { uid: true });
         const raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
-        const p = plainText(raw);
+        const p = plainText(raw, false);
         const text = String(p.text ?? "").replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‍‪-‮⁦-⁩﻿]/g, "");
         const e = meta.envelope;
         const addr = (l?: { name?: string; address?: string }[]) => (l || []).map((a) => (a.name ? a.name + " " : "") + "<" + (a.address || "") + ">").join(", ").slice(0, 300);
@@ -640,10 +661,11 @@ Deno.serve(async (req) => {
     return v;
   }
   // one message: whole when it is small; else its headers and only its text part. plan says which parts are files, html is for their Content-IDs
-  async function readMail(uid: number, size: number): Promise<{ raw: string; plan: MailPlan; html: string; big: boolean }> {
+  async function readMail(uid: number, size: number): Promise<{ raw: string; plan: MailPlan; html: string; big: boolean; at: number }> {
     const big = size > MAX_RAW;
-    const m = await imap.fetchOne(String(uid), { uid: true, bodyStructure: true, ...(big ? { headers: true } : { source: true }) }, { uid: true });
-    if (!m) return { raw: "", plan: mailPlan(undefined), html: "", big };
+    const m = await imap.fetchOne(String(uid), { uid: true, bodyStructure: true, internalDate: true, ...(big ? { headers: true } : { source: true }) }, { uid: true });
+    if (!m) return { raw: "", plan: mailPlan(undefined), html: "", big, at: Date.now() };
+    const at = new Date((m as { internalDate?: Date | string }).internalDate || Date.now()).getTime();
     const plan = mailPlan(m.bodyStructure as BsNode);
     let raw = "", html = "";
     const htmlOf = async () => {
@@ -655,11 +677,11 @@ Deno.serve(async (req) => {
       raw = onlyPart(latin1String(m.headers as Uint8Array), node, node && !plan.report ? latin1String(await fetchPart(uid, node.part!, MAX_PART)) : "", plan.report);
     } else if (m.source) raw = latin1String(m.source as Uint8Array);   // bytes as they are (not windows-1252)
     if (plan.html && plan.files.some((f) => f.cid)) html = await htmlOf();
-    return { raw, plan, html, big };
+    return { raw, plan, html, big, at };
   }
   // the reply's files go to the "files" bucket, in the member's own folder of the place, as uploadFile in site/db.js does
   type Stored = { name: string; type: string; size: number; path: string; w?: number; h?: number };
-  async function storeFiles(uid: number, take: (FilePart & { kind: string })[], space: string, member: string, dropped: { name: string; why: string }[]): Promise<Stored[] | null> {
+  async function storeFiles(uid: number, take: (FilePart & { kind: string })[], space: string, member: string, dropped: { name: string; why: string }[], giveUp: boolean): Promise<Stored[] | null> {
     const done: Stored[] = [];
     for (const f of take) {
       let bytes: Uint8Array = await fetchPart(uid, f.part);
@@ -667,12 +689,13 @@ Deno.serve(async (req) => {
       else if (f.encoding === "quoted-printable") bytes = decodeTransfer(latin1String(bytes), "quoted-printable");
       let turned = false;
       if (f.kind === "image/jpeg") ({ bytes, turned } = cleanJpeg(bytes));
-      if (!bytes.length || bytes.length > MAX_FILE) { dropped.push({ name: f.name, why: bytes.length ? "גדול מ-20MB" : "קובץ ריק" }); continue; }
+      if (!bytes.length || bytes.length > maxFile) { dropped.push({ name: f.name, why: bytes.length ? "גדול מ-" + Math.floor(maxFile / 1048576) + "MB" : "קובץ ריק" }); continue; }
       const path = "spaces/" + space + "/" + member + "/" + crypto.randomUUID() + "." + (TYPE_EXT[f.kind] || "bin");
       const u = await sb.storage.from("files").upload(path, bytes, { contentType: f.kind, upsert: false, cacheControl: "3600" });
       if (u.error) {
         if (/mime|not supported|too large|maximum/i.test(u.error.message)) { dropped.push({ name: f.name, why: "האחסון סירב" }); continue; }
         console.error("upload", u.error.message);
+        if (giveUp) { dropped.push({ name: f.name, why: "תקלה בהעלאה" }); continue; }
         await removeFiles(done);
         return null;   // a passing failure: the next run tries the whole mail again
       }
@@ -686,6 +709,45 @@ Deno.serve(async (req) => {
     if (r.error) console.error("remove", r.error.message);
   }
   type Mail = Awaited<ReturnType<typeof readMail>>;
+  let maxFile = MAX_FILE;
+  // the members' addresses: on = the bridge is on for the member, members = every member who was not removed. A failed read stops the run
+  // (a member taken for a stranger would have the mail marked as handled)
+  const on = new Set<string>(), members = new Set<string>();
+  async function loadSenders() {
+    // bridge_senders (update-302) reads the members' addresses in the database, the sign-in ones among them
+    const r = await sb.rpc("bridge_senders", { key });
+    let list = r.data as { a: string; on: boolean }[] | null;
+    if (r.error) {
+      if (!/Could not find the function|does not exist/i.test(r.error.message)) throw new Error("members: " + r.error.message);
+      // the function went up before update-302: the addresses of the profiles alone, so the bridge does not stop
+      const p = await sb.from("profiles").select("id, email").is("removed_at", null).limit(1000);
+      const e = await sb.from("mail_bridge").select("member_id").eq("enabled", true);
+      if (p.error || e.error) throw new Error("members: " + (p.error || e.error)!.message);
+      const enabled = new Set((e.data as { member_id: string }[]).map((x) => x.member_id));
+      list = (p.data as { id: string; email: string | null }[]).map((x) => ({ a: String(x.email || ""), on: enabled.has(x.id) }));
+    }
+    for (const x of list || []) { const k = x.a.trim().toLowerCase(); if (!k) continue; members.add(k); if (x.on) on.add(k); }
+    const b = await sb.storage.getBucket("files");
+    maxFile = Math.min(MAX_FILE_TOP, Number(b.data?.file_size_limit) || MAX_FILE);
+  }
+  const tierOf = (from: { address?: string }[] | undefined) => senderTier(from, on, members);
+  // the short mail about files that did not get in: an answer to the member's own mail, marked automatic so nothing answers it back. Sent only after
+  // the mail was recorded as handled (bridge_seen), so once; a failure to send is only logged
+  async function tellMember(mail: Mail, to: string, dropped: { name: string; why: string }[], posted: boolean, newTopic = false) {
+    if (dry || !dropped.length) return;
+    try {
+      const cut = mail.raw.search(/\r?\n\r?\n/), h = parseHeaders(cut < 0 ? mail.raw : mail.raw.slice(0, cut));
+      const id = (/<[^<>\s]{3,300}>/.exec((h.get("message-id") || [""])[0]) || [""])[0];
+      const subject = decodeHeader((h.get("subject") || [""])[0]).replace(/[\u0000-\u001F\u007F]/g, " ").replace(/^\s*(re\s*:\s*)+/i, "").trim().slice(0, 150);
+      const refs = [...(h.get("references") || []).flatMap((x) => x.match(/<[^<>\s]{3,300}>/g) || []).slice(-10), ...(id ? [id] : [])];
+      const text = failNotice(dropped, posted, newTopic);
+      const smtp = nodemailer.createTransport({ host: "smtp.gmail.com", port: 465, secure: true, auth: { user: GMAIL_USER, pass: GMAIL_PASS } });
+      await smtp.sendMail({ from: `"לדעת" <${GMAIL_USER}>`, to, subject: "Re: " + (subject || "לדעת"), text,
+        html: '<div dir="rtl" style="white-space:pre-wrap">' + text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + "</div>",
+        headers: { "Auto-Submitted": "auto-replied" }, ...(id ? { inReplyTo: id, references: refs.join(" ") } : {}) });
+      smtp.close();
+    } catch (e) { console.error("notice", String(e)); }
+  }
   const report: unknown[] = [];
   // what this run looked at, so a run that "handled 0" can be told apart from one that saw nothing (INBOX mail in the last 4 days, mail to the bridge, other mail, All Mail replies)
   const scan = { inbox: 0, bridgeMail: 0, other: 0, allMail: 0, allMailSeen: 0, allMailReactions: 0, allMailInfo: [] as Record<string, unknown>[], events: [] as unknown[] };
@@ -714,8 +776,8 @@ Deno.serve(async (req) => {
   // a reply by mail (a personal address, or since update-283 an answer to a bridge mail): judged, then posted by bridge_post only, which repeats every check.
   // {retry: true} = nothing was decided (a database error): not marked, the next run tries again
   async function handleReply(mail: Mail, msgId: string, uid: number, tok?: string): Promise<{ ok: boolean; reason?: string; retry?: boolean; later?: boolean }> {
-    const raw = mail.raw, sel = pickFiles(mail.plan.files, mail.html);
-    const v = judge(raw, GMAIL_USER, tok, sel.take.length > 0);
+    const raw = mail.raw, sel = pickFiles(mail.plan.files, mail.html, maxFile);
+    const v = judge(raw, GMAIL_USER, tok, sel.take.length + sel.dropped.length > 0);
     if (v.skip !== undefined) {
       // quiet about mail that was not meant for the bridge at all; the rest is written for the management
       if (!dry && v.token) await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason: v.skip, who: v.from || "" });
@@ -730,20 +792,34 @@ Deno.serve(async (req) => {
     }
     const args = { key, tok: v.token, from_addr: v.from, msg: msgId, body: v.text };
     // files: bridge_post is first asked dry (every check, and the place), so nothing is uploaded for a mail that will be refused
-    let files: Stored[] = [];
-    if (sel.take.length) {
+    let files: Stored[] = [], checked = false;
+    if (sel.take.length || sel.dropped.length) {
       const d = await sb.rpc("bridge_post", { ...args, dry: true, files: [{}] });
       // before update-302 the function has no "files": the text is posted alone, as before, and the files are logged
       if (d.error && /Could not find the function|does not exist/i.test(d.error.message)) sel.take.splice(0).forEach((f) => sel.dropped.push({ name: f.name, why: "האתר עוד לא מקבל קבצים במייל" }));
       else if (d.error) { report.push({ uid, error: d.error.message }); return { ok: false, retry: true }; }
       else {
-        const p = d.data as { ok: boolean; member?: string; space?: string };
+        const p = d.data as { ok: boolean; reason?: string; member?: string; space?: string };
+        checked = p.ok;
+        // refused for another reason (the bridge is off, another address...): the real call below records it, without files
         if (p.ok && !dry) {
-          const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped);
+          const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped, Date.now() - mail.at > RETRY_UPLOAD);
           if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true, later: true }; }
           files = stored;
         }
       }
+    }
+    // no text and no file that got in: nothing to post. Recorded once, and the member is told
+    if (!v.text && !files.length && !(dry && sel.take.length)) {
+      const reason = "לא היה טקסט, והקובץ לא צורף";
+      if (!dry) {
+        const w = await sb.rpc("bridge_log", { key, tok: v.token, msg: msgId, reason, who: v.from });
+        if (w.error) { report.push({ uid, error: w.error.message }); return { ok: false, retry: true }; }
+        // only when the database's own checks passed (the dry call): a member whose reply would be accepted
+        if (checked) await tellMember(mail, v.from, sel.dropped, false);
+      }
+      report.push({ uid, from: v.from, ok: false, reason, dropped: sel.dropped });
+      return { ok: false, reason };
     }
     const r = await sb.rpc("bridge_post", { ...args, dry, ...(dry && sel.take.length ? { files: [{}] } : files.length ? { files } : {}) });
     if (r.error) { await removeFiles(files); report.push({ uid, error: r.error.message }); return { ok: false, retry: true }; }
@@ -757,6 +833,7 @@ Deno.serve(async (req) => {
         const w = await sb.from("bridge_events").insert(notes.map((n) => ({ kind: "refused", member_id: outcome.member, space_id: outcome.space, reason: n.slice(0, 80), who: v.from.slice(0, 120) })));
         if (w.error) console.error("bridge_events", w.error.message);
       }
+      await tellMember(mail, v.from, sel.dropped, true);
     }
     report.push({ uid, from: v.from, ...outcome, ...(sel.take.length || sel.dropped.length || sel.inline ? { files: dry ? sel.take.map((f) => f.name) : files.map((f) => f.name), dropped: sel.dropped, inline: sel.inline } : {}), ...(dry ? { preview: v.text.slice(0, 200) } : {}) });
     // the AI representative was tagged in the mail (update-159): site/functions/ai answers, server to server, with the service key
@@ -768,6 +845,7 @@ Deno.serve(async (req) => {
     return outcome;
   }
   try {
+    if (!body.probe) await loadSenders();
     const lock = await imap.getMailboxLock("INBOX");
     try {
       if (body.probe) return Response.json({ probe: "ok", inbox: (imap.mailbox as { exists?: number }).exists });
@@ -777,20 +855,31 @@ Deno.serve(async (req) => {
       const plus = GMAIL_USER.split("@")[0].toLowerCase() + "+";
       const recent = (await imap.search({ since }, { uid: true })) || [];
       scan.inbox = recent.length;
-      const cands: { uid: number; id: string }[] = [], topics: { uid: number; id: string }[] = [];
+      type Cand = { uid: number; id: string; tier: 0 | 1 | 2; env: Env };
+      const cands: Cand[] = [], topics: Cand[] = [];
       const topicPlus = new RegExp("^" + plus.replace(/[.+]/g, "\\$&") + "new[0-9a-f]{64}@");
       // the mailbox's own address, for the members' "new discussion" addresses (update-267; quietly skipped before it is installed)
       if (!dry) { const ti = await sb.rpc("topic_inbox", { key, addr: GMAIL_USER }); if (ti.error && !/topic_inbox/.test(ti.error.message)) console.error("topic_inbox", ti.error.message); }
-      type Env = { messageId?: string; subject?: string; date?: Date | string; from?: { name?: string; address?: string }[] };
-      const others: { uid: number; id: string; env: Env }[] = [];
+      type Env = { messageId?: string; subject?: string; date?: Date | string; from?: { name?: string; address?: string }[]; to?: { address?: string }[]; cc?: { address?: string }[] };
+      const others: Cand[] = [];
       const me = GMAIL_USER.toLowerCase();
       if (recent.length) for await (const m of imap.fetch(recent.slice(-300), { uid: true, envelope: true }, { uid: true })) {
         const to = [...(m.envelope?.to || []), ...(m.envelope?.cc || [])];
-        if (to.some((a) => topicPlus.test((a.address || "").toLowerCase()))) topics.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) });
-        else if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200) }); }
-        else if (!(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) others.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), env: m.envelope || {} });
+        const c: Cand = { uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), tier: tierOf(m.envelope?.from), env: m.envelope || {} };
+        if (to.some((a) => topicPlus.test((a.address || "").toLowerCase()))) topics.push(c);
+        else if (to.some((a) => (a.address || "").toLowerCase().startsWith(plus))) { if (bridged) cands.push(c); }
+        else if (!(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) others.push(c);
       }
       scan.bridgeMail = cands.length + topics.length; scan.other = others.length;
+      // the members whose bridge is on first, then the other members, then the rest; the newest first inside each
+      const byTier = (a: Cand, b: Cand) => (a.tier || 3) - (b.tier || 3) || b.uid - a.uid;
+      // a plus-address mail from an address that is not a member's is not opened: one line in the log, from its envelope alone
+      const stranger = async (c: Cand, fn: "bridge_log" | "topic_log") => {
+        const to = [...(c.env.to || []), ...(c.env.cc || [])].map((a) => (a.address || "").toLowerCase()).join(" ");
+        const tok = (/\+(?:new)?([0-9a-f]{64})@/.exec(to) || [])[1] || null;
+        if (!dry) await sb.rpc(fn, { key, tok, msg: c.id || "none:uid" + c.uid, reason: "השולח אינו חבר", who: String(c.env.from?.[0]?.address || "").slice(0, 120) });
+        return { ok: false, reason: "השולח אינו חבר" };
+      };
       // every other mail, once, into site_inbox (update-260). Gmail's own read/unread is left as it is (the source is fetched with PEEK)
       if (others.length) {
         const oids = others.map((o) => o.id).filter(Boolean);
@@ -801,11 +890,17 @@ Deno.serve(async (req) => {
           // a reaction already handled (update-282) is in bridge_seen, not in site_inbox
           if (oids.length) for (const x of ((await sb.from("bridge_seen").select("msg").in("msg", oids)).data || []) as { msg: string }[]) have.add(x.msg);
           const rows: Record<string, unknown>[] = [];
-          for (const o of others.filter((x) => !x.id || !have.has(x.id)).slice(-30)) {
+          for (const o of others.filter((x) => !x.id || !have.has(x.id)).sort(byTier).slice(0, 30)) {
             const meta = await imap.fetchOne(String(o.uid), { uid: true, size: true }, { uid: true });
-            const mail = await readMail(o.uid, meta ? meta.size || 0 : 0), raw = mail.raw;
+            const size = meta ? meta.size || 0 : 0;
+            let raw = "", mail: Mail | null = null;
+            if (o.tier && bridged) { mail = await readMail(o.uid, size); raw = mail.raw; }
+            else if (meta && size <= MAX_RAW) {   // the site inbox, as before
+              const one = await imap.fetchOne(String(o.uid), { source: true }, { uid: true });
+              raw = one && one.source ? latin1String(one.source as Uint8Array) : "";
+            }
             // a Gmail reaction on a bridge mail comes to the site's own address (not to a personal one): handled here, and kept out of the inbox (update-282)
-            if (raw && bridged && reactionPart(raw).found) {
+            if (mail && raw && reactionPart(raw).found) {
               const mid = o.id || "none:" + await sha(o.uid + raw.slice(0, 2000));
               const x = await handleReaction(raw, mid);
               if (!x.retry) { report.push({ uid: o.uid, reaction: true, ...x }); continue; }
@@ -813,7 +908,7 @@ Deno.serve(async (req) => {
             // a plain reply to a bridge mail (update-283): the mail came to the site's own address, and the database finds the member and the place by the
             // Message-IDs it answers. Posted by bridge_post with the same checks as a reply to a personal address. Before update-283 is installed, or when no
             // id is a bridge mail, it stays an ordinary incoming mail (site_inbox), as before.
-            if (raw && bridged) {
+            if (mail && raw) {
               const refs = replyRefs(raw);
               const tr = refs.length ? await sb.rpc("bridge_reply_token", { key, refs }) : null;
               if (tr && !tr.error && typeof tr.data === "string" && tr.data) {
@@ -823,7 +918,8 @@ Deno.serve(async (req) => {
                 if (!x.retry) { if (x.ok === false && !report.some((y) => (y as { uid: number }).uid === o.uid)) report.push({ uid: o.uid, ok: false, reason: x.reason }); continue; }
               }
             }
-            const it = inboxText(raw, mail.big ? mail.plan.files.length : undefined), f = (o.env.from || [])[0] || {};
+            if (mail?.big) raw = "";   // the site inbox keeps a big mail as before: not read
+            const it = inboxText(raw), f = (o.env.from || [])[0] || {};
             const clip = (s: unknown, n: number) => String(s || "").replace(/[\u0000-\u001F\u007F‪-‮⁦-⁩]/g, " ").trim().slice(0, n);
             rows.push({ msg: o.id || "none:" + await sha(o.uid + raw.slice(0, 2000)), from_addr: clip(f.address, 320), from_name: clip(f.name, 200), subject: clip(o.env.subject, 300),
               body: it.body, note: it.note, sent_at: o.env.date ? new Date(o.env.date).toISOString() : null });
@@ -837,9 +933,15 @@ Deno.serve(async (req) => {
       const ids = cands.map((c) => c.id).filter(Boolean);
       const done = ids.length ? await sb.from("bridge_seen").select("msg").in("msg", ids) : { data: [] };   // if this read fails, bridge_post still refuses a repeat
       const handled = new Set(((done.data || []) as { msg: string }[]).map((x) => x.msg));
-      const uids = cands.filter((c) => !handled.has(c.id)).slice(0, 20).map((c) => c.uid);
+      const fresh = cands.filter((c) => !handled.has(c.id)).sort(byTier);
+      for (const c of fresh.filter((x) => !x.tier).slice(0, 20)) {
+        report.push({ uid: c.uid, ...(await stranger(c, "bridge_log")) });
+        if (!dry) await imap.messageFlagsAdd(String(c.uid), ["\\Seen"], { uid: true });
+      }
+      const uids = fresh.filter((c) => c.tier).slice(0, 20).map((c) => c.uid);
       const metas: { uid: number; size: number }[] = [];
-      for await (const m of imap.fetch(uids, { uid: true, size: true }, { uid: true })) metas.push({ uid: m.uid, size: m.size || 0 });
+      if (uids.length) for await (const m of imap.fetch(uids, { uid: true, size: true }, { uid: true })) metas.push({ uid: m.uid, size: m.size || 0 });
+      metas.sort((a, b) => uids.indexOf(a.uid) - uids.indexOf(b.uid));
       for (const m of metas) {
         let msgId = "";
         const mail = await readMail(m.uid, m.size), raw = mail.raw;
@@ -869,14 +971,19 @@ Deno.serve(async (req) => {
         const tids = topics.map((c) => c.id).filter(Boolean);
         const tdone = tids.length ? await sb.from("bridge_seen").select("msg").in("msg", tids) : { data: [] };
         const thandled = new Set(((tdone.data || []) as { msg: string }[]).map((x) => x.msg));
-        const tuids = topics.filter((c) => !thandled.has(c.id)).slice(0, 10).map((c) => c.uid);
+        const tfresh = topics.filter((c) => !thandled.has(c.id)).sort(byTier);
+        for (const c of tfresh.filter((x) => !x.tier).slice(0, 10)) {
+          report.push({ topic: c.uid, ...(await stranger(c, "topic_log")) });
+          if (!dry) await imap.messageFlagsAdd(String(c.uid), ["\\Seen"], { uid: true });
+        }
+        const tuids = tfresh.filter((c) => c.tier).slice(0, 10).map((c) => c.uid);
         const tmetas: { uid: number; size: number }[] = [];
         if (tuids.length) for await (const m of imap.fetch(tuids, { uid: true, size: true }, { uid: true })) tmetas.push({ uid: m.uid, size: m.size || 0 });
         const svc = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "", base = Deno.env.get("SUPABASE_URL") || "";
         const call = (fn: string, payload: unknown) => fetch(base + "/functions/v1/" + fn, { method: "POST", headers: { Authorization: "Bearer " + svc, "Content-Type": "application/json" },
           body: JSON.stringify(payload), signal: AbortSignal.timeout(90000) }).then((x) => x.text()).catch((e) => { console.error(fn, String(e)); return ""; });
         for (const m of tmetas) {
-          const mail = await readMail(m.uid, m.size), raw = mail.raw;   // files of a new discussion are not attached
+          const mail = await readMail(m.uid, m.size), raw = mail.raw;   // files of a new discussion are not attached; the member is told
           const cut = raw.search(/\r?\n\r?\n/);
           const hh = parseHeaders(cut < 0 ? raw : raw.slice(0, cut));
           const msgId = ((hh.get("message-id") || [""])[0] || "").slice(0, 200) || "none:" + await sha(m.uid + raw.slice(0, 2000));
@@ -894,8 +1001,12 @@ Deno.serve(async (req) => {
               if (r.error) { report.push({ topic: m.uid, error: r.error.message }); continue; }   // not marked: the next run tries again
               const out = r.data as { ok: boolean; reason?: string; thread?: string; post?: string; ai?: boolean };
               report.push({ topic: m.uid, from: v.from, ...out, ...(dry ? { title: v.title, preview: v.text.slice(0, 200) } : {}) });
-              const extra = pickFiles(mail.plan.files, mail.html).take;
-              if (!dry && out.ok && extra.length) await sb.from("bridge_events").insert({ kind: "refused", reason: ("בדיון חדש במייל לא מצרפים קבצים: " + extra.map((f) => f.name).join(", ")).slice(0, 80), who: v.from.slice(0, 120) });
+              const sel = pickFiles(mail.plan.files, mail.html, maxFile);
+              const extra = [...sel.take.map((f) => ({ name: f.name, why: "בדיון חדש במייל לא מצרפים קבצים" })), ...sel.dropped];
+              if (!dry && out.ok && extra.length) {
+                await sb.from("bridge_events").insert({ kind: "refused", reason: ("בדיון חדש במייל לא מצרפים קבצים: " + extra.map((f) => f.name).join(", ")).slice(0, 80), who: v.from.slice(0, 120) });
+                await tellMember(mail, v.from, extra, true, true);
+              }
               if (!dry && out.ok && out.post && out.thread) {
                 // the check is the site's own: ״עוזר AI: קוד אתי״ (guard_source, update-96/99) reads every post in the open forum, this one too, and
                 // brings what it marks to ועדת רוח האתר. (aiCheckPost's old "flag" question is off on the site since 12.11.) A tag of the representative:
@@ -923,6 +1034,7 @@ Deno.serve(async (req) => {
           const cand: { uid: number; id: string; mine: boolean; at: string }[] = [];
           if (found.length) for await (const m of imap.fetch(found.slice(-100), { uid: true, envelope: true }, { uid: true })) {
             // the site's own mail (the reactions it sends) is listed for the diagnostics, never handled
+            if (!tierOf(m.envelope?.from) && !(m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me)) continue;   // not a member's: not opened
             cand.push({ uid: m.uid, id: (m.envelope?.messageId || "").slice(0, 200), at: m.envelope?.date ? new Date(m.envelope.date).toISOString() : "",
               mine: (m.envelope?.from || []).some((a) => (a.address || "").toLowerCase() === me) });
           }
@@ -939,7 +1051,7 @@ Deno.serve(async (req) => {
             const meta = await imap.fetchOne(String(c.uid), { uid: true, size: true }, { uid: true });
             info.size = meta?.size || 0;
             let raw = "";
-            if (meta && (meta.size || 0) <= MAX_RAW) {
+            if (!c.mine && meta && (meta.size || 0) <= MAX_RAW) {
               const one = await imap.fetchOne(String(c.uid), { source: true }, { uid: true });
               raw = one && one.source ? Array.from(one.source as Uint8Array, (b) => String.fromCharCode(b)).join("") : "";
             }

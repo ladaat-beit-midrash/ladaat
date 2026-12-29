@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly, htmlNew, htmlToText, mailPlan, onlyPart, pickFiles, fileKind, cleanJpeg, imageSize };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly, htmlNew, htmlToText, mailPlan, onlyPart, pickFiles, fileKind, cleanJpeg, imageSize, senderTier, failNotice };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -101,9 +101,9 @@ t("site_inbox: plain text only, attachments and HTML counted, automatic mail nam
   const r = m.inboxText(bin("From: a@b.org\r\nSubject: x\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nשלום‮ רב\n\n\n\nתודה\n> מה שנכתב קודם"));
   assert.equal(r.body, "שלום רב\n\nתודה\n> מה שנכתב קודם"); assert.equal(r.note, null);
   const html = bin("From: a@b.org\r\nContent-Type: multipart/mixed; boundary=\"B\"\r\n\r\n--B\r\nContent-Type: text/html\r\n\r\n<b>hi</b>\r\n--B\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment\r\n\r\nxx\r\n--B--");
-  const h = m.inboxText(html); assert.equal(h.body, "hi"); assert.match(h.note, /צרופות: 1/);
+  const h = m.inboxText(html); assert.equal(h.body, ""); assert.match(h.note, /צרופות: 1/); assert.match(h.note, /אין טקסט פשוט/);
   assert.equal(m.inboxText(bin("From: x@y.org\r\nAuto-Submitted: auto-replied\r\n\r\nאני בחופשה")).note, "מענה אוטומטי");
-  assert.equal(m.inboxText("").note, "המייל לא נקרא");
+  assert.equal(m.inboxText("").note, "המייל גדול מדי, ולא נקרא");
   assert.ok(m.inboxText(bin("From: a@b.org\r\n\r\n" + "מילה ".repeat(1500))).body.length <= 4002);
 });
 t("a new discussion by mail (update-267)", () => {
@@ -289,6 +289,18 @@ t("JPEG: EXIF and the place are dropped, the orientation stays", () => {
   assert.ok(!Buffer.from(r.bytes).includes("GPSSECRET")); assert.equal(r.turned, true);
   assert.equal(m.cleanJpeg(r.bytes).turned, true);   // the orientation that was written back is read again
   assert.deepEqual(m.imageSize(r.bytes, "image/jpeg", r.turned), { w: 10, h: 20 });
+});
+t("only members' mail is opened: the bridge's members first", () => {
+  const on = new Set(["a@x.com"]), all = new Set(["a@x.com", "b@x.com"]);
+  assert.equal(m.senderTier([{ address: "A@x.com" }], on, all), 1);
+  assert.equal(m.senderTier([{ address: "b@x.com" }], on, all), 2);
+  assert.equal(m.senderTier([{ address: "c@x.com" }], on, all), 0);
+  assert.equal(m.senderTier([{ address: "a@x.com" }, { address: "c@x.com" }], on, all), 0);
+});
+t("the mail about a file that did not get in", () => {
+  const n = m.failNotice([{ name: "a.zip", why: "סוג קובץ שהאתר לא מתיר" }], true);
+  assert.match(n, /נכנסה לאתר, אבל הקובץ הזה לא עלה/); assert.match(n, /• a\.zip: סוג/); assert.match(n, /הנהלת בית המדרש$/);
+  assert.match(m.failNotice([{ name: "a", why: "x" }], false), /לא נכנסה לאתר/);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });

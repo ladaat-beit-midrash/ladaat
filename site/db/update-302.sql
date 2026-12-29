@@ -2,6 +2,8 @@
 -- bridge_post מקבלת files (jsonb, ברירת מחדל null): הקבצים שהפונקציה mailbridge העלתה לסל 'files', בתיקייה של החבר במקום של התשובה
 -- (spaces/<המקום>/<החבר>/…, אותו מבנה ש-uploadFile באתר כותב). כל בדיקות הסוג נשארות (posts_files_shape, post_files_ok, והסל עצמו).
 -- הודעה בלי טקסט מתקבלת רק כשיש בה קובץ. כל שאר הבדיקות כמו ב-update-290. הקריאה הישנה (בלי files) ממשיכה לעבוד.
+-- bridge_senders(key): כתובות החברים שלא הוסרו (הפרופיל, חשבון הכניסה והכתובת הנוספת לכניסה), ואם הגשר דלוק אצלם. הגשר פותח רק מייל
+-- מכתובת כזו: קודם ממי שהגשר דלוק אצלו, ואחר כך משאר החברים. מחזירה כתובות, ולכן פתוחה לשרת בלבד ודורשת את מפתח הגשר.
 -- בטוח להריץ שוב. ביטול: update-302-revert.sql.
 -- privacy: אין טבלה, עמודה או כלל קריאה חדש. מי קורא את הקובץ: can_read_file, כמו בהעלאה מהאתר. הפונקציה service_role בלבד, והנתיב נבדק מול המקום והחבר של האסימון.
 -- privacy-test: site/tools/staging/bridge-files-test.js (באתר הניסיון)
@@ -111,5 +113,20 @@ end $$;
 
 revoke all on function public.bridge_post(text, text, text, text, text, boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.bridge_post(text, text, text, text, text, boolean, jsonb) to service_role;
+
+create or replace function public.bridge_senders(key text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.bridge_key_ok(key) then raise exception 'bad key'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('a', t.a, 'on', t.on_)) from (
+    select lower(btrim(x.a)) as a, bool_or(exists (select 1 from mail_bridge b where b.member_id = p.id and b.enabled)) as on_
+      from profiles p
+      cross join lateral (values (p.email), ((select u.email::text from auth.users u where u.id = p.id)),
+                                 ((select l.email from login_emails l where l.member_id = p.id))) x(a)
+     where p.removed_at is null and btrim(coalesce(x.a, '')) <> ''
+     group by 1) t), '[]'::jsonb);
+end $$;
+revoke all on function public.bridge_senders(text) from public, anon, authenticated;
+grant execute on function public.bridge_senders(text) to service_role;
 
 select 'עדכון 302 הותקן: קבצים בגשר המייל' as status;

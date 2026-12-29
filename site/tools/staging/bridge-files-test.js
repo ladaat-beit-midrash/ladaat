@@ -1,6 +1,7 @@
 // קבצים בגשר המייל (update-302, 29.12.2026): בדיקה באתר הניסיון בלבד. api.js מסרב לאתר החי. הכול בתוך עסקה שמתבטלת.
 //   node site/tools/staging/bridge-files-test.js
 // 1. bridge_post עם files: הודעה נכתבת עם הקבצים, גם בלי טקסט. 2. נתיב של חבר אחר, של מקום אחר או עם "..": נדחה.
+// 6. bridge_senders מחזירה את כתובת החבר ואת מצב הגשר, וסגורה ל-anon ול-authenticated.
 // 3. בלי קבצים ובלי טקסט: "הודעה ריקה". 4. הקריאה הישנה (בלי files) עובדת. 5. הפונקציה סגורה ל-anon ול-authenticated.
 const { STAGING, sql } = require("./api");
 const KEY = "(select decrypted_secret from vault.decrypted_secrets where name = 'mail_hook_key')";
@@ -30,6 +31,9 @@ const KEY = "(select decrypted_secret from vault.decrypted_secrets where name = 
       if not (r->>'ok')::boolean then raise exception '4: %', r; end if;
       if has_function_privilege('anon', 'public.bridge_post(text,text,text,text,text,boolean,jsonb)', 'execute')
         or has_function_privilege('authenticated', 'public.bridge_post(text,text,text,text,text,boolean,jsonb)', 'execute') then raise exception '5'; end if;
+      if not exists (select 1 from jsonb_array_elements(public.bridge_senders(k)) x where x->>'a' = lower(em) and (x->>'on')::boolean) then raise exception '6'; end if;
+      if has_function_privilege('anon', 'public.bridge_senders(text)', 'execute')
+        or has_function_privilege('authenticated', 'public.bridge_senders(text)', 'execute') then raise exception '7'; end if;
     end $t$;
     rollback;`);
   console.log("הכול עבר");
