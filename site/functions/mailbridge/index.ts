@@ -28,7 +28,7 @@ import nodemailer from "npm:nodemailer@6.9.16";
 const TOKEN_RE = /^[0-9a-f]{64}$/;
 const MAX_RAW = 300_000;       // a message bigger than this is not read whole, only its headers and its text part
 const MAX_PART = 2_000_000;    // the most that is fetched of a text part
-const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;   // the "files" bucket's own limit is used; this is for when it cannot be read
+const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 20;   // the "files" bucket's own limit is used; this is for when it cannot be read
 const MAX_FILE_TOP = 50 * 1024 * 1024;               // never more, whatever the bucket says (the function's memory)
 const MAX_TRIES = 3;                                 // after this many tries that did not end (a failure, or the function fell) the files are given up
 const MAX_TEXT = 4000;         // the longest reply that is posted
