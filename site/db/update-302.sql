@@ -10,10 +10,9 @@
 -- privacy-review: עובד גשר המייל (בדיקה עצמית), 29.12.2026. לפני החי: סקירת המנהל.
 -- married-trace: אין טבלה חדשה.
 
--- the old signature goes: two functions with the same named arguments would make the call ambiguous
-drop function if exists public.bridge_post(text, text, text, text, text, boolean);
-
-create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean default false, files jsonb default null)
+-- two forms, and never two that fit one call: the one with "files" has no defaults, and the old six-argument form passes on to it. So running an
+-- older update again (290, 284...) only replaces the six-argument form, and the bridge goes on working.
+create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean, files jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare tk bridge_tokens; pr profiles; txt text := left(btrim(coalesce(body, '')), 4000); why text; new_id uuid; fl jsonb := case when jsonb_typeof(files) = 'array' then nullif(files, '[]'::jsonb) end; tagged uuid[]; th_title text; sp_name text; ai_tag boolean;
 begin
@@ -111,6 +110,13 @@ begin
   return jsonb_build_object('ok', true, 'member', tk.member_id, 'space', tk.space_id, 'thread', tk.thread_id, 'post', new_id, 'ai', coalesce(ai_tag, false));
 end $$;
 
+create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean default false)
+returns jsonb language sql security definer set search_path = public as $$
+  select public.bridge_post(key, tok, from_addr, msg, body, dry, null::jsonb)
+$$;
+
+revoke all on function public.bridge_post(text, text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.bridge_post(text, text, text, text, text, boolean) to service_role;
 revoke all on function public.bridge_post(text, text, text, text, text, boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.bridge_post(text, text, text, text, text, boolean, jsonb) to service_role;
 
