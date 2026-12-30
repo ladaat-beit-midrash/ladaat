@@ -7,7 +7,7 @@
 -- בטוח להריץ שוב. ביטול: update-302-revert.sql.
 -- privacy: אין טבלה, עמודה או כלל קריאה חדש. מי קורא את הקובץ: can_read_file, כמו בהעלאה מהאתר. הפונקציה service_role בלבד, והנתיב נבדק מול המקום והחבר של האסימון.
 -- privacy-test: site/tools/staging/bridge-files-test.js (באתר הניסיון)
--- privacy-review: עובד גשר המייל (בדיקה עצמית), 29.12.2026. לפני החי: סקירת המנהל.
+-- privacy-review: המנהל, 30.12.2026 (פונקציות service_role בלבד, קריאת קובץ לפי can_read_file)
 -- married-trace: אין טבלה חדשה.
 
 -- two forms, and never two that fit one call: the one with "files" has no defaults, and the old six-argument form passes on to it. So running an
