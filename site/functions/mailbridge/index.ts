@@ -30,7 +30,7 @@ const MAX_RAW = 300_000;       // a message bigger than this is not read whole, 
 const MAX_PART = 2_000_000;    // the most that is fetched of a text part
 const MAX_FILE = 20 * 1024 * 1024, MAX_FILES = 10;   // the "files" bucket's own limit is used; this is for when it cannot be read
 const MAX_FILE_TOP = 50 * 1024 * 1024;               // never more, whatever the bucket says (the function's memory)
-const RETRY_UPLOAD = 30 * 60_000;                    // a file that still cannot be stored after this is given up, and the member is told
+const MAX_TRIES = 3;                                 // after this many tries that did not end (a failure, or the function fell) the files are given up
 const MAX_TEXT = 4000;         // the longest reply that is posted
 
 type Headers = Map<string, string[]>;
@@ -681,12 +681,16 @@ Deno.serve(async (req) => {
   }
   // the reply's files go to the "files" bucket, in the member's own folder of the place, as uploadFile in site/db.js does
   type Stored = { name: string; type: string; size: number; path: string; w?: number; h?: number };
-  async function storeFiles(uid: number, take: (FilePart & { kind: string })[], space: string, member: string, dropped: { name: string; why: string }[], giveUp: boolean): Promise<Stored[] | null> {
+  async function storeFiles(uid: number, take: (FilePart & { kind: string })[], space: string, member: string, dropped: { name: string; why: string }[]): Promise<Stored[] | null> {
     const done: Stored[] = [];
     for (const f of take) {
-      let bytes: Uint8Array = await fetchPart(uid, f.part);
-      if (f.encoding === "base64") bytes = Buffer.from(latin1String(bytes), "base64");
-      else if (f.encoding === "quoted-printable") bytes = decodeTransfer(latin1String(bytes), "quoted-printable");
+      // in pieces, decoded on the way (imapflow's download), so a big file is held once and not also as its base64 text
+      const d = await imap.download(String(uid), f.part, { uid: true, chunkSize: 512 * 1024 });
+      const chunks: Uint8Array[] = [];
+      let size = 0;
+      if (d.content) for await (const c of d.content as AsyncIterable<Uint8Array>) { size += c.length; if (size <= maxFile) chunks.push(c); }
+      let bytes: Uint8Array = size > maxFile ? new Uint8Array(maxFile + 1) : Buffer.concat(chunks);
+      chunks.length = 0;
       let turned = false;
       if (f.kind === "image/jpeg") ({ bytes, turned } = cleanJpeg(bytes));
       if (!bytes.length || bytes.length > maxFile) { dropped.push({ name: f.name, why: bytes.length ? "גדול מ-" + Math.floor(maxFile / 1048576) + "MB" : "קובץ ריק" }); continue; }
@@ -695,7 +699,6 @@ Deno.serve(async (req) => {
       if (u.error) {
         if (/mime|not supported|too large|maximum/i.test(u.error.message)) { dropped.push({ name: f.name, why: "האחסון סירב" }); continue; }
         console.error("upload", u.error.message);
-        if (giveUp) { dropped.push({ name: f.name, why: "תקלה בהעלאה" }); continue; }
         await removeFiles(done);
         return null;   // a passing failure: the next run tries the whole mail again
       }
@@ -802,10 +805,20 @@ Deno.serve(async (req) => {
         const p = d.data as { ok: boolean; reason?: string; member?: string; space?: string };
         checked = p.ok;
         // refused for another reason (the bridge is off, another address...): the real call below records it, without files
-        if (p.ok && !dry) {
-          const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped, Date.now() - mail.at > RETRY_UPLOAD);
-          if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true, later: true }; }
-          files = stored;
+        if (p.ok && !dry && sel.take.length) {
+          // a line in the log before each try, taken out when it ends: so a mail whose files fell the function or the storage again and
+          // again does not stop the bridge. The text goes in without them, and the member is told
+          const mark = "ניסיון העלאה " + (await sha(msgId)).slice(0, 16);
+          const tried = await sb.from("bridge_events").select("id").eq("reason", mark);
+          if (tried.error) { report.push({ uid, error: tried.error.message }); return { ok: false, retry: true, later: true }; }
+          if ((tried.data || []).length >= MAX_TRIES) sel.take.splice(0).forEach((f) => sel.dropped.push({ name: f.name, why: "תקלה בהעלאה" }));
+          else {
+            await sb.from("bridge_events").insert({ kind: "refused", member_id: p.member, space_id: p.space, reason: mark, who: v.from.slice(0, 120) });
+            const stored = await storeFiles(uid, sel.take, p.space!, p.member!, sel.dropped);
+            if (!stored) { report.push({ uid, error: "file upload failed" }); return { ok: false, retry: true, later: true }; }
+            files = stored;
+          }
+          await sb.from("bridge_events").delete().eq("reason", mark);
         }
       }
     }
