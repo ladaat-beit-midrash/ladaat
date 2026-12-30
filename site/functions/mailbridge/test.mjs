@@ -11,7 +11,7 @@ const core = src.slice(src.indexOf("// <core>"), src.indexOf("// </core>"));
 const tmpDir = path.join(here, "..", "..", "..", "משרד", "זמני");
 fs.mkdirSync(tmpDir, { recursive: true });
 const tmp = path.join(tmpDir, "bridge-core-test.ts");
-fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly };\n");
+fs.writeFileSync(tmp, core + "\nexport { judge, cleanBody, authFailure, singleAddress, findToken, automatic, parseHeaders, plainText, inboxText, judgeTopic, decodeHeader, topicTitle, findTopicToken, reactionPart, reactionEmoji, judgeReaction, replyRefs, partTypes, emojiOnly, htmlNew, htmlToText, mailPlan, onlyPart, pickFiles, fileKind, cleanJpeg, imageSize, senderTier, failNotice };\n");
 const m = await import(pathToFileURL(tmp).href);
 
 const ME = "site.ladaat@gmail.com", TOK = "a".repeat(32) + "0123456789abcdef".repeat(2);
@@ -39,7 +39,7 @@ t("multipart: plain text is used, html and attachments are not", () => {
   const v = m.judge(mail({ ct: 'multipart/alternative; boundary="B"', body }), ME);
   assert.equal(v.text, "הטקסט");
   const htmlOnly = m.judge(mail({ ct: "text/html", body: "<p>hi</p>" }), ME);
-  assert.match(htmlOnly.skip, /טקסט פשוט/);
+  assert.equal(htmlOnly.text, "hi");   // 29.12: no plain part, so the HTML as plain text
 });
 t("token: missing, malformed, two, wrong mailbox", () => {
   assert.ok(m.judge(mail({ to: `site.ladaat@gmail.com` }), ME).skip);
@@ -237,6 +237,70 @@ t("emoji-only reply: one of the nine marks, alone or repeated, after the quote a
   assert.equal(m.judge(plain({ enc: "Content-Transfer-Encoding: quoted-printable\r\n", body: "=F0=9F=91=8D" }), ME, TOK).emoji, "\u{1F44D}");
   // an ordinary reply carries emoji: null
   assert.equal(m.judge(plain(), ME, TOK).emoji, null);
+});
+
+// ---- 29.12: a big mail read by its structure, and attachments ----
+const HTML = '<div dir="rtl">תשובה<div><br></div><div>שורה &amp; עוד</div><img src="cid:new1"></div><div class="gmail_signature"><img src="cid:sig"></div><div class="gmail_quote"><div>בתאריך … מאת x:</div><blockquote>ציטוט<img src="cid:old"></blockquote></div>';
+t("HTML without a plain part: the new text only, as text", () => {
+  assert.equal(m.htmlToText(m.htmlNew(HTML)), "תשובה\n\nשורה & עוד");
+  assert.equal(m.htmlToText("<style>a{}</style><p>א<br>ב</p><script>x()</script>&#1490;"), "א\nב\nג");
+  assert.equal(m.cleanBody("ראה [image: a.png] כאן [cid:x@y]"), "ראה  כאן");
+});
+const BS = { type: "multipart/mixed", childNodes: [
+  { type: "multipart/related", part: "1", childNodes: [
+    { type: "multipart/alternative", part: "1.1", childNodes: [
+      { type: "text/plain", part: "1.1.1", encoding: "base64", parameters: { charset: "UTF-8" }, size: 100 },
+      { type: "text/html", part: "1.1.2", encoding: "quoted-printable", parameters: { charset: "UTF-8" }, size: 400 }] },
+    { type: "image/png", part: "1.2", id: "<new1>", disposition: "inline", size: 90000, encoding: "base64" },
+    { type: "image/png", part: "1.3", id: "<sig>", disposition: "inline", size: 90000, encoding: "base64" },
+    { type: "image/png", part: "1.4", id: "<old>", disposition: "attachment", size: 90000, encoding: "base64" },
+    { type: "image/gif", part: "1.5", id: "<unused>", disposition: "inline", size: 90000, encoding: "base64" }] },
+  { type: "application/pdf", part: "2", disposition: "attachment", dispositionParameters: { filename: "מאמר.pdf" }, size: 500000, encoding: "base64" },
+  { type: "image/jpeg", part: "3", id: "<f_1>", disposition: "attachment", parameters: { name: "a.jpg" }, size: 500000, encoding: "base64" },
+  { type: "application/zip", part: "4", disposition: "attachment", dispositionParameters: { filename: "x.zip" }, size: 10 },
+  { type: "application/octet-stream", part: "5", disposition: "attachment", dispositionParameters: { filename: "big.pdf" }, size: 40_000_000, encoding: "base64" }] };
+t("structure: the text parts and the files", () => {
+  const p = m.mailPlan(BS);
+  assert.equal(p.plain.part, "1.1.1"); assert.equal(p.html.part, "1.1.2");
+  assert.deepEqual(p.files.map((f) => f.part), ["1.2", "1.3", "1.4", "1.5", "2", "3", "4", "5"]);
+  const r = m.pickFiles(p.files, HTML);
+  assert.deepEqual(r.take.map((f) => [f.part, f.kind]), [["1.2", "image/png"], ["2", "application/pdf"], ["3", "image/jpeg"]]);
+  assert.equal(r.inline, 3);
+  assert.deepEqual(r.dropped.map((x) => x.name), ["x.zip", "big.pdf"]);
+  assert.equal(m.mailPlan({ type: "text/plain" }).plain.part, "1");
+});
+t("the site's kinds of files", () => {
+  assert.equal(m.fileKind("a.html", "text/html").type, "application/vnd.ladaat.html");
+  assert.equal(m.fileKind("a.pdf", "application/octet-stream").type, "application/pdf");
+  for (const [n, y] of [["a.doc", "application/msword"], ["a.svg", "image/svg+xml"], ["a.heic", "image/heic"], ["a.mp4", "video/mp4"], ["a.exe", "application/x-msdownload"]]) assert.ok(m.fileKind(n, y).why, n);
+});
+t("a big mail: its headers and the text part alone are judged like a mail", () => {
+  const head = bin(`Delivered-To: ${ME}\r\n${AR()}From: Moshe <moshe@gmail.com>\r\nTo: site.ladaat+${TOK}@gmail.com\r\nContent-Type: multipart/mixed;\r\n boundary="B"\r\nMessage-ID: <1@x>\r\n\r\n`);
+  const raw = m.onlyPart(head, m.mailPlan(BS).plain, Buffer.from("שלום רב", "utf8").toString("base64"), false);
+  const v = m.judge(raw, ME); assert.equal(v.skip, undefined); assert.equal(v.text, "שלום רב");
+  assert.match(m.judge(m.onlyPart(head, m.mailPlan(BS).plain, "", true), ME).skip || "", /./);
+  assert.equal(m.judge(m.onlyPart(head, null, "", false), ME, undefined, true).text, "");
+});
+t("JPEG: EXIF and the place are dropped, the orientation stays", () => {
+  const tiff = [0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0, ...Buffer.from("GPSSECRET")];
+  const seg = (mk, body) => [0xFF, mk, (body.length + 2) >> 8, (body.length + 2) & 255, ...body];
+  const jpg = Uint8Array.from([0xFF, 0xD8, ...seg(0xE1, [...Buffer.from("Exif\0\0"), ...tiff]), ...seg(0xC0, [8, 0, 10, 0, 20, 1, 1, 0x11, 0]), 0xFF, 0xDA, 1, 2, 0xFF, 0xD9]);
+  const r = m.cleanJpeg(jpg);
+  assert.ok(!Buffer.from(r.bytes).includes("GPSSECRET")); assert.equal(r.turned, true);
+  assert.equal(m.cleanJpeg(r.bytes).turned, true);   // the orientation that was written back is read again
+  assert.deepEqual(m.imageSize(r.bytes, "image/jpeg", r.turned), { w: 10, h: 20 });
+});
+t("only members' mail is opened: the bridge's members first", () => {
+  const on = new Set(["a@x.com"]), all = new Set(["a@x.com", "b@x.com"]);
+  assert.equal(m.senderTier([{ address: "A@x.com" }], on, all), 1);
+  assert.equal(m.senderTier([{ address: "b@x.com" }], on, all), 2);
+  assert.equal(m.senderTier([{ address: "c@x.com" }], on, all), 0);
+  assert.equal(m.senderTier([{ address: "a@x.com" }, { address: "c@x.com" }], on, all), 0);
+});
+t("the mail about a file that did not get in", () => {
+  const n = m.failNotice([{ name: "a.zip", why: "סוג קובץ שהאתר לא מתיר" }], true);
+  assert.match(n, /נכנסה לאתר, אבל הקובץ הזה לא עלה/); assert.match(n, /• a\.zip: סוג/); assert.match(n, /הנהלת בית המדרש$/);
+  assert.match(m.failNotice([{ name: "a", why: "x" }], false), /לא נכנסה לאתר/);
 });
 console.log(process.exitCode ? "FAILED" : `all ${n} groups passed`);
 fs.rmSync(tmp, { force: true });
