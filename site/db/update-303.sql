@@ -2,6 +2,7 @@
 -- (was 10, update-302), and the same mail sent through again adds the files its message lacks, without a new message.
 -- privacy: no new table, column or read rule. The files are only the member's own uploads to his own folder of the place (the check of update-302),
 -- and they are added only to the message that this mail itself made (bridge_own_mails, same member, same author).
+-- privacy-test: site/tools/staging/bridge-files-test.js (update-302; the append path returns only the id of the member's own message)
 -- privacy-review: המנהל, 30.12.2026
 create or replace function public.bridge_post(key text, tok text, from_addr text, msg text, body text, dry boolean, files jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
