@@ -5371,15 +5371,22 @@ function googleKey(c: any): GKey | null {
 async function googleAnswer(q: string, sys: string, short: string, g: Gate, c: any): Promise<{ text: string; tin: number; tout: number } | null> {
   const k = googleKey(c);
   if (!k) { console.log("web google: no key"); return null; }
-  const model = "gemini-2.5-flash", nKeys = geminiKeys(c).length;
+  // gemini-2.5-flash may be retired (a report of 1.12.2026, not confirmed): a model that is gone (404) is followed by the newer one, once
+  const nKeys = geminiKeys(c).length;
+  let model = "", r = null as unknown as Response;
+  for (const m of ["gemini-2.5-flash", "gemini-3.6-flash"]) {
+  model = m;
   await takeGemini(g, model, q.length / 3 + 1500, false, k.n, nKeys);   // counted on its own key, as every call; full: null, below
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+  r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
     method: "POST", headers: { "x-goog-api-key": k.key, "content-type": "application/json" }, signal: AbortSignal.timeout(40000),
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: sys + "\n\nחפש ברשת את השאלה, וקרא את המקורות שנמצאו. " + WEB_RULES + short }] },
       contents: [{ role: "user", parts: [{ text: "השאלה: " + q }] }],
       tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 3000 },
     }) });
+  if (r.status !== 404) break;
+  await r.body?.cancel(); console.log("web google: " + model + " 404");
+  }
   if (!r.ok) { await r.body?.cancel(); console.log("web google: " + r.status); return null; }   // 429 too: never the next key
   const j = await r.json().catch(() => ({}));
   const tin = j.usageMetadata?.promptTokenCount || 0, tout = j.usageMetadata?.candidatesTokenCount || 0;
