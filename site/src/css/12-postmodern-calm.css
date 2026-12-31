@@ -174,6 +174,13 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   #main[data-air] .posts .post > .mn-col { left: auto; right: calc(100% + 18px); }
   #main[data-air] article.article, #main[data-air] article.article:has(> .mn-col.on) { padding-left: max(28%, calc(var(--mn-w) + 42px)) !important; }
 }
+/* attached files fill the message (Moshe 31.12.2026, report 053d471b: "קבצים מצורפים שימלאו את רוחב המסך, עם שוליים קטנים"): a message with a
+   picture or a document takes the whole column, its words keep their reading width; with a margin note open it keeps the note's room */
+html body #main[data-air] .posts .post:has(.att-pdf, .att-img, .att-docx, .att-doc):not(:has(> .mn-col.on)) { max-width: none !important; }
+html body #main[data-air] .posts .post:has(.att-pdf, .att-img, .att-docx, .att-doc) .b > :not(.atts) { max-width: 640px; }
+html body #main .posts .atts .att-img:not(.att-small) img, html body #main article.article .atts .att-img:not(.att-small) img { width: 100% !important; max-height: 85vh; object-fit: contain; }
+html body #main[data-air] .atts .att-img { padding: 6px; }
+@media (min-width: 761px) { html body #main[data-air] article.article:not(:has(> .mn-col.on)) .atts:has(.att-pdf, .att-img, .att-docx) { margin-left: -36%; } }
 #main[data-air] article.article .body { line-height: 2 !important; font-size: 1.04rem; }
 #main[data-air] article.article .abstract { margin-bottom: 28px !important; }
 #main[data-air=home] .about-card, #main[data-air=home] .panel, #main[data-air=home] .qshare { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }

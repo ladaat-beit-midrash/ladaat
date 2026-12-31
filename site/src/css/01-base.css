@@ -141,6 +141,9 @@ img.av { object-fit: cover; }
   font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: transparent; color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 .vrec-btn.vrec-ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* "עצירה" is the one action of a recording, so it is full blue (Moshe asked how to stop one, 31.12.2026; design rule 15א) */
+html body .vrec .vrec-btn.vrec-ok, html body .vrec .vrec-btn.vrec-ok:hover, html body .vrec .vrec-btn.vrec-ok:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; gap: 7px; height: 30px; padding: 0 14px; }
+.vrec-sq { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 .vrec-btn:hover, .vrec-btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 @media (prefers-reduced-motion: reduce) { .vrec-dot { animation: none; } }
 .sw-still .vrec-dot { animation: none; }

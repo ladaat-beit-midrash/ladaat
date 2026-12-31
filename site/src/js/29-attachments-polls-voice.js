@@ -293,7 +293,7 @@
         // a picture with no size kept (a GIF before 14.12.2026) holds its name's line until it has loaded: when its address came, the line
         // fell to 2 px and every message under it moved up, then down again as it loaded (jumps.js D: 8 such pictures, 211 px for a frame)
         var box = picBox(a), keepLine = box ? null : function (e) { e.target.style.minHeight = ""; };
-        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: function (e) { if (keepLine) keepLine(e); if (!e.target.dataset.viaText && imgBlank(e.target)) imgViaText(e.target, a); }, onerror: function (e) { if (keepLine) keepLine(e); imgViaText(e.target, a); } }), a));
+        var im = h("button", { class: "att-img" + (a.w > 0 && a.w < 240 ? " att-small" : ""), type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: function (e) { if (keepLine) keepLine(e); if (!e.target.dataset.viaText && imgBlank(e.target)) imgViaText(e.target, a); }, onerror: function (e) { if (keepLine) keepLine(e); imgViaText(e.target, a); } }), a));
         if (picSize) picSize.observe(im.firstChild);
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }
@@ -506,7 +506,7 @@
     if (old) { old.back = true; requestAnimationFrame(function () { old.scrollTop = old.lastTop || 0; old.back = false; }); return old; }
     // the pages are drawn left to right, as the PDF was made; drawn right to left (as the site is), the letters scatter
     var box = pdfFrames[key] = h("div", { class: "att-pdf-pages", dir: "ltr", tabindex: "0", "aria-label": a.name,
-      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0;display:flex;flex-direction:column;gap:6px" },
+      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:6px" },
       h("span", { class: "where", text: "טוען את הקובץ…" }));
     box.addEventListener("scroll", function () { if (box.isConnected && !box.back) box.lastTop = box.scrollTop; });
     var url = a.data && !LIVE ? Promise.resolve(dataToBlobUrl(a.data)) : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path) : Promise.reject();
@@ -1084,7 +1084,9 @@
       r.cv = cv; r.tm = tm;
       r.panel = h("span", { class: "vrec", role: "group", "aria-label": "הקלטה בעיצומה" },
         h("i", { class: "vrec-dot", "aria-hidden": "true" }), cv, tm,
-        h("button", { class: "vrec-btn vrec-ok", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
+        h("button", { class: "vrec-btn vrec-ok", type: "button", title: "עצירת ההקלטה. היא מצטרפת להודעה, ואז שולחים", onclick: function () {
+          recStop(false); toast("ההקלטה נעצרה וצורפה להודעה. עכשיו אפשר לשלוח.");
+        } }, h("i", { class: "vrec-sq", "aria-hidden": "true" }), "עצירה"),
         h("button", { class: "vrec-btn vrec-cancel", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
       mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
       mr.onstop = function () {

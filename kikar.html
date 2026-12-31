@@ -160,6 +160,9 @@ img.av { object-fit: cover; }
   font-size: .8rem; font-weight: 600; cursor: pointer; white-space: nowrap; background: transparent; color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--line) 85%, transparent); }
 .vrec-btn.vrec-ok { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+/* "עצירה" is the one action of a recording, so it is full blue (Moshe asked how to stop one, 31.12.2026; design rule 15א) */
+html body .vrec .vrec-btn.vrec-ok, html body .vrec .vrec-btn.vrec-ok:hover, html body .vrec .vrec-btn.vrec-ok:focus-visible { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; gap: 7px; height: 30px; padding: 0 14px; }
+.vrec-sq { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 .vrec-btn:hover, .vrec-btn:focus-visible { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, transparent); }
 @media (prefers-reduced-motion: reduce) { .vrec-dot { animation: none; } }
 .sw-still .vrec-dot { animation: none; }
@@ -4286,6 +4289,13 @@ html.sw-member-card .av-btn:hover .av:not(.ai) { box-shadow: 0 0 0 2px color-mix
   #main[data-air] .posts .post > .mn-col { left: auto; right: calc(100% + 18px); }
   #main[data-air] article.article, #main[data-air] article.article:has(> .mn-col.on) { padding-left: max(28%, calc(var(--mn-w) + 42px)) !important; }
 }
+/* attached files fill the message (Moshe 31.12.2026, report 053d471b: "קבצים מצורפים שימלאו את רוחב המסך, עם שוליים קטנים"): a message with a
+   picture or a document takes the whole column, its words keep their reading width; with a margin note open it keeps the note's room */
+html body #main[data-air] .posts .post:has(.att-pdf, .att-img, .att-docx, .att-doc):not(:has(> .mn-col.on)) { max-width: none !important; }
+html body #main[data-air] .posts .post:has(.att-pdf, .att-img, .att-docx, .att-doc) .b > :not(.atts) { max-width: 640px; }
+html body #main .posts .atts .att-img:not(.att-small) img, html body #main article.article .atts .att-img:not(.att-small) img { width: 100% !important; max-height: 85vh; object-fit: contain; }
+html body #main[data-air] .atts .att-img { padding: 6px; }
+@media (min-width: 761px) { html body #main[data-air] article.article:not(:has(> .mn-col.on)) .atts:has(.att-pdf, .att-img, .att-docx) { margin-left: -36%; } }
 #main[data-air] article.article .body { line-height: 2 !important; font-size: 1.04rem; }
 #main[data-air] article.article .abstract { margin-bottom: 28px !important; }
 #main[data-air=home] .about-card, #main[data-air=home] .panel, #main[data-air=home] .qshare { background: transparent !important; border: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
@@ -22972,7 +22982,7 @@ function renderThreadBody(s, t) {
         // a picture with no size kept (a GIF before 14.12.2026) holds its name's line until it has loaded: when its address came, the line
         // fell to 2 px and every message under it moved up, then down again as it loaded (jumps.js D: 8 such pictures, 211 px for a frame)
         var box = picBox(a), keepLine = box ? null : function (e) { e.target.style.minHeight = ""; };
-        var im = h("button", { class: "att-img", type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: function (e) { if (keepLine) keepLine(e); if (!e.target.dataset.viaText && imgBlank(e.target)) imgViaText(e.target, a); }, onerror: function (e) { if (keepLine) keepLine(e); imgViaText(e.target, a); } }), a));
+        var im = h("button", { class: "att-img" + (a.w > 0 && a.w < 240 ? " att-small" : ""), type: "button", title: a.name, onclick: function () { openModal({ kind: "file", file: a }); } }, fileSrc(h("img", { alt: a.name, loading: a.spoil ? "eager" : "lazy", style: box || "min-height:1.75em", onload: function (e) { if (keepLine) keepLine(e); if (!e.target.dataset.viaText && imgBlank(e.target)) imgViaText(e.target, a); }, onerror: function (e) { if (keepLine) keepLine(e); imgViaText(e.target, a); } }), a));
         if (picSize) picSize.observe(im.firstChild);
         return a.spoil ? spoilerEl(h("div", { class: "spoil-txt att-spoil" }, im), true) : im;
       }
@@ -23185,7 +23195,7 @@ function renderThreadBody(s, t) {
     if (old) { old.back = true; requestAnimationFrame(function () { old.scrollTop = old.lastTop || 0; old.back = false; }); return old; }
     // the pages are drawn left to right, as the PDF was made; drawn right to left (as the site is), the letters scatter
     var box = pdfFrames[key] = h("div", { class: "att-pdf-pages", dir: "ltr", tabindex: "0", "aria-label": a.name,
-      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:0;display:flex;flex-direction:column;gap:6px" },
+      style: "height:min(82vh,960px);overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px;display:flex;flex-direction:column;gap:6px" },
       h("span", { class: "where", text: "טוען את הקובץ…" }));
     box.addEventListener("scroll", function () { if (box.isConnected && !box.back) box.lastTop = box.scrollTop; });
     var url = a.data && !LIVE ? Promise.resolve(dataToBlobUrl(a.data)) : a.path && LIVE ? window.LADAAT_DB.fileUrl("files:" + a.path) : Promise.reject();
@@ -23763,7 +23773,9 @@ function renderThreadBody(s, t) {
       r.cv = cv; r.tm = tm;
       r.panel = h("span", { class: "vrec", role: "group", "aria-label": "הקלטה בעיצומה" },
         h("i", { class: "vrec-dot", "aria-hidden": "true" }), cv, tm,
-        h("button", { class: "vrec-btn vrec-ok", type: "button", onclick: function () { recStop(false); } }, "סיום והוספה"),
+        h("button", { class: "vrec-btn vrec-ok", type: "button", title: "עצירת ההקלטה. היא מצטרפת להודעה, ואז שולחים", onclick: function () {
+          recStop(false); toast("ההקלטה נעצרה וצורפה להודעה. עכשיו אפשר לשלוח.");
+        } }, h("i", { class: "vrec-sq", "aria-hidden": "true" }), "עצירה"),
         h("button", { class: "vrec-btn vrec-cancel", type: "button", onclick: function () { recStop(true); } }, "ביטול"));
       mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
       mr.onstop = function () {

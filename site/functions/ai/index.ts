@@ -2113,6 +2113,7 @@ Deno.serve(async (req) => {
     if (triage) sys += TRIAGE_NOTE;
     if (keyHelp) sys += KEY_HELP;
     if (kind === "post" && ownRoom && OFFLINE_ASK.test(mineText + " " + turns.slice(-4).map((t) => t.content).join(" "))) sys += OFFLINE_HELP;
+    if (kind === "post" && ownRoom && VOICE_ASK.test(mineText + " " + turns.slice(-4).map((t) => t.content).join(" "))) sys += VOICE_HELP;
     const strongAsk = route === "gemini" && (MEMBER_STRONG.includes(kind) || sheet) ? await memberStrong(admin, c).catch(() => null) : null;
     let a = null as unknown as Answer, via = route;   // set below, or the error is thrown
     if (preSite) a = { text: "הבנתי, הועבר לטיפול.", tin: 0, tout: 0 };
@@ -3443,6 +3444,16 @@ const OFFLINE_HELP = "\n\nבית המדרש בלי אינטרנט, כך הוא �
   "דרך נוספת: באתר, באותו חלק ״החשבון״, הכפתור ״לעדכן את הקובץ״, ובוחרים את הקובץ.\n" +
   "• מי שהוריד קובץ לפני 28.12 כדאי שיוריד מחדש.\n" +
   "ענה בקצרה, צעד אחד בכל שורה. אם החבר לא מוצא משהו, בקש צילום מסך. אם משהו לא עובד כמו שכתוב כאן, זו תקלה: אמור שהעברת להנהלה.";
+// what the assistant knows of a voice recording (29-attachments-polls-voice.js; Moshe 31.12.2026, "how do I stop the recording here?"):
+// keep it alike with the site
+const VOICE_ASK = /הקלטה|להקליט|מקליט|מיקרופון|הודעה קולית|הודעה מוקלטת/;
+const VOICE_HELP = "\n\nהקלטה קולית באתר (רק זה נכון, אל תמציא):\n" +
+  "• להקלטה לוחצים על סמל המיקרופון שליד תיבת הכתיבה, בצ'אט ובדיון. בפעם הראשונה הדפדפן שואל אם להתיר את המיקרופון, ומאשרים.\n" +
+  "• בזמן ההקלטה רואים במקום הזה גלים ושעון, ושני כפתורים: ״עצירה״ (כפתור כחול, עוצר ומצרף את ההקלטה להודעה) ו״ביטול״ (מוחק אותה).\n" +
+  "• ההקלטה לא נשלחת מעצמה. אחרי ״עצירה״ לוחצים על כפתור השליחה: בצ'אט הוא סמל המטוס, בדיון הוא ״שליחה״. לפני השליחה אפשר להסיר אותה ב-✕.\n" +
+  "• עד חמש דקות, ואז היא נעצרת ומצטרפת מעצמה. אם עוברים למקום אחר באתר באמצע ההקלטה, היא מתבטלת.\n" +
+  "• בלי חיבור לאינטרנט אין כפתור הקלטה.\n" +
+  "ענה בקצרה, צעד אחד בכל שורה. אם משהו לא עובד כמו שכתוב כאן, זו תקלה: אמור שהעברת להנהלה.";
 // what the representative knows of the key guide (14-members-profile-publish.js, KEY_STEPS): keep the two alike
 const KEY_HELP = "\n\nהחבר מחבר מפתח Gemini חינמי, לפי ההדרכה בהגדרות האישיות באתר. זו לא פנייה להנהלה ולא site: עזור לו בעצמך (answer).\n" +
   "הצעדים בהדרכה: 1. כפתור ״פתיחת הדף של Google״ (aistudio.google.com/apikey), ונכנסים עם חשבון ה-Gmail. 2. לוחצים על Create API key. " +
