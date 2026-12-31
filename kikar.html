@@ -4969,7 +4969,6 @@ html body #main:has(.forum-tabs) ul.threads > li:first-child .thread-row { paddi
 .gr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; overflow-wrap: anywhere; }
 .gr-head b { font-family: var(--f-display); font-size: 1.18rem; font-weight: 700; }
 .gr-line { display: block; line-height: 1.7; max-width: 68ch; overflow-wrap: anywhere; }
-.gr-ai { margin-inline-end: 7px; font-size: .72rem; color: var(--muted); }
 .gr-side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: .84rem; color: var(--muted); }
 /* a message that was written without a connection (update-295) */
 .written-line { font-size: .76rem; color: var(--muted); margin-top: 4px; }
@@ -14698,7 +14697,7 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
   }
   function gistRow(t) {
     var n = threadNew(t), live = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), lastP = live[live.length - 1];
-    var ai = gists.line[t.id], line = ai || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
+    var line = gists.line[t.id] || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
     return h("li", null, h("div", { class: "thread-row gist-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
       onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
       h("span", { class: "gr-main" },
@@ -14709,7 +14708,6 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           oqMark(t),
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null),
         line ? h("span", { class: "gr-line" },
-          ai ? h("span", { class: "gr-ai", role: "img", title: "נכתב בידי עוזר AI", "aria-label": "נכתב בידי עוזר AI", text: "✦" }) : null,
           h("span", { text: line })) : null),
       h("span", { class: "gr-side" },
         h("span", { class: "gr-who", text: who }),
@@ -14780,6 +14778,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
           if (d) { d.classList.toggle("open", ui.filterOpen); d.setAttribute("aria-hidden", ui.filterOpen ? "false" : "true"); }
         } },
       filterIc(), h("span", { text: "סינון" }), on.length ? h("span", { class: "fb-on", text: ": " + on.join(" · ") }) : null) : null;
+    // while the forum's older discussions are on their way, quiet lines under the list: a single row did not look like the whole list
+    var coming = LIVE && ui.listRead && ui.listRead[s.id] === "reading";
     return h("div", { class: "main" },
       h("div", { class: "row" },
         h("span", { class: "spacer" }),
@@ -14792,7 +14792,8 @@ body.ro .react, body.ro .reactions .on { pointer-events: none; }
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads gist-list" }, list.map(function (t) {
           return gistRow(t);
-        })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
+        })) : coming ? null : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." }),
+        coming ? skel(3) : null
       )
     );
   }
@@ -29017,6 +29018,8 @@ function renderThreadBody(s, t) {
     };
     window.LADAAT_DB.onSaveState = showSaveState;
     window.LADAAT_DB.openThread = function () { return state.me ? ui.thread : null; };   // a full read brings it whole (db.js)
+    // the forum whose list of discussions is on the screen: a full read keeps its older ones (db.js keepList)
+    window.LADAAT_DB.openList = function () { var l = state.me && !ui.thread && document.querySelector("#main [data-forum-list]"); return l ? l.getAttribute("data-forum-list") : null; };
     // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
     // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back
     function paintOffline(s) {

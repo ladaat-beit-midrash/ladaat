@@ -1427,7 +1427,7 @@
   }
   function gistRow(t) {
     var n = threadNew(t), live = t.posts.filter(function (p) { return !p.deleted && !p.pending; }), lastP = live[live.length - 1];
-    var ai = gists.line[t.id], line = ai || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
+    var line = gists.line[t.id] || openingLine(t), who = user(lastP ? lastP.author : t.author).name, open = function () { go(t.spaceId, t.id); };
     return h("li", null, h("div", { class: "thread-row gist-row" + (n ? " has-new" : ""), "data-t": t.id, role: "button", tabindex: "0",
       onclick: open, onkeydown: function (e) { if (e.key === "Enter") open(); } },
       h("span", { class: "gr-main" },
@@ -1438,7 +1438,6 @@
           oqMark(t),
           replyDraftOf(t) ? h("span", { class: "draft-chip", title: "התחלת לכתוב כאן תגובה ועוד לא שלחת אותה", text: "טיוטה שלך" }) : null),
         line ? h("span", { class: "gr-line" },
-          ai ? h("span", { class: "gr-ai", role: "img", title: "נכתב בידי עוזר AI", "aria-label": "נכתב בידי עוזר AI", text: "✦" }) : null,
           h("span", { text: line })) : null),
       h("span", { class: "gr-side" },
         h("span", { class: "gr-who", text: who }),
@@ -1509,6 +1508,8 @@
           if (d) { d.classList.toggle("open", ui.filterOpen); d.setAttribute("aria-hidden", ui.filterOpen ? "false" : "true"); }
         } },
       filterIc(), h("span", { text: "סינון" }), on.length ? h("span", { class: "fb-on", text: ": " + on.join(" · ") }) : null) : null;
+    // while the forum's older discussions are on their way, quiet lines under the list: a single row did not look like the whole list
+    var coming = LIVE && ui.listRead && ui.listRead[s.id] === "reading";
     return h("div", { class: "main" },
       h("div", { class: "row" },
         h("span", { class: "spacer" }),
@@ -1521,7 +1522,8 @@
       tab === "insp" ? inspirationList(list) : h("div", { class: "panel" },
         list.length ? h("ul", { class: "threads gist-list" }, list.map(function (t) {
           return gistRow(t);
-        })) : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." })
+        })) : coming ? null : h("div", { class: "empty", text: filter ? "אין שרשורים בנושא הזה כאן." : tab === "articles" ? "עוד לא פורסמו מאמרים." : "אין עדיין שרשורים כאן. פתח את הראשון." }),
+        coming ? skel(3) : null
       )
     );
   }

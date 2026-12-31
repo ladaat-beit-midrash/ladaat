@@ -450,6 +450,11 @@
     var newSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000);
     var held = RECENT_DAYS && raw && meNow === meId && !dropHeld && syncPoint && syncPoint > newSince ? { complete: complete, threads: raw.threads, posts: raw.posts, reactions: raw.reactions } : null;
     dropHeld = false;
+    // the older discussions of the forum's list on the screen stay through a read that starts the history anew (report f447fe84, 31.12.2026:
+    // "why does only one show, several times, not only at the start"): they were dropped, the list stood with the last days alone until the
+    // quiet read brought them back. So they are read again as part of this read, by the reading rules of now (keepList)
+    var listId = !held && RECENT_DAYS && window.LADAAT_DB.openList ? window.LADAAT_DB.openList() : null, listAt = null;
+    if (listId) { listId = spaceDbId(listId); listAt = complete.cursor[listId] || null; }
     if (RECENT_DAYS) { recentSince = ISO(Date.now() - (SMALL_DAYS || RECENT_DAYS) * 86400000); syncPoint = null; complete = { threads: {}, chats: {}, lists: {}, cursor: {} }; missing = {}; if (!held) loadGen++; }
     // without this member's sign-in every read goes out as a visitor's and is refused: wait for the connection and the renewal instead
     if (!(await signedIn(meId))) throw new Error("not_the_server: the sign-in is not renewed yet");
@@ -503,6 +508,8 @@
         if (marks.length) await reactionsOf(marks);   // while loading they are queued, and go in on top
         complete.threads[open] = true;
       }
+      var place = listId && r.spaces.get(String(listId));
+      if (place && place.kind !== "chat") await keepList(r, listId, listAt);
       raw = r;
     } finally { loading--; }
     await askedP;
@@ -705,6 +712,33 @@
       if (rows.length < 200) complete.chats[id] = true;
     });
   }
+  // one page of a forum's older discussions (created before the recent days), after the row `at`, with all their messages
+  async function olderPage(id, at) {
+    var q = sb.from("threads").select("*").eq("space_id", id);
+    q = at ? q.or("created_at.lt." + JSON.stringify(at.created_at) + ",and(created_at.eq." + JSON.stringify(at.created_at) + ",id.lt." + at.id + ")") : q.lt("created_at", recentSince);
+    var rows = await one(q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100));
+    var ids = rows.map(function (t) { return t.id; }), posts = [];
+    for (var i = 0; i < ids.length; i += 100) { var part = ids.slice(i, i + 100); posts = posts.concat(await keysetAll(function () { return sb.from("posts").select("*").in("thread_id", part); }, ["created_at", "id"])); }
+    return { rows: rows, posts: posts };
+  }
+  // the forum's list on the screen, read into the new tables of a full read: the first page, and on to where the member had got (`upTo`,
+  // at most five pages). A failure leaves the read as it was: the page then reads the list by itself, as at its first opening
+  async function keepList(r, id, upTo) {
+    try {
+      for (var at = null, n = 0; n < 5; n++) {
+        var page = await olderPage(id, at), rows = page.rows;
+        rows.forEach(function (t) { r.threads.set(keyOf("threads", t), t); });
+        page.posts.forEach(function (p) { r.posts.set(keyOf("posts", p), p); });
+        var had = {}; r.reactions.forEach(function (x) { had[x.post_id] = 1; });
+        var marks = page.posts.filter(function (p) { return !had[p.id]; }).map(function (p) { return p.id; });
+        if (marks.length) await reactionsOf(marks);   // while loading they are queued, and go in on top
+        rows.forEach(function (t) { complete.threads[t.id] = true; });
+        if (rows.length) complete.cursor[id] = at = rows[rows.length - 1];
+        if (rows.length < 100) { complete.lists[id] = true; return; }
+        if (!upTo || String(at.created_at) <= String(upTo.created_at)) return;
+      }
+    } catch (e) { logFail("load list", e); }
+  }
   // the next hundred older discussions of a forum, each with all its messages
   function loadOlderThreads(spaceKey, quiet) {
     var id = spaceDbId(spaceKey);
@@ -713,16 +747,12 @@
       // the forum's list that comes by itself (quiet) gives way to a discussion the member opened meanwhile (ביצועים ב, 18.12.2026)
       if (quiet) await openedFirst();
       // walks back from the start of the recent days, page after page; a discussion already here (pinned, or active again) just comes again
-      var at = complete.cursor[id], q = sb.from("threads").select("*").eq("space_id", id);
-      q = at ? q.or("created_at.lt." + JSON.stringify(at.created_at) + ",and(created_at.eq." + JSON.stringify(at.created_at) + ",id.lt." + at.id + ")") : q.lt("created_at", recentSince);
-      var rows = await one(q.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(100));
+      var page = await olderPage(id, complete.cursor[id]), rows = page.rows, posts = page.posts;
       if (rows.length) complete.cursor[id] = rows[rows.length - 1];
       rows.forEach(function (t) { patch("threads", t); });
-      var ids = rows.map(function (t) { return t.id; }), posts = [];
-      for (var i = 0; i < ids.length; i += 100) { var part = ids.slice(i, i + 100); posts = posts.concat(await keysetAll(function () { return sb.from("posts").select("*").in("thread_id", part); }, ["created_at", "id"])); }
       posts.forEach(function (p) { patch("posts", p); });
       await reactionsOf(posts.map(function (p) { return p.id; }));
-      ids.forEach(function (x) { complete.threads[x] = true; });
+      rows.forEach(function (t) { complete.threads[t.id] = true; });
       if (rows.length < 100) complete.lists[id] = true;
     }, quiet);
   }

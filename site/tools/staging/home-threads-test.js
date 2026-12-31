@@ -43,7 +43,8 @@ const SITE = path.resolve(__dirname, "..", "..");
     await page.evaluate(() => { document.getElementById("scroller").scrollTop = 0; document.querySelector(".gist-list").scrollIntoView(); });
     await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(OUT, "בית-המדרש.png") });
-    console.log("שורות ברשימה: " + (await list.locator(".gist-row").count()) + ", עם סימון עוזר AI: " + (await list.locator(".gr-ai").count()));
+    console.log("שורות ברשימה: " + (await list.locator(".gist-row").count()) + ", עם שורה: " + (await list.locator(".gr-line").count()));
+    if (await list.locator(".gr-ai").count()) fail("הסימון של AI חזר לשורת הסיכום");
     if (await page.locator("#main .recent-pill").count()) fail("הכפתור ״ההודעות האחרונות״ עדיין בבית המדרש");
     await list.locator('.gist-row[data-t="' + th.id + '"]').click();
     const line = page.locator("#post-" + id + " .written-line");
@@ -60,7 +61,10 @@ const SITE = path.resolve(__dirname, "..", "..");
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForTimeout(8000); await lib.closeOverlays(page, 4, 300);
       await page.locator("#side >> text=פורום בדיקת סיכום").first().click();
-      await page.locator(".gist-row .gr-ai").waitFor({ timeout: 90000 }).catch(() => fail("אין שורה בפורום סגור"));
+      let written = false;
+      for (let i = 0; i < 45 && !written; i++) { written = !!(await sql(STAGING, `select 1 from thread_gist where thread_id = '${FT}' and line is not null`)).length; if (!written) await page.waitForTimeout(2000); }
+      if (!written) fail("אין שורה בפורום סגור");
+      await page.waitForTimeout(3000);
       console.log("פורום סגור: " + (await page.locator(".gist-row .gr-line").first().innerText().catch(() => "")));
     } finally { await drop().catch((e) => console.log(e.message)); }
     await tab("הדף האישי");

@@ -129,6 +129,8 @@
     };
     window.LADAAT_DB.onSaveState = showSaveState;
     window.LADAAT_DB.openThread = function () { return state.me ? ui.thread : null; };   // a full read brings it whole (db.js)
+    // the forum whose list of discussions is on the screen: a full read keeps its older ones (db.js keepList)
+    window.LADAAT_DB.openList = function () { var l = state.me && !ui.thread && document.querySelector("#main [data-forum-list]"); return l ? l.getAttribute("data-forum-list") : null; };
     // ---------- without a connection (13.11.2026, site/db.js "offline copy") ----------
     // a quiet line in the corner while the page shows what was kept in this browser, with what waits to be sent; gone when the network is back
     function paintOffline(s) {

@@ -366,6 +366,29 @@ const CASES = {
     assert.strictEqual(chat().messages.length, 1, "אחרי שינוי הרשאות: רק הימים האחרונים");
     assert.strictEqual(threadOf(DB.build(), w.oldActive).posts.length, 1);
   },
+  // report f447fe84 (31.12.2026): "why does only one discussion show": a full read that starts the history anew left the forum's list on the
+  // screen with the last days alone
+  "רשימת הדיונים שעל המסך נשארת שלמה בקריאה מלאה אחרי שינוי הרשאות": async () => {
+    const w = world(), { DB } = site(w.T); await DB.load(ME); DB.live(() => {});
+    DB.openList = () => "general";
+    await DB.loadOlderThreads("general", true);
+    assert(threadOf(DB.build(), w.oldQuiet), "הדיון הישן נקרא");
+    w.T.access_changes.push({ id: 1, at: iso(Date.now() + 1000) });
+    const t = threadOf(await DB.load(ME), w.oldQuiet);
+    assert(t, "הדיון הישן נשאר אחרי הקריאה המלאה");
+    assert.strictEqual(t.posts.length, 2, "עם כל ההודעות שלו");
+    assert.strictEqual(t.older, undefined);
+  },
+  "רשימה על המסך נשארת שלמה גם כשלא נכתב דבר בימים האחרונים (דף שקט)": async () => {
+    const w = world(); w.T.posts = w.T.posts.filter((p) => p.created_at < iso(now - 4 * DAY));
+    const { DB, clock } = site(w.T, 90, 1, { smallSignIn: 3 }); await DB.load(ME); DB.live(() => {});
+    DB.openList = () => "general";
+    await DB.loadOlderThreads("general", true);
+    const had = DB.build().threads.length;
+    assert.strictEqual(had, w.T.threads.length, "כל הדיונים");
+    clock.off = 2 * 3600000;
+    assert.strictEqual((await DB.load(ME)).threads.length, had, "אף דיון לא נעלם");
+  },
   "המתג כבוי: הכול נקרא כמו היום, בלי פונקציות שרת חדשות": async () => {
     const w = world(), { DB, rest } = site(w.T, 0), st = await DB.load(ME);
     assert(threadOf(st, w.oldQuiet)); assert.strictEqual(st.spaces.find((s) => s.kind === "chat").messages.length, 451);
